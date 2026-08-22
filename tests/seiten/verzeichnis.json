@@ -1,4 +1,14 @@
 {
+ "festivalabroad_1.html.gz": {
+  "festival": "Jazztage Dresden",
+  "quelle": "festivalabroad",
+  "url": "https://www.festivalabroad.com/festivals/jazztage-dresden"
+ },
+ "festivalabroad_2.html.gz": {
+  "festival": "Cinetrip Sparty",
+  "quelle": "festivalabroad",
+  "url": "https://www.festivalabroad.com/festivals/cinetrip-sparty"
+ },
  "festivalalarm_1.html.gz": {
   "festival": "Reggae Jam",
   "quelle": "festivalalarm",
@@ -43,6 +53,16 @@
   "festival": "Rock am Ring",
   "quelle": "festivalsunited",
   "url": "https://www.festivalsunited.com/festivals/rock-am-ring"
+ },
+ "festivism_1.html.gz": {
+  "festival": "Internationales Dixieland Festival Dresden",
+  "quelle": "festivism",
+  "url": "https://www.festivism.com/festivals/internationales-dixieland-festival-dresden-de"
+ },
+ "festivism_2.html.gz": {
+  "festival": "Klavier-Festival Ruhr",
+  "quelle": "festivism",
+  "url": "https://www.festivism.com/festivals/klavier-festival-ruhr-de"
  },
  "wannafest_1.html.gz": {
   "festival": "Wacken Open Air",
