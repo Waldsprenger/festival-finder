@@ -383,6 +383,10 @@ Mal tut sie fast nichts ([werkzeug/heimlauf.py](festivalfinder/werkzeug/heimlauf
 * **Ein Versuch am Tag**, auch wenn er abbricht. Weist festivalticker den
   Lauf ab (403), ruht die Quelle eine Woche. Die Sperre vom August hob sie
   erst nach sechs Wochen auf, jeder neue Anlauf hätte sie verlängern können.
+  Was bis zur Absage gelesen war, wird trotzdem veröffentlicht: Jeder
+  Datensatz trägt sein Datum, und neuer als der alte Stand ist es allemal.
+* **Nach drei Stunden** fragt der Lauf nichts mehr und legt ab, was er hat.
+  Nach vier bräche ihn die Aufgabenplanung ab, und mit ihm alles Gelesene.
 * **In der eigenen Kopie**, nicht im Arbeitsordner: Sie holt vorher den
   veröffentlichten Stand des Projekts, rechnet also mit geprüftem Code, und
   sie committet und pusht nur die Datei von festivalticker. Woran im
@@ -1164,7 +1168,7 @@ Mindestabstand, bevor es so weit kommt.
 pip install pytest pyflakes && python -m pytest tests -q
 ```
 
-980 Tests in rund 15 Sekunden, ohne Netz und ohne Datenbestand. Sie halten
+981 Tests in rund 15 Sekunden, ohne Netz und ohne Datenbestand. Sie halten
 fest, warum die Regeln so aussehen, wie sie aussehen — fast jeder Fall stand
 einmal falsch in den Daten:
 
