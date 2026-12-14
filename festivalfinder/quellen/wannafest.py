@@ -11,7 +11,7 @@ from ..kern import zeit
 from ..kern.fund import Fund, fund
 from ..kern.orte import ist_land, land_code
 from ..kern.text import KNOPFBESCHRIFTUNG, clean
-from ..netz import Abrufer, sitemap_adressen, soup
+from ..netz import Abrufer, sitemap_adressen, sitemap_staende, soup
 from .basis import Quelle, erster_link, ohne_jahr
 
 WF = "https://wannafest.com"
@@ -44,6 +44,8 @@ class WannaFest(Quelle):
         if not (xml := netz.fetch(f"{WF}/sitemaps/festivals-1.xml")):
             netz.melde("wannafest: Sitemap nicht ladbar")
             return []
+        netz.staende_merken({WF + re.sub(r"^https?://[^/]+", "", loc): stand
+                             for loc, stand in sitemap_staende(xml).items()})
         pfade = {re.sub(r"^https?://[^/]+", "", loc) for loc in sitemap_adressen(xml)}
         return [WF + p for p in pfade if re.fullmatch(r"/festivals/[a-z0-9\-]+", p)]
 

@@ -20,6 +20,22 @@ def sitemap_adressen(xml: str | None) -> list[str]:
     return re.findall(r"<loc>([^<]+)</loc>", xml or "")
 
 
+def sitemap_staende(xml: str | None) -> dict[str, str]:
+    """Adresse → `lastmod` jedes Eintrags einer Sitemap; leer, wo keins steht.
+
+    Für den Abrufer (`staende_merken`): Gleicht das `lastmod` dem beim letzten
+    Abruf, muss die Seite nicht neu geholt werden. Die Adresse steht genau so
+    da wie in `sitemap_adressen`.
+    """
+    staende: dict[str, str] = {}
+    for eintrag in re.findall(r"<(?:url|sitemap)\b[^>]*>(.*?)</(?:url|sitemap)>",
+                              xml or "", re.S):
+        if (loc := re.search(r"<loc>([^<]+)</loc>", eintrag)):
+            lastmod = re.search(r"<lastmod>\s*([^<]*?)\s*</lastmod>", eintrag)
+            staende[loc.group(1)] = lastmod.group(1) if lastmod else ""
+    return staende
+
+
 #: Was in einem Datenblatt als Veranstaltung gilt
 _EREIGNIS = {"event", "festival", "musicevent", "musicfestival"}
 

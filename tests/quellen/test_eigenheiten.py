@@ -294,3 +294,107 @@ class TestFestivaltickerBands:
     def test_der_rest_hinter_der_liste_faellt_weg(self):
         assert ft_bands("Powerwolf, Amon Amarth Kommentare zu: irgendwas") == \
             ["Powerwolf", "Amon Amarth"]
+
+
+def karte(*eintraege: tuple[str, str]) -> str:
+    """Eine Sitemap: (Adresse, lastmod) je Eintrag; leeres lastmod fehlt."""
+    return ("<urlset>" + "".join(
+        f"<url><loc>{a}</loc>" + (f"<lastmod>{s}</lastmod>" if s else "") + "</url>"
+        for a, s in eintraege) + "</urlset>")
+
+
+def verzeichnis_(*karten_: tuple[str, str]) -> str:
+    return ("<sitemapindex>" + "".join(
+        f"<sitemap><loc>{a}</loc><lastmod>{s}</lastmod></sitemap>" for a, s in karten_)
+        + "</sitemapindex>")
+
+
+FF_LISTE = ("https://www.festivalfinder.eu/find-festival-organisations"
+            "?query&country&daterange&artDisciplines%5B0%5D=music")
+
+
+def trefferkarte(pfad: str, name: str, ort: str, termin: str = "") -> str:
+    """Ein Eintrag der Trefferliste von festivalfinder.eu, wie im Dezember 2026."""
+    naechste = (f'<div class="spacer spacer--xxs"><span class="text--italic">'
+                f"\n  Next edition: {termin}\n</span></div>") if termin else ""
+    return (f'<div class="grid__item">\n<a href="/find-festival-organisations/{pfad}"\n'
+            f'   class="card card--link">\n<div class="card__img"><img src="/files/x.jpg" '
+            f'alt="x.jpg"><div class="copywrite">&copy; Jemand</div></div>\n'
+            f'<div class="card__main card__block"><h3 class="card__title">{name}</h3>'
+            f'<div class="card__meta spacer"><div class="card__body"><span><strong>\n'
+            f"  {ort}\n</strong></span></div>{naechste}</div></div>\n</a>\n</div>")
+
+
+class TestStandDerQuellen:
+    """Wo eine Quelle den Stand ihrer Seiten verrät, reicht sie ihn an den
+    Abrufer weiter; gleicht er dem beim letzten Abruf, wird die Seite nicht
+    neu geholt (tests/netz/test_unveraendert.py)."""
+
+    def test_festivalhopper(self):
+        fh = "https://www.festivalhopper.de"
+        netz = StillerAbrufer({f"{fh}/sitemap-festivals.xml": karte(
+            (f"{fh}/festival/summer-breeze-2027", "2026-11-02"),
+            (f"{fh}/festival/vergangen-2019", "2019-05-16"))})
+        assert LESER["festivalhopper"].adressen(netz, 2026) == [
+            f"{fh}/festival/summer-breeze-2027"]
+        assert netz.staende[f"{fh}/festival/summer-breeze-2027"] == "2026-11-02"
+
+    def test_wannafest_unter_dem_namen_statt_der_serveradresse(self):
+        netz = StillerAbrufer({"https://wannafest.com/sitemaps/festivals-1.xml": karte(
+            ("http://203.0.113.7/festivals/awakenings", "2026-10-24T06:01:20+02:00"))})
+        assert LESER["wannafest"].adressen(netz, 2026) == [
+            "https://wannafest.com/festivals/awakenings"]
+        assert netz.staende == {
+            "https://wannafest.com/festivals/awakenings": "2026-10-24T06:01:20+02:00"}
+
+    def test_jambase_karten_und_seiten(self):
+        jb = "https://www.jambase.com"
+        monat = f"{jb}/sitemap-pt-festival-2026-10.xml"
+        netz = StillerAbrufer({
+            f"{jb}/sitemap.xml": verzeichnis_(
+                (monat, "2026-12-14T20:23:26+00:00"),
+                (f"{jb}/sitemap-pt-article-2026-10.xml", "2026-12-14T20:23:26+00:00")),
+            monat: karte((f"{jb}/festival/the-yarnival-2026", "2026-10-03T19:06:48+00:00"),
+                         (f"{jb}/festival/the-yarnival-2025", "2025-10-01T10:00:00+00:00"))})
+        assert LESER["jambase"].adressen(netz, 2026) == [f"{jb}/festival/the-yarnival-2026"]
+        assert netz.staende[monat] == "2026-12-14T20:23:26+00:00"
+        assert netz.staende[f"{jb}/festival/the-yarnival-2026"] == "2026-10-03T19:06:48+00:00"
+        # Die Artikelkarte wird nicht geholt
+        assert netz.gefragt == [f"{jb}/sitemap.xml", monat]
+
+    def test_festivalabroad(self):
+        fb = "https://www.festivalabroad.com"
+        netz = StillerAbrufer({
+            f"{fb}/sitemap.xml": verzeichnis_((f"{fb}/sitemap-festivals.xml", "")),
+            f"{fb}/sitemap-festivals.xml": karte(
+                (f"{fb}/festivals/kiesgrube-open-air", "2026-08-28"))})
+        assert LESER["festivalabroad"].adressen(netz, 2026) == [
+            f"{fb}/festivals/kiesgrube-open-air"]
+        assert netz.staende == {f"{fb}/festivals/kiesgrube-open-air": "2026-08-28"}
+
+    def test_festivalfinder_nimmt_den_eintrag_der_trefferliste(self):
+        ff = "https://www.festivalfinder.eu/find-festival-organisations"
+        netz = StillerAbrufer({FF_LISTE: (
+            "<html><body>2 festivals found."
+            + trefferkarte("thessaloniki-fringe-festival-thessfringe-3",
+                           "Thessaloniki Fringe Festival (ThessFringe)",
+                           "Thessaloniki, Greece", "07 Oct 2026 - 11 Oct 2026")
+            + trefferkarte("amok", "AMOK", "Bruges, Belgium")
+            + "</body></html>")})
+        assert sorted(LESER["festivalfinder"].adressen(netz, 2026)) == [
+            f"{ff}/amok", f"{ff}/thessaloniki-fringe-festival-thessfringe-3"]
+        stand = netz.staende[f"{ff}/thessaloniki-fringe-festival-thessfringe-3"]
+        assert "Thessaloniki, Greece" in stand
+        assert "Next edition: 07 Oct 2026 - 11 Oct 2026" in stand
+        assert "Next edition" not in netz.staende[f"{ff}/amok"]
+
+    def test_festivalfinder_ein_neuer_termin_ist_ein_neuer_stand(self):
+        alt = trefferkarte("amok", "AMOK", "Bruges, Belgium")
+        neu = trefferkarte("amok", "AMOK", "Bruges, Belgium", "03 Oct 2027 - 11 Oct 2027")
+        staende = []
+        for liste in (alt, neu):
+            netz = StillerAbrufer({FF_LISTE: f"<html><body>{liste}</body></html>"})
+            LESER["festivalfinder"].adressen(netz, 2026)
+            staende.append(netz.staende[
+                "https://www.festivalfinder.eu/find-festival-organisations/amok"])
+        assert staende[0] != staende[1]
