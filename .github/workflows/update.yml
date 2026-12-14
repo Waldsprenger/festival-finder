@@ -225,12 +225,20 @@ jobs:
       # Auch nach einem Fehlschlag: Was die Quellen bis dahin geliefert haben,
       # steht im Stand je Quelle, und der Bestand ist nur neu, wenn er
       # hinausging. Falsches kommt so nicht ins Gedächtnis.
+      #
+      # Ein Lauf ohne Sammeln legt nur ab, wenn es noch kein Gedächtnis gab -
+      # beim Umstieg vom alten Zwischenspeicher. Sonst hätte der Lauf am
+      # Donnerstag bis zum ersten Montag nichts wachzuhalten.
       - name: Gedächtnis packen
-        if: always() && steps.art.outputs.sammeln == 'ja'
+        if: >-
+          always() && (steps.art.outputs.sammeln == 'ja'
+          || (steps.art.outputs.sammeln == 'nein' && steps.speicher.outputs.cache-matched-key == ''))
         run: python -m festivalfinder gedaechtnis packen gedaechtnis/gedaechtnis.tar.gz
 
       - name: Zwischenspeicher ablegen
-        if: always() && steps.art.outputs.sammeln == 'ja'
+        if: >-
+          always() && (steps.art.outputs.sammeln == 'ja'
+          || (steps.art.outputs.sammeln == 'nein' && steps.speicher.outputs.cache-matched-key == ''))
         uses: actions/cache/save@v6
         with:
           path: |
