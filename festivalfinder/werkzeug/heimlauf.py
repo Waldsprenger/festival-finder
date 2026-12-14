@@ -14,7 +14,9 @@ als eine Aufgabe jeden Abend alles holte:
 * **Ein Versuch am Tag**, auch ein abgebrochener. Nach einer Absage (403)
   ruht die Quelle eine Woche: Die Sperre vom August 2026 hob festivalticker
   erst nach sechs Wochen auf, und jeder neue Anlauf hätte sie verlängern
-  können.
+  können. Was bis zur Absage gelesen war, wird trotzdem veröffentlicht.
+* **Nach drei Stunden** (`FRIST_MIN`) fragt der Lauf nichts mehr und legt
+  ab, was er hat, lange bevor die Aufgabenplanung ihn abbräche.
 * **In einer eigenen Kopie des Projekts** (`KOPIE`), die vorher den
   veröffentlichten Stand holt. Gerechnet wird mit geprüftem Code,
   veröffentlicht nur der Stand von festivalticker; was im Arbeitsordner
@@ -61,6 +63,12 @@ ZUSTAND = "data/heimlauf.json"
 PROTOKOLL = "data/heimlauf.log"
 #: Größer wird das Protokoll nicht; das vorige bleibt als .alt daneben
 PROTOKOLL_HOECHSTENS = 1_000_000
+#: Nach so vielen Minuten fragt der Lauf nichts mehr und legt ab, was er hat;
+#: gut zwei Stunden braucht er ...
+FRIST_MIN = 180
+#: ... und nach so vielen Stunden bräche ihn die Aufgabenplanung ab, samt allem,
+#: was er bis dahin gelesen hat
+ZEITLIMIT_STUNDEN = 4
 
 #: Unter pythonw ginge sonst für jeden git-Aufruf ein Konsolenfenster auf
 _OHNE_FENSTER = getattr(subprocess, "CREATE_NO_WINDOW", 0)
@@ -147,7 +155,7 @@ def kind_in(wurzel: Path):
         with open(protokoll, "a", encoding="utf-8") as ausgabe:
             return subprocess.run(
                 [sys.executable, "-m", "festivalfinder", "heimlauf",
-                 "--protokoll", str(protokoll)],
+                 "--frist", str(FRIST_MIN), "--protokoll", str(protokoll)],
                 cwd=wurzel, stdin=subprocess.DEVNULL, stdout=ausgabe,
                 stderr=subprocess.STDOUT, creationflags=_OHNE_FENSTER).returncode
     return kind
@@ -206,9 +214,12 @@ def woechentlich(wurzel: Path = BASE, *, git=None, kind=None, heute: date | None
     ausgang = {OK: "ok", ABGEWIESEN: "abgewiesen"}.get(code, "nichts")
     schreib_json(zustand_pfad, {"versuch": heute.isoformat(), "ausgang": ausgang})
     print(f"Heimlauf: {ausgang}")
-    if code != OK:
-        return code
-    return veroeffentlichen(git, stand_von())
+    # Auch nach einer Absage: Was bis dahin gelesen war, ist neuer als der
+    # veröffentlichte Stand (jeder Datensatz trägt sein Datum). Liegen bleiben
+    # darf es in der Kopie nicht, sonst rechnete `faellig` mit einem Stand,
+    # den sonst niemand hat.
+    veroeffentlicht = veroeffentlichen(git, stand_von())
+    return code if code != OK else veroeffentlicht
 
 
 # --------------------------------------------------------------------------
@@ -260,7 +271,7 @@ def aufgabe_xml(programm: Path, kopie: Path, benutzer: str, ab: date) -> str:
     <StartWhenAvailable>true</StartWhenAvailable>
     <RunOnlyIfNetworkAvailable>true</RunOnlyIfNetworkAvailable>
     <WakeToRun>false</WakeToRun>
-    <ExecutionTimeLimit>PT4H</ExecutionTimeLimit>
+    <ExecutionTimeLimit>PT{ZEITLIMIT_STUNDEN}H</ExecutionTimeLimit>
     <Priority>7</Priority>
   </Settings>
   <Actions Context="Author">

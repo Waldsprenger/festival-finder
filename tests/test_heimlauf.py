@@ -134,10 +134,13 @@ class TestWoechentlich:
         assert lauf(kopie, git, heute=SAMSTAG)[0] == heimlauf.OK
         assert not git.gerufen("commit") and not git.gerufen("push")
 
-    def test_absage_wird_vermerkt_und_nichts_veroeffentlicht(self, kopie):
+    def test_nach_einer_absage_wird_das_gelesene_trotzdem_veroeffentlicht(self, kopie):
+        """Was bis zur Absage kam, ist neuer als der veröffentlichte Stand."""
         git = Git(status=[GEAENDERT])
         code, _ = lauf(kopie, git, heute=SAMSTAG, ausgang=heimlauf.ABGEWIESEN)
-        assert code == heimlauf.ABGEWIESEN and not git.gerufen("commit")
+        assert code == heimlauf.ABGEWIESEN
+        assert git.gerufen("commit") and git.gerufen("push")
+        assert heimlauf.zustand_lesen(kopie / heimlauf.ZUSTAND)["ausgang"] == "abgewiesen"
         # Am Tag darauf ruht die Quelle, obwohl der Stand längst fällig ist
         code, kinder = lauf(kopie, Git(), heute=SAMSTAG + timedelta(days=1))
         assert code == heimlauf.OK and kinder == []
@@ -194,6 +197,22 @@ class TestEinrichten:
         assert self.wert("t:Actions/t:Exec/t:WorkingDirectory") == \
             r"C:\Users\A & B\festival-finder-heimlauf"
         assert "heimlauf --woechentlich" in self.wert("t:Actions/t:Exec/t:Arguments")
+
+    def test_der_lauf_endet_vor_dem_zeitlimit_der_aufgabe(self, kopie, monkeypatch):
+        """Sonst bräche die Planung ihn ab, und alles Gelesene wäre verloren."""
+        gerufen = {}
+
+        def run(befehl, **k):
+            gerufen.update(befehl=befehl, **k)
+            return SimpleNamespace(returncode=heimlauf.OK)
+
+        monkeypatch.setattr(heimlauf.subprocess, "run", run)
+        assert heimlauf.kind_in(kopie)() == heimlauf.OK
+        befehl = gerufen["befehl"]
+        assert befehl[1:4] == ["-m", "festivalfinder", "heimlauf"] and gerufen["cwd"] == kopie
+        frist = float(befehl[befehl.index("--frist") + 1])
+        limit = self.wert("t:Settings/t:ExecutionTimeLimit")          # „PT4H"
+        assert frist + 30 <= int(limit.removeprefix("PT").removesuffix("H")) * 60
 
     def test_klont_einmal_und_traegt_ein(self, tmp_path):
         aufrufe = []
