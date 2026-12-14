@@ -384,6 +384,21 @@ Ursachen, drei Antworten im Abrufer:
   auf GitHub): Danach wird nichts mehr abgerufen, und was fehlt, ergänzt der
   letzte gute Stand jeder Quelle.
 
+Und eine halbe Seite galt als ganze. Am 1. Dezember 2026 nannten die
+Jahresseiten von festival-alarm im Lauf 798 statt rund 1.400 Festivals, am
+14. Dezember die für 2027 kein einziges. Beide Male stand kein Fehler im
+Bericht, nur der Einbruch der Funde. Vom eigenen Rechner aus kam dieselbe Seite
+am selben Abend ganz, mit 467 Festivals. festival-alarm läuft auf eZ Publish,
+einem PHP-System; bricht es mitten in einer Seite ab, kann die Antwort trotzdem
+„200 OK" lauten. Seither kann eine Quelle dem Abrufer sagen, woran eine ganze
+Seite zu erkennen ist (`pruefen`). Bei festival-alarm ist das ein `</html>` am
+Ende und, für dieses und das nächste Jahr, mindestens ein Festival. Eine halbe
+Seite fragt der Abrufer noch zweimal, speichert sie nicht und vermerkt sie als
+„unvollständig". Fehlt eine dieser beiden Jahresseiten, auch mit 404, steht
+das als „Liste nicht ladbar" im Bericht. Was dann fehlt, kommt aus dem letzten
+guten Stand der Quelle; sind das mehr als 15 Prozent ihrer Datensätze, meldet
+der Lauf es.
+
 Dazu die **robots.txt**, entschieden im Dezember 2026: Sie wird in jedem Lauf
 neu gelesen und gilt, auch wenn es eine Quelle kostet. Was sie verbietet, wird
 nicht gefragt und kommt auch nicht aus dem Stand früherer Läufe zurück. Ist

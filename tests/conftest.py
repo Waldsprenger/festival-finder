@@ -30,9 +30,11 @@ class StillerAbrufer(Abrufer):
         self.seiten = seiten or {}
         self.gefragt: list[str] = []
 
-    def fetch(self, url, retries=3):
+    def fetch(self, url, retries=3, pruefen=None):
+        """Wie der echte: Eine Seite, die `pruefen` nicht besteht, kam nicht an."""
         self.gefragt.append(url)
-        return self.seiten.get(url)
+        html = self.seiten.get(url)
+        return html if html is None or pruefen is None or pruefen(html) else None
 
     def endziel(self, link, eigene_domain):
         return ""
