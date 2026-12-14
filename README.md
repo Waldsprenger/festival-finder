@@ -79,6 +79,7 @@ nichts voneinander.
 | `festivalfinder/werkzeug/neuheiten.py` | seit wann wir welches Festival und welche Band kennen |
 | `festivalfinder/werkzeug/chronik.py` | ein Strich je Monat: Bestand und Quellenausbeute |
 | `festivalfinder/werkzeug/schnappschuss.py` | der letzte gute Stand jeder Quelle, mit Datum je Datensatz |
+| `festivalfinder/werkzeug/heimlauf.py` | festivalticker einmal die Woche von zu Hause: wann fällig, was veröffentlicht wird |
 | `festivalfinder/werkzeug/gedaechtnis.py` | was der Serverlauf dem nächsten mitgibt, gepackt in eine Datei |
 | `festivalfinder/werkzeug/meldung.py` | ein GitHub-Issue, wenn der Lauf Hilfe braucht |
 | **oben** | |
@@ -139,6 +140,7 @@ python -m festivalfinder verzeichnis          # Ortsverzeichnis erneuern
 python -m festivalfinder karte                # Kartengrenzen erneuern
 python -m festivalfinder symbole              # App-Symbole neu zeichnen
 python -m festivalfinder heimlauf             # nur festivalticker, Stand ins Projekt
+python -m festivalfinder heimlauf --einrichten  # dasselbe einmal die Woche, von selbst
 python -m festivalfinder alles --frist 240    # nach vier Stunden nichts mehr abrufen
 ```
 
@@ -362,6 +364,47 @@ Vom Aufräumen des Caches ist die Datei nicht betroffen: Das löscht nur Dateien
 unter `cache/`, nur beim `--frisch`-Lauf und nur, was seit einer Woche
 niemand angefasst hat. Die Stände liegen unter `data/schnappschuss/`, nicht im
 Cache.
+
+#### Seit Dezember 2026: wieder von selbst, einmal die Woche
+
+```bash
+python -m festivalfinder heimlauf --einrichten
+```
+
+legt eine eigene Kopie des Projekts an (`festival-finder-heimlauf` im
+Benutzerordner) und trägt in die Windows-Aufgabenplanung eine Aufgabe ein,
+„Festival-Finder Heimlauf". Sie startet täglich um 18 Uhr, und das meiste
+Mal tut sie fast nichts ([werkzeug/heimlauf.py](festivalfinder/werkzeug/heimlauf.py)):
+
+* **Fällig** ist der Heimlauf, wenn der Stand von festivalticker eine Woche
+  alt ist, an einem Samstag oder Sonntag schon ab vier Tagen. So liegt er
+  meist am Samstagabend bereit, und der Serverlauf am Montag rechnet ihn
+  ein. War der Rechner aus, holt der nächste Start das nach, an jedem Tag.
+* **Ein Versuch am Tag**, auch wenn er abbricht. Weist festivalticker den
+  Lauf ab (403), ruht die Quelle eine Woche. Die Sperre vom August hob sie
+  erst nach sechs Wochen auf, jeder neue Anlauf hätte sie verlängern können.
+* **In der eigenen Kopie**, nicht im Arbeitsordner: Sie holt vorher den
+  veröffentlichten Stand des Projekts, rechnet also mit geprüftem Code, und
+  sie committet und pusht nur die Datei von festivalticker. Woran im
+  Arbeitsordner gerade gearbeitet wird, veröffentlicht sie nicht; dort
+  verweigert `--woechentlich` den Dienst.
+* **Mit „[skip ci]"** im Commit: Ein Push baut nur, er sammelt nicht. Ein Bau
+  dazwischen zeigte nichts Neues.
+* **Wach** hält der Lauf den Rechner, solange er dauert, gut zwei Stunden.
+  Ausschalten lässt er sich trotzdem; dann versucht es der nächste Tag.
+
+Was zuletzt geschah, steht in der Kopie unter `data/heimlauf.log`, der
+Zustand (wann versucht, mit welchem Ausgang) in `data/heimlauf.json`. Fällt
+der Heimlauf mehrere Wochen aus, merkt es der Serverlauf: Ab drei Wochen
+steht das Alter des Standes in seiner Meldung. Entfernen lässt sich die
+Aufgabe mit `schtasks /Delete /TN "Festival-Finder Heimlauf" /F`, die Kopie
+danach von Hand.
+
+festival-alarm bleibt beim Serverlauf. Am 12. und 13. Dezember 2026 war es von
+GitHub aus nicht erreichbar, im Lauf vom 14. Dezember kamen alle 1.406
+Detailseiten; seit Dezember erkennt der Leser halbe Jahresseiten, und der
+letzte gute Stand springt ein. Erst wenn es wieder wochenlang ausbleibt, gehört
+es in den Heimlauf.
 
 #### Im Dezember 2026: Rücksicht, die wieder nachlässt
 
@@ -1121,7 +1164,7 @@ Mindestabstand, bevor es so weit kommt.
 pip install pytest pyflakes && python -m pytest tests -q
 ```
 
-954 Tests in rund 15 Sekunden, ohne Netz und ohne Datenbestand. Sie halten
+980 Tests in rund 15 Sekunden, ohne Netz und ohne Datenbestand. Sie halten
 fest, warum die Regeln so aussehen, wie sie aussehen — fast jeder Fall stand
 einmal falsch in den Daten:
 
@@ -1149,6 +1192,7 @@ einmal falsch in den Daten:
 | `tests/test_sammeln.py` | der Ablauf des Laufs: alle Quellen zugleich, Parsefehler, Schweigen, Zwischenspeicher, letzter guter Stand, Takt |
 | `tests/test_pruefung.py` | Selbstprüfung, Einbruchsmeldung, Schranke vor dem Veröffentlichen |
 | `tests/test_werkzeug.py` | Preisgeschichte und der Stand je Quelle |
+| `tests/test_heimlauf.py` | der wöchentliche Heimlauf: Takt bis zum Samstag, Ruhe nach einer Absage, nur der Stand wird veröffentlicht, die Aufgabe |
 | `tests/test_gedaechtnis.py` | das Gedächtnis des Serverlaufs: der neuere Stand gewinnt, nichts landet außerhalb von `data/` |
 | `tests/test_meldung.py` | ein Issue je Problemlage: öffnen, kommentieren, schließen |
 | `tests/test_neuheiten.py` | seit wann wir was kennen — und wann das schweigt |
