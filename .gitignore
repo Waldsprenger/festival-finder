@@ -49,3 +49,10 @@ data/schnappschuss/*.json.gz
 !data/schnappschuss/festivalticker.json.gz
 gedaechtnis/
 meldung/
+
+# Der wöchentliche Heimlauf (festivalfinder/werkzeug/heimlauf.py): Zustand,
+# Protokoll und Aufgabendatei seiner eigenen Kopie des Projekts
+data/heimlauf.json
+data/heimlauf.log
+data/heimlauf.log.alt
+data/heimlauf-aufgabe.xml

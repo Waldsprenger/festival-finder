@@ -5,6 +5,7 @@
     python -m festivalfinder alles --offline    nur aus dem Zwischenspeicher, keine Anfrage
     python -m festivalfinder sammeln            nur Daten sammeln
     python -m festivalfinder heimlauf           nur, was der Serverlauf nicht erreicht
+    python -m festivalfinder heimlauf --einrichten   dasselbe einmal die Woche, von selbst
     python -m festivalfinder bauen              nur die Seite bauen
     python -m festivalfinder verzeichnis        Ortsverzeichnis erneuern
     python -m festivalfinder karte              Kartengrenzen erneuern
@@ -28,9 +29,9 @@ from urllib.parse import urlparse
 from . import ausgabe, pruefung, sammeln
 from .bund import lauf
 from .netz import Abrufer
-from .pfade import DATA, lies_json, schreib_json, schreib_text
+from .pfade import BASE, DATA, lies_json, schreib_json, schreib_text
 from .quellen import alle
-from .werkzeug import (chronik, gazetteer, gedaechtnis, geokodieren, meldung,
+from .werkzeug import (chronik, gazetteer, gedaechtnis, geokodieren, heimlauf, meldung,
                        neuheiten, preisverlauf, schnappschuss, schriften, weltkarte)
 
 #: Wann der veröffentlichte Bestand gesammelt wurde und wann jede Quelle zuletzt
@@ -212,13 +213,27 @@ def befehl_heimlauf(args) -> int:
     mehr nicht: Bestand, Bericht und Seite baut der Serverlauf. Gelingt er
     nicht, bleibt der alte Stand unangetastet.
 
-    Fehlercode 1, wenn eine der Quellen nichts geliefert hat.
+    Fehlercode 1, wenn eine der Quellen nichts geliefert hat, 2, wenn eine
+    den Lauf abgewiesen hat (403). Mit `--einrichten` trägt er sich in die
+    Windows-Aufgabenplanung ein; die ruft ihn mit `--woechentlich` in einer
+    eigenen Kopie des Projekts (werkzeug/heimlauf.py).
     """
+    if args.einrichten:
+        return heimlauf.einrichten()
+    if args.woechentlich:
+        # Nur in der eigenen Kopie: Sie veröffentlicht von selbst, und im
+        # Arbeitsordner gehört das niemandem als dem, der dort arbeitet
+        if BASE.resolve() != heimlauf.KOPIE.resolve():
+            print(f"--woechentlich läuft nur in {heimlauf.KOPIE} "
+                  f"(einzurichten mit --einrichten)", file=sys.stderr)
+            return 1
+        return heimlauf.woechentlich(BASE)
     netz = _netz(args)
     t0 = time.time()
     quellen = [q for q in alle() if q.name in schnappschuss.MITGEBEN]
-    _funde, ergebnis = sammeln.funde_sammeln(netz, args.since, limit=args.limit,
-                                             quellen=quellen, pruefen=False)
+    with heimlauf.wach():
+        _funde, ergebnis = sammeln.funde_sammeln(netz, args.since, limit=args.limit,
+                                                 quellen=quellen, pruefen=False)
     for q in quellen:
         print(f"{q.name}: {ergebnis.frisch.get(q.name, 0)} gelesen, "
               f"{ergebnis.uebernommen.get(q.name, 0)} aus früheren Läufen, "
@@ -226,6 +241,8 @@ def befehl_heimlauf(args) -> int:
     if netz.fehlgeschlagen:
         print(f"Nicht ladbar: {len(netz.fehlgeschlagen)} Seiten")
     print(f"Dauer: {time.time() - t0:.0f}s")
+    if any(netz.weist_ab(q.startseite) for q in quellen):
+        return heimlauf.ABGEWIESEN
     return 0 if all(ergebnis.frisch.get(q.name) for q in quellen) else 1
 
 
@@ -447,6 +464,14 @@ def main(argv=None) -> int:
     ap.add_argument("--rueckgang-annehmen", action="store_true",
                     help="den Bestand veröffentlichen, auch wenn er deutlich "
                          "kleiner ist als der letzte")
+    ap.add_argument("--einrichten", action="store_true",
+                    help="für heimlauf: eigene Kopie anlegen und die Aufgabe "
+                         "in die Windows-Aufgabenplanung eintragen")
+    ap.add_argument("--woechentlich", action="store_true",
+                    help="für heimlauf: so ruft ihn die Aufgabe - nur, wenn er "
+                         "fällig ist, und danach veröffentlichen")
+    ap.add_argument("--protokoll", default="",
+                    help="Ausgaben an diese Datei anhängen statt auf die Konsole")
     # Nur für `meldung`, das der Lauf auf GitHub aufruft
     ap.add_argument("--status", default="success", help="Ausgang des Laufs")
     ap.add_argument("--lauf-url", default="", help="Adresse des Protokolls")
@@ -461,4 +486,6 @@ def main(argv=None) -> int:
     ap.add_argument("befehl", nargs="?", default="alles", choices=list(befehle))
     ap.add_argument("ziel", nargs="*", help="für gedaechtnis: packen|auspacken DATEI")
     args = ap.parse_args(argv)
+    if args.protokoll:
+        heimlauf.protokoll_umleiten(Path(args.protokoll), drehen=args.woechentlich)
     return befehle[args.befehl](args)
