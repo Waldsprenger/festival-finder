@@ -6,6 +6,7 @@ verteilt; gelesen wird jedes Feld bis zur nächsten bekannten Beschriftung.
 """
 
 import re
+from functools import partial
 from urllib.parse import urljoin
 
 from ..kern import zeit
@@ -34,6 +35,19 @@ LEER = re.compile(r"^(keine daten|unbekannt|-|)$", re.I)
 TERMIN = re.compile(r"(\d{2}\.\d{2}\.)\s*-\s*(\d{2}\.\d{2}\.\d{4})|(\d{2}\.\d{2}\.\d{4})")
 
 
+def ganz(html: str, muster: re.Pattern | None = None) -> bool:
+    """Kam die Seite bis zum Ende — und, mit `muster`, mit wenigstens einem Treffer?
+
+    Am 1. Dezember 2026 nannten die Jahresseiten im Lauf 798 statt rund 1.400
+    Festivals, am 14. Dezember die für 2027 kein einziges; beide Male stand
+    kein Fehler im Bericht. Die Seite läuft auf eZ Publish, einem PHP-System:
+    Bricht es mitten in einer Seite ab, kann die Antwort trotzdem „200 OK"
+    lauten. Eine ganze Seite endet mit `</html>`.
+    """
+    return (html.rstrip()[-7:].lower() == "</html>"
+            and (muster is None or muster.search(html) is not None))
+
+
 def acts(roh: str) -> list[str]:
     """Die Künstler — sofern das Feld eine Liste ist und keine Beschreibung.
 
@@ -55,17 +69,33 @@ class FestivalAlarm(Quelle):
     zweck = "Spielstätte, Besucherzahl und Preise"
 
     def adressen(self, netz: Abrufer, seit: int) -> list[str]:
-        """Jahresseiten; die Regionsseiten fangen auf, was dort fehlt."""
+        """Jahresseiten; die Regionsseiten fangen auf, was dort fehlt.
+
+        Eine Seite, die nicht ganz ankommt, fragt der Abrufer noch zweimal und
+        speichert sie nicht. Bleibt eine Jahresseite aus, kommen ihre Festivals
+        aus dem letzten guten Stand der Quelle, und der Bericht nennt sie.
+        """
         links: dict[str, None] = {}
         for jahr in (j for j in JAHRE if j >= seit):
-            if not (html := netz.fetch(f"{FA}/Festivals-{jahr}")):
-                continue
+            url = f"{FA}/Festivals-{jahr}"
             seite = re.compile(rf'href="(/Festivals-{jahr}/[^"]+)"')
+            # Für dieses und das nächste Jahr stehen immer Festivals dort. Eine
+            # Seite ohne eines ist kaputt, auch wenn sie bis zum Ende kam.
+            noetig = jahr <= seit + 1
+            if not (html := netz.fetch(url, pruefen=partial(
+                    ganz, muster=seite if noetig else None))):
+                # Auch eine 404 ist hier eine Störung. Ob die Seite 2027 am
+                # 14. Dezember 2026 halb kam oder gar nicht, sagte der Bericht
+                # nicht: Er zählte nur fünf verschwundene Seiten.
+                if noetig:
+                    netz.melde(f"Liste nicht ladbar: {url}" + (
+                        " (gibt es nicht)" if url in netz.verschwunden else ""))
+                continue
             links.update(dict.fromkeys(urljoin(FA, h) for h in seite.findall(html)))
             for pfad, code in set(re.findall(
                     rf'href="(/festival/region/[^"]+/{jahr}/([A-Z]{{2}}))"', html)):
                 if ist_land(code):
-                    for h in seite.findall(netz.fetch(urljoin(FA, pfad)) or ""):
+                    for h in seite.findall(netz.fetch(urljoin(FA, pfad), pruefen=ganz) or ""):
                         links.setdefault(urljoin(FA, h), None)
         return list(links)
 

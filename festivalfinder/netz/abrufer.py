@@ -32,6 +32,12 @@ Zwischenspeicher liegt. Was dann fehlt, ergänzt der letzte gute Stand der
 Quelle (`werkzeug/schnappschuss.py`). Zwischen November und Dezember 2026 brach
 jeder vierte Lauf nach sechs Stunden ab, und mit ihm ging alles verloren, was er
 bis dahin gesammelt hatte.
+
+Und eine Prüfung, die eine Quelle mitgeben kann (`pruefen`): Kommt eine Seite
+mit „200 OK", aber nicht ganz, wird sie wie nach einem Netzfehler noch zweimal
+gefragt, nicht gespeichert und als „unvollständig" vermerkt. Am 14. Dezember
+2026 fehlten im Lauf die 467 Festivals der Jahresseite 2027 von festival-alarm,
+und der Bericht nannte keinen Fehler.
 """
 
 import gzip
@@ -40,6 +46,7 @@ import re
 import sys
 import threading
 import time
+from collections.abc import Callable
 from pathlib import Path
 from urllib.parse import urlparse
 
@@ -432,12 +439,14 @@ class Abrufer:
 
     # ---------------- Abruf ----------------
 
-    def _holen(self, url: str, retries: int = 3) -> tuple[int | None, str, str]:
+    def _holen(self, url: str, retries: int = 3,
+               pruefen: Callable[[str], bool] | None = None) -> tuple[int | None, str, str]:
         """Eine Anfrage mit allen Rücksichten.
 
-        Zurück kommen der Status (None ohne Antwort), der Text und die
-        Fehlerart für den Bericht — leer, wenn es geklappt hat oder gar nicht
-        erst gefragt wurde.
+        Zurück kommen der Status (None ohne brauchbare Antwort), der Text und
+        die Fehlerart für den Bericht — leer, wenn es geklappt hat oder gar
+        nicht erst gefragt wurde. Eine Seite, die `pruefen` nicht besteht, gilt
+        als nicht angekommen.
         """
         versuch = gebeten = 0
         while True:
@@ -472,6 +481,14 @@ class Abrufer:
                     return 429, "", "HTTPError 429"
                 r.raise_for_status()
                 r.encoding = r.apparent_encoding or "utf-8"
+                if pruefen is not None and not pruefen(r.text):
+                    # Die Leitung steht, nur die Seite ist nicht ganz. Das
+                    # zählt nicht als Störung des Rechners.
+                    versuch += 1
+                    if versuch >= retries:
+                        return None, "", "unvollständig"
+                    time.sleep(2.0 * versuch)
+                    continue
                 self.ruhiger_werden(url)
                 return r.status_code, r.text, ""
             except Exception as exc:
@@ -486,10 +503,17 @@ class Abrufer:
                     return code, "", exc.__class__.__name__ + (f" {code}" if code else "")
                 time.sleep(2.0 * versuch)
 
-    def fetch(self, url: str, retries: int = 3) -> str | None:
-        """GET mit Plattencache; None, wenn die Seite nicht ladbar ist."""
+    def fetch(self, url: str, retries: int = 3,
+              pruefen: Callable[[str], bool] | None = None) -> str | None:
+        """GET mit Plattencache; None, wenn die Seite nicht ladbar ist.
+
+        `pruefen` sagt, ob eine Seite ganz angekommen ist. Eine, die es nicht
+        ist, wird weder genommen noch gespeichert, auch aus dem Speicher nicht:
+        Dort kann eine liegen, die vor der Prüfung kam.
+        """
         pfad = self._datei(url)
-        if self._frisch_genug(pfad) and (gespeichert := self._lies(pfad)) is not None:
+        if self._frisch_genug(pfad) and (gespeichert := self._lies(pfad)) is not None \
+                and (pruefen is None or pruefen(gespeichert)):
             return gespeichert
         # Gespeicherte Seiten kommen weiter aus dem Cache; neu gefragt wird nur,
         # wo der Lauf nicht abgewiesen wird und die robots.txt es erlaubt — und
@@ -502,7 +526,7 @@ class Abrufer:
         if not self.erlaubt(url):
             return None
 
-        status, text, art = self._holen(url, retries)
+        status, text, art = self._holen(url, retries, pruefen)
         if status is not None and 200 <= status < 300:
             self._schreib(pfad, text)
             with self._takt:

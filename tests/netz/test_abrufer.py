@@ -323,6 +323,61 @@ class TestSpeicher:
         assert a.fehlgeschlagen and not b.fehlgeschlagen
 
 
+def bis_zum_ende(html: str) -> bool:
+    return html.endswith("</html>")
+
+
+class TestHalbeSeiten:
+    """Am 1. Dezember 2026 nannten die Jahresseiten von festival-alarm im Lauf
+    798 statt rund 1.400 Festivals, und der Bericht nannte keinen Fehler.
+    Woran eine ganze Seite zu erkennen ist, weiß nur die Quelle; der Abrufer
+    fragt nach und merkt sich nichts Halbes."""
+
+    HALB = "<html><body><a href='/a'>A</a>"
+    GANZ = "<html><body><a href='/a'>A</a></body></html>"
+
+    def test_ein_zweiter_anlauf_holt_die_ganze_seite(self, abrufer):
+        d = dienst(abrufer, Antwort(200, self.HALB), Antwort(200, self.GANZ))
+        assert abrufer.fetch("https://x.test/a", pruefen=bis_zum_ende) == self.GANZ
+        assert d.gefragt == 2
+        assert abrufer.fehlgeschlagen == []
+
+    def test_bleibt_sie_halb_wird_sie_vermerkt_und_nicht_gespeichert(self, abrufer):
+        d = dienst(abrufer, *[Antwort(200, self.HALB)] * 3)
+        assert abrufer.fetch("https://x.test/a", pruefen=bis_zum_ende) is None
+        assert d.gefragt == 3
+        assert abrufer.fehlgeschlagen == ["https://x.test/a (unvollständig)"]
+        assert not abrufer._datei("https://x.test/a").exists()
+        assert abrufer.geholt == {}
+
+    def test_eine_halbe_seite_im_speicher_wird_neu_geholt(self, tmp_path, monkeypatch):
+        """Gespeichert, bevor es die Prüfung gab — oder von einem Leser ohne sie.
+        Sonst nähme sie ein zweiter Lauf am selben Tag ungefragt wieder."""
+        monkeypatch.setattr("festivalfinder.netz.abrufer.time.sleep", lambda _s: None)
+        erst = Abrufer(robots=False, cache=tmp_path)
+        dienst(erst, Antwort(200, self.HALB))
+        assert erst.fetch("https://x.test/a") == self.HALB
+
+        wieder = Abrufer(robots=False, cache=tmp_path)
+        d = dienst(wieder, Antwort(200, self.GANZ))
+        assert wieder.fetch("https://x.test/a", pruefen=bis_zum_ende) == self.GANZ
+        assert d.gefragt == 1
+        assert wieder.fetch("https://x.test/a", pruefen=bis_zum_ende) == self.GANZ
+        assert d.gefragt == 1
+
+    def test_halbe_seiten_sind_keine_stoerung_der_leitung(self, abrufer):
+        """Der Rechner antwortet ja. In Ruhe gelassen wird er dafür nicht."""
+        dienst(abrufer, *[Antwort(200, self.HALB)] * (UNERREICHBAR_AB * 3))
+        for i in range(UNERREICHBAR_AB):
+            abrufer.fetch(f"https://alarm.test/{i}", pruefen=bis_zum_ende)
+        assert not abrufer.unerreichbar("https://alarm.test/x")
+
+    def test_ohne_pruefung_bleibt_alles_wie_es_war(self, abrufer):
+        d = dienst(abrufer, Antwort(200, self.HALB))
+        assert abrufer.fetch("https://x.test/a") == self.HALB
+        assert d.gefragt == 1
+
+
 class TestRuhigerWerden:
     """Eine Bitte um Ruhe beschreibt einen Augenblick, keinen Dauerzustand.
 

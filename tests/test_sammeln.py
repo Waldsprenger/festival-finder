@@ -174,10 +174,10 @@ class TestLetzterGuterStand:
 
     def test_was_es_nicht_mehr_gibt_kommt_nicht_wieder(self, ordner):
         class Weg(StillerAbrufer):
-            def fetch(self, url, retries=3):
+            def fetch(self, url, retries=3, pruefen=None):
                 if url.endswith("/b"):
                     self.verschwunden.add(url)
-                return super().fetch(url, retries)
+                return super().fetch(url, retries, pruefen)
 
         vorrat_anlegen("a", "b")
         netz = Weg({"https://ft.test/a": "<html>x</html>"})

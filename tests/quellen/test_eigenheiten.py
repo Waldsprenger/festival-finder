@@ -85,6 +85,77 @@ class TestFestivalabroad:
             "<html><body>nichts</body></html>") is None
 
 
+FA = "https://www.festival-alarm.com"
+
+
+def jahresseite(jahr: int, *feste: str, ende: str = "</body></html>") -> str:
+    """Eine Jahresseite von festival-alarm, auf das Nötige gekürzt."""
+    return ("<html><body>"
+            + "".join(f'<a href="/Festivals-{jahr}/{f}">{f}</a>' for f in feste)
+            + ende)
+
+
+class TestFestivalAlarm:
+    """Am 14. Dezember 2026 nannte die Jahresseite 2027 im Lauf kein einziges
+    Festival, und 467 fehlten — ohne eine Zeile im Bericht. Ob sie halb kam
+    oder gar nicht, ist nicht mehr zu klären. Beides zählt jetzt nicht und
+    wird gemeldet."""
+
+    def adressen(self, netz):
+        return LESER["festivalalarm"].adressen(netz, 2026)
+
+    def test_ganze_jahresseiten_liefern_alles(self, netz):
+        netz.seiten = {f"{FA}/Festivals-2026": jahresseite(2026, "a", "b"),
+                       f"{FA}/Festivals-2027": jahresseite(2027, "c")}
+        assert self.adressen(netz) == [f"{FA}/Festivals-2026/a", f"{FA}/Festivals-2026/b",
+                                       f"{FA}/Festivals-2027/c"]
+        assert netz.meldungen == []
+
+    def test_eine_abgebrochene_jahresseite_zaehlt_nicht(self, netz):
+        """Was sie nennt, kann ein Bruchteil sein. Das Fehlende kommt aus dem
+        letzten guten Stand, und das geht nur, wenn sie gar nicht zählt."""
+        netz.seiten = {f"{FA}/Festivals-2026": jahresseite(2026, "a", ende="<div>"),
+                       f"{FA}/Festivals-2027": jahresseite(2027, "c")}
+        assert self.adressen(netz) == [f"{FA}/Festivals-2027/c"]
+        assert netz.meldungen == [f"Liste nicht ladbar: {FA}/Festivals-2026"]
+
+    def test_eine_ganze_jahresseite_ohne_festival_zaehlt_auch_nicht(self, netz):
+        """Für dieses und das nächste Jahr stehen immer Festivals dort."""
+        netz.seiten = {f"{FA}/Festivals-2026": jahresseite(2026, "a"),
+                       f"{FA}/Festivals-2027": jahresseite(2027)}
+        assert self.adressen(netz) == [f"{FA}/Festivals-2026/a"]
+        assert netz.meldungen == [f"Liste nicht ladbar: {FA}/Festivals-2027"]
+
+    def test_spaetere_jahre_duerfen_leer_sein_oder_fehlen(self, netz):
+        """2028 nannte im Dezember 2026 vier Festivals, 2029 gab es noch nicht."""
+        netz.seiten = {f"{FA}/Festivals-2026": jahresseite(2026, "a"),
+                       f"{FA}/Festivals-2027": jahresseite(2027, "c"),
+                       f"{FA}/Festivals-2028": jahresseite(2028)}
+        assert len(self.adressen(netz)) == 2
+        assert netz.meldungen == []
+
+    def test_fehlt_die_seite_des_naechsten_jahres_wird_das_gemeldet(self, netz):
+        """Für 2028 gab es im Dezember 2026 schon eine Seite. Antwortet die für
+        das nächste Jahr mit 404, stimmt etwas nicht."""
+        netz.seiten = {f"{FA}/Festivals-2026": jahresseite(2026, "a")}
+        netz.verschwunden.add(f"{FA}/Festivals-2027")
+        assert self.adressen(netz) == [f"{FA}/Festivals-2026/a"]
+        assert netz.meldungen == [
+            f"Liste nicht ladbar: {FA}/Festivals-2027 (gibt es nicht)"]
+
+    def test_regionsseiten_muessen_auch_ganz_sein(self, netz):
+        region = f"{FA}/festival/region/Deutschland/2026/DE"
+        netz.seiten = {
+            f"{FA}/Festivals-2026": jahresseite(
+                2026, "a", ende='<a href="/festival/region/Deutschland/2026/DE">DE</a>'
+                               "</body></html>"),
+            f"{FA}/Festivals-2027": jahresseite(2027, "c"),
+            region: jahresseite(2026, "b", ende="")}
+        assert f"{FA}/Festivals-2026/b" not in self.adressen(netz)
+        netz.seiten[region] = jahresseite(2026, "b")
+        assert f"{FA}/Festivals-2026/b" in self.adressen(netz)
+
+
 class TestJambase:
     def test_acts_stehen_einmal(self, netz):
         """jambase nennt einzelne Acts zweimal, wenn sie an mehreren Tagen
