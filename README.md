@@ -980,9 +980,13 @@ nicht hinausgeht, soll nichts aufzeichnen, was die Seite nie gezeigt hat.
 ### Wenn der Lauf Hilfe braucht
 
 Steht im Bericht eine Warnung, ist ein Schritt gescheitert oder der Bestand
-zurückgehalten, öffnet der Lauf ein Issue mit dem Label `lauf`, und GitHub
-schickt es per Mail ([werkzeug/meldung.py](festivalfinder/werkzeug/meldung.py)).
-Eines je Problemlage, nicht je Lauf: Solange dieselben Probleme bestehen, bleibt
+zurückgehalten, öffnet der Lauf ein Issue mit dem Label `lauf` und weist es
+dem Besitzer des Projekts zu ([werkzeug/meldung.py](festivalfinder/werkzeug/meldung.py)).
+Erst die Zuweisung macht ihn zum Beteiligten: Das erste Issue, im Probelauf vom
+14. Dezember 2026, gehörte niemandem und erreichte niemanden, denn wer ein
+Projekt nicht beobachtet, hört von neuen Issues nichts. Als Mail kommt es nur
+an, wenn in den GitHub-Einstellungen unter *Notifications* bei *Participating,
+@mentions and custom* „Email" angehakt ist. Eines je Problemlage, nicht je Lauf: Solange dieselben Probleme bestehen, bleibt
 es offen und still; ändert sich die Lage, folgt ein Kommentar; ist alles
 behoben, schließt es der Lauf selbst. Was „dieselben Probleme" sind, steht
 unsichtbar am Ende jeder Meldung — die Art jedes Problems, nicht seine Zahlen:
