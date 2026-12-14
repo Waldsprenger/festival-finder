@@ -18,10 +18,9 @@ FF = "https://www.festivalfinder.eu"
 LISTE = re.compile(r'href="(/find-festival-organisations/[a-z0-9\-]+)"')
 #: Ein Eintrag der Trefferliste: Bild, Name, Ort, „Next edition: …"
 KARTE = re.compile(r'<a href="(/find-festival-organisations/[a-z0-9\-]+)"[^>]*>(.*?)</a>', re.S)
-#: „21 Aug 2026 - 30 Nov 2026", danach „Didymoteicho, Greece"
-TERMIN = re.compile(r"(\d{1,2} [A-Z][a-z]{2} \d{4})\s*[-–]\s*(\d{1,2} [A-Z][a-z]{2} \d{4})")
-ORT = re.compile(r"\s*([^,]{2,40}),\s*([A-Za-zÄÖÜäöü' \-]{3,40}?)\s+"
-                 r"(?:Visit|facebook|instagram|X\b|youtube|The |This )")
+#: „05 Sep 2027"; mehrtägig „07 Oct 2026 - 11 Oct 2026". Seit Dezember 2026
+#: steht der September als „Sept" da, deshalb jede Länge, die zeit kennt.
+DATUM = re.compile(r"\d{1,2} [A-Za-z]{3,9}\.? \d{4}")
 
 
 class FestivalFinderEu(Quelle):
@@ -62,17 +61,25 @@ class FestivalFinderEu(Quelle):
         if not name or name.lower().startswith("we could not find"):
             return None
 
-        flach = clean(s.get_text(" ", strip=True))
-        stadt = land = ""
-        if (tm := TERMIN.search(flach)) and (om := ORT.match(flach[tm.end():tm.end() + 120])):
-            stadt, land = clean(om.group(1)), land_code(clean(om.group(2)))
-        if not ist_land(land):
+        # Der Kopf der Seite nennt den nächsten Termin und darunter jeden
+        # Spielort („Delft, Netherlands"); frühere Ausgaben folgen weiter
+        # unten. Bis Dezember 2026 suchte der Leser die erste Spanne im
+        # Seitentext und den Ort gleich dahinter. Eintägige Festivals und
+        # solche mit mehreren Spielorten fielen so durch: 479 von 2.103.
+        kalender = s.find("i", class_="icon--calendar")
+        termin = DATUM.findall(kalender.parent.get_text(" "))[:2] if kalender else []
+        ort = s.find("i", class_="icon--location-on")
+        angabe = ort.find_next_sibling("span") if ort else None
+        # „Holt, Norfolk, United Kingdom": vorn die Stadt, hinten das Land
+        teile = [clean(t) for t in angabe.get_text(" ").split(",")] if angabe else []
+        stadt, land = (teile[0], land_code(teile[-1])) if len(teile) > 1 else ("", "")
+        if not termin or not ist_land(land):
             return None
 
-        von = zeit.aus_englisch(tm.group(1))
+        von = zeit.aus_englisch(termin[0])
         return fund(
             self.name, url, ohne_jahr(name),
-            von=von, bis=zeit.aus_englisch(tm.group(2)),
+            von=von, bis=zeit.aus_englisch(termin[-1]),
             stadt=stadt, land=land,
             webseite=erster_link(s, text="visit website"),
             hinweis="" if von else "Termin noch nicht veröffentlicht",
