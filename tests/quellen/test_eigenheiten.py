@@ -270,6 +270,36 @@ class TestWannafest:
         f = LESER["wannafest"].lesen(netz, "https://wannafest.com/festivals/x", html)
         assert f is not None and f.stadt == "Köln"
 
+    @staticmethod
+    def name_aus(titel: str, netz) -> str:
+        html = (f"<html><head><title>{titel}</title></head>"
+                "<body>Date June 27, 2026 to June 28, 2026 Location Wommelgem, Belgium "
+                "Fort Wommelgem Place Type Outdoor</body></html>")
+        f = LESER["wannafest"].lesen(netz, "https://wannafest.com/festivals/x", html)
+        return f.name if f else ""
+
+    @pytest.mark.parametrize("titel, name", [
+        # So im Dezember 2026, und der Name gleicht dem im Datenblatt der Seite
+        ("Fort Fiesta Festival – 27–28 Jun 2026, Wommelgem | WannaFest",
+         "Fort Fiesta Festival"),
+        ("Sunny Side Up Festival – 31 Jul 2027, Den Hoorn | WannaFest",
+         "Sunny Side Up Festival"),
+        ("050 LIVE – 10 Oct 2026, Groningen | WannaFest", "050 LIVE"),
+        ("10 Jaar Het Syndicaat – 21 Nov 2026, Amsterdam | WannaFest",
+         "10 Jaar Het Syndicaat"),
+        # Über den Jahreswechsel, ohne Ort, mit Gedankenstrich im Namen
+        ("Silvester Open Air – 31 Dec 2026–1 Jan 2027, Köln | WannaFest",
+         "Silvester Open Air"),
+        ("Fort Fiesta Festival – 27 Jun 2026 | WannaFest", "Fort Fiesta Festival"),
+        ("Awakenings – Easter Special – 5 Apr 2026, Amsterdam | WannaFest",
+         "Awakenings – Easter Special"),
+        # Wie bis Oktober 2026
+        ("Veerplas Festival - 2026 - WannaFest", "Veerplas Festival"),
+        ("Fort Fiesta Festival - WannaFest", "Fort Fiesta Festival"),
+    ])
+    def test_termin_und_ort_im_titel_gehoeren_nicht_zum_namen(self, netz, titel, name):
+        assert self.name_aus(titel, netz) == name
+
 
 class TestFestivaltickerBands:
     def test_komma_trennt(self):

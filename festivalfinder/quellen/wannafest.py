@@ -22,6 +22,9 @@ FESTIVALWORT = re.compile(r"(?i)festival|open ?air|openair|\bfest\b|"
 _TERMIN = re.compile(r"Date\s+(\w+ \d{1,2}, \d{4})[^A-Za-z]*(?:to\s+(\w+ \d{1,2}, \d{4}))?")
 #: „Location Plainfeld, Austria Festivalterrein Salzburgring Place Type"
 _ORT = re.compile(r"Location\s+([^,]{2,40}),\s*(.*?)\s*(?:Place Type|Website|Past events)")
+#: Termin und Ort hinter dem Namen, wie sie der Seitentitel seit Ende 2026
+#: anhängt: „Fort Fiesta Festival – 27–28 Jun 2026, Wommelgem | WannaFest"
+_TITEL_HINTEN = re.compile(r"\s+–\s+\d{1,2}\b[^|]*?\b(?:19|20)\d{2}(?:,[^|–]*)?$")
 
 
 def land_und_ort(rest: str) -> tuple[str, str]:
@@ -52,8 +55,13 @@ class WannaFest(Quelle):
     def lesen(self, netz: Abrufer, url: str, html: str) -> Fund | None:
         s = soup(html)
         titel = clean(s.title.get_text()) if s.title else ""
-        # „Veerplas Festival - 2026 - WannaFest": Seitenname und Jahr fallen weg
-        if not (name := ohne_jahr(re.sub(r"\s*[-–|]\s*WannaFest\s*$", "", titel).strip())):
+        # „Veerplas Festival - 2026 - WannaFest": Seitenname und Jahr fallen
+        # weg. Seit wannafest zwischen Oktober und Dezember 2026 auch Termin
+        # und Ort in den Titel schreibt, fallen die mit: Sonst hieß das
+        # Festival „Fort Fiesta Festival – 27–28 Jun 2026, Wommelgem" und
+        # fand nicht mehr zu seinem Eintrag aus anderen Quellen.
+        ohne_seite = re.sub(r"\s*[-–|]\s*WannaFest\s*$", "", titel).strip()
+        if not (name := ohne_jahr(_TITEL_HINTEN.sub("", ohne_seite))):
             return None
 
         flach = clean(s.get_text(" ", strip=True))
