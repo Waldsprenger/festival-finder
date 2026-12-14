@@ -4,25 +4,40 @@
     python -m festivalfinder alles --frisch     jede Seite neu holen
     python -m festivalfinder alles --offline    nur aus dem Zwischenspeicher, keine Anfrage
     python -m festivalfinder sammeln            nur Daten sammeln
+    python -m festivalfinder heimlauf           nur, was der Serverlauf nicht erreicht
     python -m festivalfinder bauen              nur die Seite bauen
     python -m festivalfinder verzeichnis        Ortsverzeichnis erneuern
     python -m festivalfinder karte              Kartengrenzen erneuern
     python -m festivalfinder schrift            Schrift neu einbetten
     python -m festivalfinder symbole            App-Symbole neu zeichnen
+
+Für den Lauf auf GitHub:
+
+    python -m festivalfinder gedaechtnis packen|auspacken DATEI
+    python -m festivalfinder meldung --status success --ordner meldung
 """
 
 import argparse
 import sys
+import tarfile
 import time
 from datetime import date, datetime
+from pathlib import Path
 from urllib.parse import urlparse
 
 from . import ausgabe, pruefung, sammeln
 from .bund import lauf
 from .netz import Abrufer
-from .pfade import DATA, schreib_json, schreib_text
-from .werkzeug import (chronik, gazetteer, geokodieren, neuheiten, preisverlauf,
-                       schriften, weltkarte)
+from .pfade import DATA, lies_json, schreib_json, schreib_text
+from .quellen import alle
+from .werkzeug import (chronik, gazetteer, gedaechtnis, geokodieren, meldung,
+                       neuheiten, preisverlauf, schnappschuss, schriften, weltkarte)
+
+#: Wann der veröffentlichte Bestand gesammelt wurde und wann jede Quelle zuletzt
+#: geantwortet hat. Geschrieben nur zusammen mit `festivals.json`.
+DATENSTAND = DATA / "datenstand.json"
+#: Wie die Schritte von `alles` ausgingen — für den Lauf auf GitHub
+SCHRITTE = DATA / "schritte.json"
 
 
 def _zaehlen(fehlgeschlagen: list[str], mit_grund: bool) -> dict[str, int]:
@@ -42,7 +57,8 @@ def _zaehlen(fehlgeschlagen: list[str], mit_grund: bool) -> dict[str, int]:
 
 
 def _netz(args) -> Abrufer:
-    return Abrufer(max_age_h=args.max_age, frisch=args.frisch, offline=args.offline)
+    return Abrufer(max_age_h=args.max_age, frisch=args.frisch, offline=args.offline,
+                   frist_min=getattr(args, "frist", 0) or 0)
 
 
 # --------------------------------------------------------------------------
@@ -73,18 +89,39 @@ def befehl_sammeln(args) -> int:
     if vorher != len(festivals):
         print(f"  {vorher - len(festivals)} Einträge älter als {args.since} verworfen")
 
-    preise = preisverlauf.verfolgen(festivals)
-    neues = neuheiten.verfolgen(festivals)
     for widerspruch in pruefung.stimmigkeit(festivals):
         print(f"  ! Widerspruch in den Daten: {widerspruch}", file=sys.stderr)
-    ausgabe.dateien.bestand(festivals)
+
+    # Die Schranke steht vor allem, was Spuren hinterlässt: Ein Bestand, der
+    # nicht hinausgeht, schreibt weder Preis- noch Neuheitenverlauf fort —
+    # sonst gälten die fehlenden Festivals beim nächsten Lauf als neu.
+    # Ein Teillauf misst sich an nichts; er ist zum Ausprobieren da.
+    jetzt = datetime.now().astimezone().strftime("%Y-%m-%dT%H:%M%z")
+    zurueck = "" if args.limit or args.rueckgang_annehmen else pruefung.schranke(
+        festivals, lies_json(DATA / "festivals.json", []) or [])
+    preise = neues = None
+    if zurueck:
+        print(f"  ! Zurückgehalten: {zurueck}", file=sys.stderr)
+    else:
+        preise = preisverlauf.verfolgen(festivals)
+        neues = neuheiten.verfolgen(festivals)
+        ausgabe.dateien.bestand(festivals)
+        schreib_json(DATENSTAND, {
+            "stand": jetzt,
+            "festivals": len(festivals),
+            # Nur Quellen, die zum Bestand beitragen
+            "quellen": {name: ergebnis.stand[name] for name, n in ergebnis.funde.items()
+                        if n and ergebnis.stand.get(name)},
+        })
 
     # Nur ein vollständiger Lauf misst sich am letzten — ein Teillauf liefert
     # naturgemäß weniger.
-    warnungen = [] if args.limit else pruefung.ausbeute(
-        ergebnis.funde, len(festivals), ergebnis.mitgebracht)
+    warnungen = [] if args.limit else [
+        *pruefung.ausbeute(ergebnis.funde, len(festivals), ergebnis.mitgebracht,
+                           ergebnis.verfallen),
+        *pruefung.rueckgriffe(ergebnis)]
     for warnung in warnungen:
-        print(f"  ! Einbruch gegenüber dem letzten Lauf: {warnung}", file=sys.stderr)
+        print(f"  ! {warnung}", file=sys.stderr)
     # Sonst ruht eine Quelle weiter, die längst wieder liefern könnte
     for name, offen in ergebnis.geprueft.items():
         if offen:
@@ -94,16 +131,32 @@ def befehl_sammeln(args) -> int:
     # Der Zustand des Laufs geht mit auf die Webseite: Beim Lauf auf fremden
     # Servern kommt niemand an dessen Protokoll heran.
     bericht = {
-        "stand": datetime.now().astimezone().strftime("%Y-%m-%dT%H:%M%z"),
+        "stand": jetzt,
+        # Datensätze je Quelle im Bestand, frisch gelesene und übernommene …
         "quellen": ergebnis.funde,
+        # … davon in diesem Lauf gelesen …
+        "frisch_gelesen": ergebnis.frisch,
+        # … und aus früheren Läufen übernommen, mit dem Datum des ältesten
+        "uebernommen": ergebnis.uebernommen,
+        "aeltester_uebernommen": ergebnis.aeltester,
+        # Wann jede Quelle zuletzt geantwortet hat
+        "stand_je_quelle": ergebnis.stand,
         "mitgebrachter_stand": ergebnis.mitgebracht,
+        "verfallener_stand": ergebnis.verfallen,
+        "nach_takt": ergebnis.takt,
         "ruhend": ergebnis.ruhend,
         "ruhend_geprueft": ergebnis.geprueft,
         "festivals": len(festivals),
+        # Leer, wenn der Bestand hinausging; sonst der Grund, warum nicht
+        "zurueckgehalten": zurueck,
         "warnungen": warnungen,
         "nicht_ladbar": len(netz.fehlgeschlagen),
         "nicht_ladbar_je_haus": _zaehlen(netz.fehlgeschlagen, False),
         "nicht_ladbar_grund": _zaehlen(netz.fehlgeschlagen, True),
+        # Nicht gefragt: abgewiesen, nicht erreichbar, Frist um
+        "nicht_gefragt": dict(sorted(netz.ausgelassen.items())),
+        "robots_verboten": dict(sorted(netz.verboten.items())),
+        "verschwunden": len(netz.verschwunden),
         "meldungen": netz.meldungen[:40],
     }
     schreib_json(DATA / "lauf.json", bericht)
@@ -113,13 +166,16 @@ def befehl_sammeln(args) -> int:
 
     acts = len({b for f in festivals for b in f.lineup})
     # Ein Strich je Monat, mitversioniert — nur aus einem Lauf, der die
-    # Quellen wirklich gefragt hat.
-    if not args.offline and chronik.nachtragen(bericht, acts):
+    # Quellen wirklich gefragt hat und dessen Bestand hinausging.
+    if not args.offline and not zurueck and chronik.nachtragen(bericht, acts):
         print(f"Chronik                  : Zeile für {bericht['stand'][:7]} angelegt")
-    print(f"Preise beobachtet        : {preise['beobachtet']}, "
-          f"seit dem ersten Mal geändert: {preise['geändert']}")
-    print(f"Seit gestern dazu        : {neues['festivals']} Festivals, "
-          f"{neues['bands']} bestätigte Bands ({neues['bekannt']} aufgezeichnet)")
+    if preise and neues:
+        print(f"Preise beobachtet        : {preise['beobachtet']}, "
+              f"seit dem ersten Mal geändert: {preise['geändert']}")
+        print(f"Seit dem letzten Lauf    : {neues['festivals']} Festivals, "
+              f"{neues['bands']} bestätigte Bands ({neues['bekannt']} aufgezeichnet)")
+    for name, n in ergebnis.uebernommen.items():
+        print(f"Aus früheren Läufen      : {name} {n} von {ergebnis.funde.get(name, 0)}")
     print(f"\nFestivals gesamt        : {len(festivals)}")
     print(f"  aus mehreren Quellen  : {sum(1 for f in festivals if len(f.quellen) > 1)}")
     print(f"  mit Lineup            : {sum(1 for f in festivals if f.lineup)}")
@@ -139,6 +195,31 @@ def befehl_sammeln(args) -> int:
         print(f"Cache aufgeräumt: {weg} verwaiste Seiten gelöscht ({mb:.1f} MB)")
     print(f"Dauer: {time.time() - t0:.0f}s -> {DATA}")
     return 0
+
+
+def befehl_heimlauf(args) -> int:
+    """Nur die Quellen, die der Lauf auf GitHub nicht erreicht.
+
+    festivalticker antwortet GitHub-Servern mit 403. Dieser Lauf holt die
+    Quelle von zu Hause und legt ihren Stand in `data/schnappschuss/` ab —
+    mehr nicht: Bestand, Bericht und Seite baut der Serverlauf. Gelingt er
+    nicht, bleibt der alte Stand unangetastet.
+
+    Fehlercode 1, wenn eine der Quellen nichts geliefert hat.
+    """
+    netz = _netz(args)
+    t0 = time.time()
+    quellen = [q for q in alle() if q.name in schnappschuss.MITGEBEN]
+    _funde, ergebnis = sammeln.funde_sammeln(netz, args.since, limit=args.limit,
+                                             quellen=quellen, pruefen=False)
+    for q in quellen:
+        print(f"{q.name}: {ergebnis.frisch.get(q.name, 0)} gelesen, "
+              f"{ergebnis.uebernommen.get(q.name, 0)} aus früheren Läufen, "
+              f"Stand {schnappschuss.stand_von(q.name) or '-'}")
+    if netz.fehlgeschlagen:
+        print(f"Nicht ladbar: {len(netz.fehlgeschlagen)} Seiten")
+    print(f"Dauer: {time.time() - t0:.0f}s")
+    return 0 if all(ergebnis.frisch.get(q.name) for q in quellen) else 1
 
 
 # --------------------------------------------------------------------------
@@ -243,6 +324,46 @@ def befehl_symbole(args) -> int:
     return 0
 
 
+def befehl_gedaechtnis(args) -> int:
+    """gedaechtnis packen DATEI | gedaechtnis auspacken DATEI"""
+    if len(args.ziel) != 2 or args.ziel[0] not in ("packen", "auspacken"):
+        print("Aufruf: gedaechtnis packen DATEI | gedaechtnis auspacken DATEI",
+              file=sys.stderr)
+        return 2
+    was, datei = args.ziel[0], Path(args.ziel[1])
+    if was == "packen":
+        z = gedaechtnis.packen(datei)
+        print(f"Gedächtnis gepackt: {len(z['dateien'])} Dateien, Stand {z['stand']}, "
+              f"{datei.stat().st_size / 1e6:.1f} MB")
+        return 0
+    if not datei.is_file():
+        print(f"Kein Gedächtnis unter {datei} - es gilt, was da ist.")
+        return 0
+    try:
+        ergebnis = gedaechtnis.auspacken(datei)
+    except (OSError, EOFError, tarfile.TarError) as exc:
+        print(f"Gedächtnis {datei} nicht lesbar: {exc}", file=sys.stderr)
+        return 1
+    for name, wie in ergebnis.items():
+        print(f"  {name:<38} {wie}")
+    return 1 if "unlesbar" in ergebnis.values() else 0
+
+
+def befehl_meldung(args) -> int:
+    """Das Issue zum Lauf vorbereiten: Aktion, Titel und Text in `--ordner`."""
+    ordner = Path(args.ordner)
+    ordner.mkdir(parents=True, exist_ok=True)
+    vorher = Path(args.vorher).read_text(encoding="utf-8") if args.vorher else ""
+    liste = meldung.probleme(lies_json(DATA / "lauf.json", {}) or {},
+                             lies_json(SCHRITTE, {}) or {}, args.status)
+    was = meldung.aktion(liste, vorher, args.offen)
+    schreib_text(ordner / "aktion", was)
+    schreib_text(ordner / "titel", meldung.titel())
+    schreib_text(ordner / "text.md", meldung.text(liste, args.lauf_url))
+    print(was)
+    return 0
+
+
 def befehl_orte(args) -> int:
     if args.offline:
         print("Offline: Nominatim wird nicht gefragt.")
@@ -269,9 +390,17 @@ ALLES = [
 
 def befehl_alles(args) -> int:
     # Ein Push ändert Code, keine Termine: Dann fällt nur das Sammeln weg.
+    #
+    # Wie jeder Schritt ausging, steht nach jedem Schritt in `schritte.json`.
+    # Der Lauf auf GitHub sichert sein Gedächtnis nur, wenn das Sammeln
+    # durchkam; bricht er mittendrin ab, fehlt der Eintrag — und ein alter
+    # gälte nicht, weil die Datei zu Beginn geleert wird.
     fehler = 0
+    schritte: dict[str, str] = {}
+    schreib_json(SCHRITTE, schritte)
     for name, funktion in ALLES:
         if args.ohne_sammeln and funktion is befehl_sammeln:
+            schritte[name] = "ausgelassen"
             continue
         print(f"\n=== {name} " + "=" * (60 - len(name)), flush=True)
         t0 = time.time()
@@ -279,11 +408,15 @@ def befehl_alles(args) -> int:
             code = funktion(args)
         except Exception as exc:
             # Ein Schritt, der scheitert, hält die übrigen nicht auf: Der
-            # Bestand von gestern ist besser als kein Bestand.
+            # Bestand des letzten Laufs ist besser als kein Bestand.
             print(f"[{name}] FEHLER: {exc.__class__.__name__}: {exc}", file=sys.stderr)
             fehler += 1
+            schritte[name] = "fehler"
+            schreib_json(SCHRITTE, schritte)
             continue
         fehler += bool(code)
+        schritte[name] = "fehler" if code else "ok"
+        schreib_json(SCHRITTE, schritte)
         print(f"[{name}] {'ok' if not code else 'FEHLER'} nach {time.time() - t0:.0f}s")
     return 1 if fehler else 0
 
@@ -301,9 +434,24 @@ def main(argv=None) -> int:
                     help="frühester Jahrgang; 2006 holt das komplette Archiv")
     ap.add_argument("--ohne-sammeln", action="store_true",
                     help="alles außer dem Sammellauf — für einen reinen Bauschritt")
-    befehle = {"alles": befehl_alles, "sammeln": befehl_sammeln, "bauen": befehl_bauen,
+    ap.add_argument("--frist", type=float, default=0,
+                    help="nach so vielen Minuten nichts mehr abrufen, nur noch "
+                         "den Zwischenspeicher lesen (0 = ohne Frist)")
+    ap.add_argument("--rueckgang-annehmen", action="store_true",
+                    help="den Bestand veröffentlichen, auch wenn er deutlich "
+                         "kleiner ist als der letzte")
+    # Nur für `meldung`, das der Lauf auf GitHub aufruft
+    ap.add_argument("--status", default="success", help="Ausgang des Laufs")
+    ap.add_argument("--lauf-url", default="", help="Adresse des Protokolls")
+    ap.add_argument("--vorher", default="", help="Datei mit den bisherigen Meldungen")
+    ap.add_argument("--offen", action="store_true", help="ein Issue ist schon offen")
+    ap.add_argument("--ordner", default="meldung", help="wohin Aktion, Titel und Text")
+    befehle = {"alles": befehl_alles, "sammeln": befehl_sammeln,
+               "heimlauf": befehl_heimlauf, "bauen": befehl_bauen,
                "verzeichnis": befehl_verzeichnis, "karte": befehl_karte,
-               "schrift": befehl_schrift, "symbole": befehl_symbole, "orte": befehl_orte}
+               "schrift": befehl_schrift, "symbole": befehl_symbole, "orte": befehl_orte,
+               "gedaechtnis": befehl_gedaechtnis, "meldung": befehl_meldung}
     ap.add_argument("befehl", nargs="?", default="alles", choices=list(befehle))
+    ap.add_argument("ziel", nargs="*", help="für gedaechtnis: packen|auspacken DATEI")
     args = ap.parse_args(argv)
     return befehle[args.befehl](args)

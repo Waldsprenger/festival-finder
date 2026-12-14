@@ -3,11 +3,12 @@
 Geprüft wird hier, was `sammeln.py` selbst entscheidet: dass ein Parsefehler
 das Festival kostet und nicht den Lauf, dass eine schweigende Quelle ihren
 mitgebrachten Stand bekommt — und dass ein Lauf, der jede Seite von der Platte
-nimmt, diesen Stand nicht neu datiert.
+nimmt, diesen Stand nicht neu datiert. Dazu, Seite für Seite, wann ein
+Datensatz aus einem früheren Lauf einspringen darf und wann nicht mehr.
 """
 
 import threading
-from datetime import date
+from datetime import date, timedelta
 
 import pytest
 
@@ -97,6 +98,165 @@ class TestMitgebrachterStand:
         netz.geholt["ft.test"] = 2                 # zwei Seiten kamen frisch
         sammeln.funde_sammeln(netz, 2026, quellen=[Verzeichnis()])
         assert schnappschuss.stand_von("festivalticker") == date.today().isoformat()
+
+
+def vor_tagen(tage: int) -> str:
+    return (date.today() - timedelta(days=tage)).isoformat()
+
+
+class Andere(Verzeichnis):
+    """Eine Quelle ohne mitgebrachten Stand — ihren legt der Lauf selbst ab."""
+
+    name = "wannafest"
+
+    def __init__(self, seiten=("a", "b"), kaputt=(), leer=()):
+        super().__init__(seiten, kaputt)
+        self.leer = set(leer)
+
+    def lesen(self, netz, url, html):
+        if url.rsplit("/", 1)[-1] in self.leer:
+            return None                     # Seite kam, aber ohne Festival
+        return super().lesen(netz, url, html)
+
+
+def vorrat_anlegen(*kennungen: str, stand: str = "") -> None:
+    schnappschuss.schreiben("wannafest", [
+        fund("wannafest", f"https://ft.test/{k}", f"Fest {k}") for k in kennungen])
+    if stand:
+        _stand_setzen(stand, "wannafest")
+
+
+def namen(funde) -> list[str]:
+    return sorted(f.name for f in funde)
+
+
+class TestLetzterGuterStand:
+    """Seite für Seite: Was heute nicht zu holen war, kommt aus dem letzten Lauf.
+
+    Im Dezember 2026 lieferte festival-alarm an einem Tag 793 statt 1.391
+    Festivals, festivalfinder.eu fiel mit einem einzigen 429 ganz aus.
+    """
+
+    def test_eine_seite_ohne_antwort_behaelt_ihren_datensatz(self, ordner):
+        vorrat_anlegen("a", "b")
+        funde, ergebnis = sammeln.funde_sammeln(netz_mit(["a"]), 2026, quellen=[Andere()])
+        assert namen(funde) == ["Fest a", "Fest b"]
+        assert ergebnis.frisch == {"wannafest": 1}
+        assert ergebnis.uebernommen == {"wannafest": 1}
+        assert ergebnis.funde == {"wannafest": 2}
+
+    def test_uebernommene_behalten_ihr_datum(self, ordner):
+        vorher = vor_tagen(14)
+        vorrat_anlegen("a", "b", stand=vorher)
+        for _ in range(2):                       # auch beim zweiten Mal
+            netz = netz_mit(["a"])
+            netz.geholt["ft.test"] = 1
+            _, ergebnis = sammeln.funde_sammeln(netz, 2026, quellen=[Andere()])
+            vorrat = schnappschuss.vorrat("wannafest")
+            assert vorrat.stand == date.today().isoformat()
+            b = next(f for f in vorrat.funde if f.name == "Fest b")
+            assert vorrat.datum(b) == vorher
+            assert ergebnis.aeltester == {"wannafest": vorher}
+
+    def test_nach_acht_wochen_faellt_ein_datensatz_heraus(self, ordner):
+        vorrat_anlegen("a", "b", stand=vor_tagen(schnappschuss.HOECHSTALTER_TAGE + 1))
+        funde, ergebnis = sammeln.funde_sammeln(netz_mit(["a"]), 2026, quellen=[Andere()])
+        assert namen(funde) == ["Fest a"]
+        assert ergebnis.uebernommen == {}
+
+    def test_ein_verfallener_stand_wird_benannt(self, ordner):
+        alt = vor_tagen(schnappschuss.HOECHSTALTER_TAGE + 1)
+        vorrat_anlegen("a", stand=alt)
+        funde, ergebnis = sammeln.funde_sammeln(netz_mit([]), 2026, quellen=[Andere()])
+        assert funde == []
+        assert ergebnis.verfallen == {"wannafest": alt}
+        assert ergebnis.mitgebracht == {}
+
+    def test_was_es_nicht_mehr_gibt_kommt_nicht_wieder(self, ordner):
+        class Weg(StillerAbrufer):
+            def fetch(self, url, retries=3):
+                if url.endswith("/b"):
+                    self.verschwunden.add(url)
+                return super().fetch(url, retries)
+
+        vorrat_anlegen("a", "b")
+        netz = Weg({"https://ft.test/a": "<html>x</html>"})
+        funde, _ = sammeln.funde_sammeln(netz, 2026, quellen=[Andere()])
+        assert namen(funde) == ["Fest a"]
+
+    def test_was_die_robots_txt_verbietet_kommt_nicht_wieder(self, ordner):
+        vorrat_anlegen("a", "b")
+        netz = netz_mit(["a"])
+        netz.verbietet = lambda url: url.endswith("/b")
+        funde, _ = sammeln.funde_sammeln(netz, 2026, quellen=[Andere()])
+        assert namen(funde) == ["Fest a"]
+
+    def test_eine_beantwortete_seite_ohne_festival_kommt_nicht_wieder(self, ordner):
+        """Die Seite kam, nur steht kein Festival mehr darauf: Das ist eine Antwort."""
+        vorrat_anlegen("a", "b")
+        funde, _ = sammeln.funde_sammeln(netz_mit(["a", "b"]), 2026,
+                                         quellen=[Andere(leer=["b"])])
+        assert namen(funde) == ["Fest a"]
+
+    def test_eine_sperrseite_raeumt_den_stand_nicht_ab(self, ordner):
+        """Kommt auf fast jeder Seite nichts Brauchbares, ist es eher eine
+        Sperrseite mit Status 200 als ein leeres Verzeichnis."""
+        vorrat_anlegen("a", "b", "c", "d")
+        funde, _ = sammeln.funde_sammeln(netz_mit(["a", "b", "c", "d"]), 2026,
+                                         quellen=[Andere(seiten="abcd", leer="bcd")])
+        assert namen(funde) == ["Fest a", "Fest b", "Fest c", "Fest d"]
+
+    def test_ein_teillauf_ergaenzt_nichts_und_legt_nichts_ab(self, ordner):
+        vorrat_anlegen("a", "b", "c")
+        funde, _ = sammeln.funde_sammeln(netz_mit(["a", "b", "c"]), 2026, limit=1,
+                                         quellen=[Andere(seiten="abc")])
+        assert len(funde) == 1
+        assert len(schnappschuss.vorrat("wannafest").funde) == 3
+
+    def test_der_stand_je_quelle_steht_im_ergebnis(self, ordner):
+        netz = netz_mit(["a"])
+        netz.geholt["ft.test"] = 1
+        _, ergebnis = sammeln.funde_sammeln(netz, 2026, quellen=[Andere()])
+        assert ergebnis.stand == {"wannafest": date.today().isoformat()}
+
+
+class Selten(Andere):
+    """Eine Quelle, die nur alle vier Wochen gefragt wird."""
+
+    takt_tage = 25
+
+
+class TestTakt:
+    def test_solange_ihr_stand_gilt_wird_sie_nicht_gefragt(self, ordner):
+        vorrat_anlegen("a", "b", stand=vor_tagen(3))
+        netz = netz_mit(["a", "b"])
+        funde, ergebnis = sammeln.funde_sammeln(netz, 2026, quellen=[Selten()])
+        assert netz.gefragt == []
+        assert namen(funde) == ["Fest a", "Fest b"]
+        assert ergebnis.takt == {"wannafest": vor_tagen(3)}
+        assert ergebnis.funde == {"wannafest": 2}
+
+    def test_danach_wieder(self, ordner):
+        vorrat_anlegen("a", "b", stand=vor_tagen(25))
+        netz = netz_mit(["a", "b"])
+        _, ergebnis = sammeln.funde_sammeln(netz, 2026, quellen=[Selten()])
+        assert netz.gefragt
+        assert ergebnis.takt == {}
+
+    def test_ohne_stand_sofort(self, ordner):
+        netz = netz_mit(["a"])
+        sammeln.funde_sammeln(netz, 2026, quellen=[Selten()])
+        assert netz.gefragt
+
+    def test_ein_teillauf_fragt_trotzdem(self, ordner):
+        vorrat_anlegen("a", stand=vor_tagen(3))
+        netz = netz_mit(["a"])
+        sammeln.funde_sammeln(netz, 2026, limit=1, quellen=[Selten()])
+        assert netz.gefragt
+
+    def test_festivism_hat_einen_takt(self):
+        from festivalfinder.quellen.festivism import Festivism
+        assert 0 < Festivism.takt_tage < 28
 
 
 class TestZugleich:
@@ -194,11 +354,11 @@ class TestRuhendeQuelle:
         assert quelle.geprueft == 1
 
 
-def _stand_setzen(datum: str) -> None:
+def _stand_setzen(datum: str, quelle: str = "festivalticker") -> None:
     """Den abgelegten Stand künstlich altern lassen."""
     import gzip
     import json
-    p = schnappschuss.datei("festivalticker")
+    p = schnappschuss.datei(quelle)
     inhalt = json.loads(gzip.decompress(p.read_bytes()).decode("utf-8"))
     inhalt["stand"] = datum
     p.write_bytes(gzip.compress(json.dumps(inhalt).encode("utf-8")))

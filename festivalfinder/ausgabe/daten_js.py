@@ -21,6 +21,7 @@ import json
 import math
 import sys
 from datetime import date, datetime
+from urllib.parse import urlparse
 
 from ..kern import zeit
 from ..kern.festival import Festival
@@ -29,6 +30,7 @@ from ..kern.geld import KURSE, WAEHRUNG_LAND, in_euro
 from ..kern.orte import FEINRAHMEN, ISO_CODES
 from ..kern.text import REGELN
 from ..pfade import DATA, SITE, lies_json, schreib_text
+from ..quellen import BAUPLAN
 from ..werkzeug import neuheiten
 from .verorten import Verorter
 
@@ -51,6 +53,17 @@ def datenrahmen(zeilen: list) -> list[float]:
     ab = lambda w: math.floor(w * 100) / 100      # noqa: E731
     auf = lambda w: math.ceil(w * 100) / 100      # noqa: E731
     return [ab(min(lats)), auf(max(lats)), ab(min(lons)), auf(max(lons))]
+
+
+def quellenstand(je_quelle: dict[str, str]) -> list[list[str]]:
+    """Wann jede Quelle zuletzt geantwortet hat, so benannt wie in der Fußnote.
+
+    {"festivalalarm": "2026-12-14"} → [["festival-alarm.com", "2026-12-14"]],
+    in der Reihenfolge der Quellen. Seit ein Lauf verpasste Seiten aus
+    früheren Läufen ergänzt, kann jede Quelle einen anderen Stand haben.
+    """
+    return [[urlparse(b.startseite).netloc.removeprefix("www."), je_quelle[b.name]]
+            for b in BAUPLAN if je_quelle.get(b.name)]
 
 
 def frueheste_monatsgrenze(zeilen: list) -> str:
@@ -220,9 +233,16 @@ def bauen(festivals: list[Festival]) -> dict:
     alias_paare = [[kurz, band_ix[voll]] for kurz, voll in aliase.items()
                    if voll in band_ix and kurz.casefold() != voll.casefold()]
 
+    datenstand = lies_json(DATA / "datenstand.json", {}) or {}
     payload = {
-        # mit Uhrzeit, damit auf der Seite steht, wie frisch die Daten sind
+        # Wann gebaut wurde. Seit wöchentlich gesammelt wird, ist das nicht
+        # mehr der Tag, an dem die Daten entstanden: Ein Push baut neu, ohne
+        # zu sammeln, und ein zurückgehaltener Lauf ebenso.
         "generated": datetime.now().astimezone().strftime("%Y-%m-%dT%H:%M%z"),
+        # Wann gesammelt wurde, mit Uhrzeit — das steht auf der Seite
+        "stand": datenstand.get("stand", ""),
+        # [Anzeigename, Datum] je Quelle, die zum Bestand beiträgt
+        "quellen": quellenstand(datenstand.get("quellen") or {}),
         "bands": bands,
         "bandAlias": alias_paare,
         "genres": genre_keys,

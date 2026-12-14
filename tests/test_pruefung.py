@@ -150,3 +150,116 @@ class TestDubletten:
         b = festival(name="Hunkering Gay Pride Festival", stadt="Amsterdam",
                      land="NL")
         assert pruefung.stimmigkeit([a, b]) == []
+
+
+def bestand(*termine) -> list[dict]:
+    """Der veröffentlichte Bestand, wie data/festivals.json ihn führt."""
+    return [{"date_from": von, "date_to": bis} for von, bis in termine]
+
+
+class TestSchranke:
+    """Am 1. Dezember 2026 ging ein Bestand mit 11.001 statt 14.242 Festivals
+    hinaus. Die Warnung stand im Bericht, die Seite war trotzdem kleiner."""
+
+    HEUTE = date(2026, 12, 14)
+
+    def test_ein_kleiner_rueckgang_geht_hinaus(self):
+        alt = bestand(*[("01.06.2027", "02.06.2027")] * 100)
+        neu = [festival(von=date(2027, 6, 1), bis=date(2027, 6, 2))] * 90
+        assert pruefung.schranke(neu, alt, self.HEUTE) == ""
+
+    def test_ein_grosser_rueckgang_wird_zurueckgehalten(self):
+        alt = bestand(*[("01.06.2027", "02.06.2027")] * 100)
+        neu = [festival(von=date(2027, 6, 1), bis=date(2027, 6, 2))] * 80
+        grund = pruefung.schranke(neu, alt, self.HEUTE)
+        assert "80 statt 100" in grund
+
+    def test_was_vorbei_ist_zaehlt_nicht(self):
+        """Im Sommer gehen jede Woche über tausend Festivals zu Ende, im
+        Januar der ganze Vorjahrgang. Das ist kein Einbruch."""
+        alt = bestand(*[("01.06.2026", "02.06.2026")] * 900,
+                      *[("01.06.2027", "02.06.2027")] * 100)
+        neu = [festival(von=date(2027, 6, 1), bis=date(2027, 6, 2))] * 100
+        assert pruefung.schranke(neu, alt, self.HEUTE) == ""
+
+    def test_terminlose_zaehlen_mit(self):
+        alt = bestand(*[("", "")] * 100)
+        neu = [festival(von=None, bis=None, jahr="")] * 50
+        assert pruefung.schranke(neu, alt, self.HEUTE)
+
+    def test_was_heute_endet_steht_noch_bevor(self):
+        alt = bestand(("10.12.2026", "14.12.2026"))
+        assert pruefung.schranke([], alt, self.HEUTE)
+
+    def test_ohne_alten_bestand_geht_alles_hinaus(self):
+        assert pruefung.schranke([festival()], [], self.HEUTE) == ""
+
+
+class Ergebnis:
+    """So viel von `sammeln.Ergebnis`, wie `rueckgriffe` liest."""
+
+    def __init__(self, funde, uebernommen, mitgebracht=None, takt=None, aeltester=None):
+        self.funde, self.uebernommen = funde, uebernommen
+        self.mitgebracht, self.takt = mitgebracht or {}, takt or {}
+        self.aeltester = aeltester or {}
+
+
+class TestRueckgriffe:
+    def test_ein_paar_uebernommene_seiten_sind_alltag(self):
+        assert pruefung.rueckgriffe(Ergebnis({"jambase": 1000}, {"jambase": 100})) == []
+
+    def test_viele_sind_eine_meldung_wert(self):
+        warnungen = pruefung.rueckgriffe(Ergebnis(
+            {"jambase": 1000}, {"jambase": 400}, aeltester={"jambase": "2026-11-30"}))
+        assert warnungen == ["jambase: 400 von 1000 Datensätzen aus früheren "
+                             "Läufen, der älteste vom 2026-11-30"]
+
+    def test_eine_quelle_die_schweigt_wird_gemeldet(self):
+        warnungen = pruefung.rueckgriffe(Ergebnis(
+            {"festivalalarm": 1391}, {"festivalalarm": 1391},
+            mitgebracht={"festivalalarm": "2026-12-07"}))
+        assert any("hat nicht geantwortet" in w for w in warnungen)
+
+    def test_festivalticker_bringt_seinen_stand_immer_mit(self):
+        """Den frischt ein Lauf von zu Hause auf — sein Schweigen ist gewollt."""
+        assert pruefung.rueckgriffe(Ergebnis(
+            {"festivalticker": 2000}, {"festivalticker": 2000},
+            mitgebracht={"festivalticker": "2026-12-07"})) == []
+
+    def test_ein_planmaessig_ausgelassener_lauf_ist_keine_stoerung(self):
+        assert pruefung.rueckgriffe(Ergebnis(
+            {"festivism": 5200}, {"festivism": 5200},
+            takt={"festivism": "2026-12-01"})) == []
+
+
+class TestVerfallen:
+    @pytest.fixture(autouse=True)
+    def eigener_stand(self, tmp_path, monkeypatch):
+        monkeypatch.setattr(pruefung, "STAND", tmp_path / "quellen_stand.json")
+
+    def test_ein_verfallener_stand_sagt_was_zu_tun_ist(self):
+        pruefung.ausbeute({"festivalticker": 2000}, 900)
+        warnungen = pruefung.ausbeute({"festivalticker": 0}, 900, {},
+                                      {"festivalticker": "2026-10-04"})
+        assert len(warnungen) == 1
+        assert "heimlauf" in warnungen[0] and "kein einziger Fund" not in warnungen[0]
+
+
+class TestSchluessel:
+    """Woran der Lauf erkennt, ob eine Warnung neu ist — nicht am Wortlaut,
+    denn die Zahlen darin ändern sich jede Woche."""
+
+    @pytest.mark.parametrize("warnung,schluessel", [
+        ("jambase: 700 statt 1000 Funde", "jambase:einbruch"),
+        ("jambase: 600 statt 1000 Funde", "jambase:einbruch"),
+        ("festivalalarm: kein einziger Fund", "festivalalarm:leer"),
+        ("festivalticker: mitgebrachter Stand vom 2026-10-04 ist 30 Tage alt",
+         "festivalticker:alt"),
+        ("festivalticker: mitgebrachter Stand vom 2026-10-04 ist 71 Tage alt und "
+         "trägt nach 56 Tagen nicht mehr", "festivalticker:verfallen"),
+        ("jambase: 400 von 1000 Datensätzen aus früheren Läufen, der älteste vom "
+         "2026-11-30", "jambase:teils"),
+        ("festivalflyer: ruht, gibt aber wieder Daten heraus", "festivalflyer:offen"),
+    ])
+    def test_je_art_ein_schluessel(self, warnung, schluessel):
+        assert pruefung.schluessel(warnung) == schluessel

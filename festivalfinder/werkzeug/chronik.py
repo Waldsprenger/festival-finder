@@ -9,7 +9,7 @@ Sie wird mitversioniert, und das aus einem zweiten Grund: **GitHub schaltet
 zeitgesteuerte Läufe in öffentlichen Projekten ab, wenn 60 Tage lang niemand
 ins Projekt geschrieben hat.** Die Läufe selbst zählen dabei nicht — nur ein
 Schreibvorgang im Projekt. Über den Herbst wird an dieser Seite ohnehin
-gearbeitet, im Frühjahr oft monatelang nicht; genau dann fiele der tägliche
+gearbeitet, im Frühjahr oft monatelang nicht; genau dann fiele der wöchentliche
 Lauf aus, und mit ihm alles, was er trägt.
 
 Eine Zeile im Monat ist die kleinste ehrliche Antwort darauf. Ein leerer

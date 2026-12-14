@@ -1,45 +1,85 @@
-name: Tägliche Aktualisierung
+name: Wöchentliche Aktualisierung
 
 # Läuft auf GitHub-Servern - unabhängig davon, ob der eigene Rechner an ist.
 #
-# Zwei Zeitpläne: Werktags werden nur Seiten neu geholt, deren Zwischenspeicher
-# älter als 24 Stunden ist. Sonntagnacht läuft derselbe Weg mit --frisch, holt
-# also jede Seite neu und löscht anschließend, was der Lauf nicht angefasst hat.
-# Ohne das blieben stille Korrekturen der Quellen unbemerkt und der Speicher
-# würde mit jedem verschwundenen Festival weiterwachsen.
+# Einmal die Woche, montags früh, mit --frisch: Jede Seite wird neu geholt, und
+# was der Lauf nicht angefasst hat, fliegt aus dem Zwischenspeicher. Bis
+# Dezember 2026 lief das täglich. Festivals ändern sich nicht täglich, die
+# Quellen trugen aber jeden Tag Tausende Abrufe, und jeder vierte Lauf brach
+# nach sechs Stunden ab. Entschieden wurde: lieber eine Woche alt als halb.
 #
-# Ein Push ist die dritte Laufart und die kürzeste: Er ändert Code, keine
-# Termine. Gebaut und veröffentlicht wird aus dem Bestand der letzten Nacht,
-# gesammelt wird nicht — das erspart den zwölf Quellen einen Abruf je Commit.
+# Donnerstags ein kurzer Lauf ohne einen einzigen Abruf: Er holt nur den
+# Zwischenspeicher zurück. GitHub löscht, was sieben Tage lang niemand
+# angefasst hat - bei einem Lauf je Woche wäre das zu knapp.
+#
+# Ein Push ist die dritte Laufart: Er ändert Code, keine Termine. Gebaut und
+# veröffentlicht wird aus dem Bestand des letzten Laufs, gesammelt wird nicht.
 on:
   schedule:
-    - cron: "17 3 * * 1-6"      # Mo-Sa 03:17 UTC (04:17 bzw. 05:17 deutscher Zeit)
-    - cron: "17 2 * * 0"        # sonntags 02:17 UTC: kompletter Neuabruf
+    - cron: "17 3 * * 1"        # montags 03:17 UTC (04:17 bzw. 05:17 deutscher Zeit)
+    - cron: "17 3 * * 4"        # donnerstags: nur den Zwischenspeicher wachhalten
   workflow_dispatch:             # zusätzlich jederzeit von Hand startbar
     inputs:
       frisch:
         description: "Alles neu abrufen statt nur Veraltetes"
+        type: boolean
+        default: true
+      rueckgang:
+        description: "Auch veröffentlichen, wenn deutlich weniger Festivals kommen"
         type: boolean
         default: false
   push:
     branches: [main]
 
 permissions:
-  # Schreiben, weil der Lauf die Chronik fortschreibt - eine Zeile je Monat.
-  # Ein Push mit dem GITHUB_TOKEN loest keinen Workflow aus (GitHub verhindert
-  # die Rekursion); der "push"-Ausloeser oben greift dabei also nicht. Wer das
+  # Schreiben, weil der Lauf die Chronik fortschreibt - eine Zeile je Monat -
+  # und auf Wunsch das verschlüsselte Gedächtnis im Release ablegt. Ein Push
+  # mit dem GITHUB_TOKEN loest keinen Workflow aus (GitHub verhindert die
+  # Rekursion); der "push"-Ausloeser oben greift dabei also nicht. Wer das
   # spaeter auf einen persoenlichen Token umstellt, baut sich eine Schleife.
   contents: write
   pages: write
   id-token: write
+  # Für die Meldung, wenn der Lauf Hilfe braucht
+  issues: write
 
 concurrency:
   group: pages
   cancel-in-progress: false
 
 jobs:
-  build:
+  # Donnerstags: den Zwischenspeicher einmal anfassen, sonst nichts. Dieselbe
+  # Pfadliste wie unten - sonst gilt er als ein anderer.
+  wachhalten:
+    if: github.event.schedule == '17 3 * * 4'
     runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Zwischenspeicher anfassen
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            cache
+            gedaechtnis
+            data/gazetteer.json
+            data/plz.json
+            data/verortung.json
+            data/wohnort.json
+            data/welt_grob.json
+            data/welt_fein.json
+          key: festival-gedaechtnis-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: festival-gedaechtnis-
+
+  build:
+    if: github.event.schedule != '17 3 * * 4'
+    runs-on: ubuntu-latest
+    # GitHub bricht nach sechs Stunden ab. Vorher soll der Lauf noch sichern,
+    # melden und veröffentlichen können.
+    timeout-minutes: 350
+    env:
+      # Ob ein Schlüssel für das verschlüsselte Gedächtnis im Release hinterlegt
+      # ist. Der Schlüssel selbst steht nur in den Schritten, die ihn brauchen.
+      MIT_RELEASE: ${{ secrets.GEDAECHTNIS_SCHLUESSEL != '' }}
     steps:
       - uses: actions/checkout@v7
 
@@ -55,13 +95,32 @@ jobs:
       - name: Tests
         run: python -m pytest tests -q
 
-      # Der Seiten-Cache spart Abrufe bei den Quellen, der Geo-Cache spart
-      # Nominatim-Anfragen. Ohne ihn liefe jeder Tag von vorn.
-      # Getrennt zurueckholen und ablegen: Ein Push-Lauf holt nichts Neues,
-      # also gibt es auch nichts abzulegen. Sonst wuechse mit jedem Commit ein
-      # weiterer Speicherstand von einem halben Gigabyte heran.
+      # Der Seiten-Cache spart Abrufe bei den Quellen, die Geodaten sparen
+      # Downloads. Das Gedächtnis des letzten Laufs - Bestand, Stand je Quelle,
+      # Verläufe, Ortskoordinaten - liegt gepackt in gedaechtnis/ und wird
+      # nicht einfach über die Dateien des Projekts gelegt, sondern unten mit
+      # ihnen zusammengeführt (festivalfinder/werkzeug/gedaechtnis.py).
       - name: Zwischenspeicher zurückholen
         id: speicher
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            cache
+            gedaechtnis
+            data/gazetteer.json
+            data/plz.json
+            data/verortung.json
+            data/wohnort.json
+            data/welt_grob.json
+            data/welt_fein.json
+          key: festival-gedaechtnis-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: festival-gedaechtnis-
+
+      # Einmalig beim Umstieg im Dezember 2026: Der alte Zwischenspeicher hielt
+      # den Stand einzeln unter data/. Dieser Schritt kann weg, sobald ein
+      # Lauf das neue Gedächtnis abgelegt hat.
+      - name: Alten Zwischenspeicher übernehmen
+        if: steps.speicher.outputs.cache-matched-key == ''
         uses: actions/cache/restore@v6
         with:
           path: |
@@ -81,34 +140,73 @@ jobs:
           key: festival-cache-${{ github.run_id }}
           restore-keys: festival-cache-
 
+      - name: Gedächtnis auspacken
+        run: python -m festivalfinder gedaechtnis auspacken gedaechtnis/gedaechtnis.tar.gz
+
+      # Zusätzlich, wenn ein Schlüssel hinterlegt ist: die verschlüsselte Kopie
+      # im Release "gedaechtnis". Sie überdauert, was der Zwischenspeicher
+      # vergisst. Ohne Schlüssel gibt es keine - unverschlüsselt könnte ein
+      # Release in einem öffentlichen Projekt jeder herunterladen.
+      - name: Gedächtnis aus dem Release
+        if: env.MIT_RELEASE == 'true'
+        env:
+          SCHLUESSEL: ${{ secrets.GEDAECHTNIS_SCHLUESSEL }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p /tmp/release
+          if ! gh release download gedaechtnis -p 'gedaechtnis*.enc' -D /tmp/release 2>/dev/null; then
+            echo "Noch kein Release mit Gedächtnis"
+            exit 0
+          fi
+          for datei in gedaechtnis.tar.gz.enc gedaechtnis-vorher.tar.gz.enc; do
+            [ -f "/tmp/release/$datei" ] || continue
+            if openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:SCHLUESSEL \
+                 -in "/tmp/release/$datei" -out /tmp/release/gedaechtnis.tar.gz \
+               && python -m festivalfinder gedaechtnis auspacken /tmp/release/gedaechtnis.tar.gz; then
+              echo "Gedächtnis aus $datei"
+              exit 0
+            fi
+            echo "::warning::$datei ließ sich nicht entschlüsseln oder auspacken"
+          done
+
       # Drei Laufarten. Ein Push laesst nur das Sammeln weg - erzeugt aber
       # alles Uebrige neu: data.js, geo.js und orte.js sind nicht
-      # mitversioniert, Schrift und Symbole schon. Fehlt der Bestand
-      # der letzten Nacht (Zwischenspeicher abgelaufen), gaebe es nichts zu
-      # bauen: dann der volle Lauf.
+      # mitversioniert, Schrift und Symbole schon. Fehlt der Bestand des
+      # letzten Laufs, gaebe es nichts zu bauen: dann der volle Lauf.
+      #
+      # Die Frist von vier Stunden gilt dem Sammeln: Danach wird nichts mehr
+      # abgerufen, und was fehlt, ergänzt der letzte gute Stand jeder Quelle.
+      # Die Zeit bis sechs Stunden bleibt für Bauen, Sichern und Melden.
       - name: Laufart bestimmen
         id: art
         run: |
-          if [ "${{ github.event.schedule }}" = "17 2 * * 0" ] \
-             || [ "${{ inputs.frisch }}" = "true" ]; then
-            echo "befehl=alles --frisch" >> "$GITHUB_OUTPUT"
+          if [ "${{ github.event_name }}" = "push" ] && [ -s data/festivals.json ]; then
+            befehl="alles --ohne-sammeln"
+            echo "sammeln=nein" >> "$GITHUB_OUTPUT"
+            echo "Ohne Sammeln - es gilt der Bestand des letzten Laufs"
+          elif [ "${{ github.event_name }}" = "schedule" ] || [ "${{ inputs.frisch }}" != "false" ]; then
+            befehl="alles --frisch --frist 240"
+            echo "sammeln=ja" >> "$GITHUB_OUTPUT"
             echo "Kompletter Neuabruf"
-          elif [ "${{ github.event_name }}" = "push" ] && [ -s data/festivals.json ]; then
-            echo "befehl=alles --ohne-sammeln" >> "$GITHUB_OUTPUT"
-            echo "Ohne Sammeln - es gilt der Bestand der letzten Nacht"
           else
-            echo "befehl=alles" >> "$GITHUB_OUTPUT"
+            befehl="alles --frist 240"
+            echo "sammeln=ja" >> "$GITHUB_OUTPUT"
             echo "Voller Lauf, nur Veraltetes nachladen"
           fi
+          if [ "${{ inputs.rueckgang }}" = "true" ]; then
+            befehl="$befehl --rueckgang-annehmen"
+          fi
+          echo "befehl=$befehl" >> "$GITHUB_OUTPUT"
 
       # Die Reihenfolge der Schritte steht in festivalfinder/cli.py - damit
       # ein Lauf hier und ein Lauf am eigenen Rechner dasselbe tun.
       - name: Datenlauf
+        timeout-minutes: 320
         run: |
           set -o pipefail
           python -m festivalfinder ${{ steps.art.outputs.befehl }} 2>&1 | tee /tmp/lauf.log
 
-      # Welcher der sechs Teilschritte gescheitert ist, stand bisher nur im
+      # Welcher der Teilschritte gescheitert ist, stand bisher nur im
       # Protokoll - und da sieht niemand nach, der nur die Fehlermeldung
       # "exit code 1" vor sich hat. befehl_alles schreibt zu jedem Schritt eine
       # Zeile; die gehoert in die Zusammenfassung.
@@ -124,26 +222,50 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
-      # Nur nach einem Sammellauf: Ein Bauschritt hat nichts geholt.
+      # Auch nach einem Fehlschlag: Was die Quellen bis dahin geliefert haben,
+      # steht im Stand je Quelle, und der Bestand ist nur neu, wenn er
+      # hinausging. Falsches kommt so nicht ins Gedächtnis.
+      - name: Gedächtnis packen
+        if: always() && steps.art.outputs.sammeln == 'ja'
+        run: python -m festivalfinder gedaechtnis packen gedaechtnis/gedaechtnis.tar.gz
+
       - name: Zwischenspeicher ablegen
-        if: steps.art.outputs.befehl != 'alles --ohne-sammeln'
+        if: always() && steps.art.outputs.sammeln == 'ja'
         uses: actions/cache/save@v6
         with:
           path: |
             cache
-            data/festivals.json
-            data/lauf.json
-            data/geo.json
+            gedaechtnis
             data/gazetteer.json
             data/plz.json
             data/verortung.json
             data/wohnort.json
-            data/quellen_stand.json
-            data/preis_verlauf.json
-            data/bestand_verlauf.json
             data/welt_grob.json
             data/welt_fein.json
-          key: festival-cache-${{ github.run_id }}
+          key: festival-gedaechtnis-${{ github.run_id }}-${{ github.run_attempt }}
+
+      # Ins Release nur nach einem Sammeln, das durchkam. Der bisherige Stand
+      # bleibt daneben als Rückfall liegen.
+      - name: Gedächtnis ins Release
+        if: always() && steps.art.outputs.sammeln == 'ja' && env.MIT_RELEASE == 'true'
+        env:
+          SCHLUESSEL: ${{ secrets.GEDAECHTNIS_SCHLUESSEL }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! python -c "import json, sys; sys.exit(json.load(open('data/schritte.json')).get('Festivaldaten') != 'ok')"; then
+            echo "Das Sammeln kam nicht durch - das Release bleibt, wie es ist"
+            exit 0
+          fi
+          gh release view gedaechtnis >/dev/null 2>&1 || gh release create gedaechtnis \
+            --prerelease --title "Gedächtnis des wöchentlichen Laufs" \
+            --notes "Verschlüsselt und nur für den Lauf auf GitHub - siehe festivalfinder/werkzeug/gedaechtnis.py."
+          mkdir -p /tmp/hoch
+          openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -pass env:SCHLUESSEL \
+            -in gedaechtnis/gedaechtnis.tar.gz -out /tmp/hoch/gedaechtnis.tar.gz.enc
+          if [ -f /tmp/release/gedaechtnis.tar.gz.enc ]; then
+            cp /tmp/release/gedaechtnis.tar.gz.enc /tmp/hoch/gedaechtnis-vorher.tar.gz.enc
+          fi
+          gh release upload gedaechtnis /tmp/hoch/*.enc --clobber
 
       # Warnungen sollen sichtbar sein, ohne dass jemand ins Protokoll steigt.
       - name: Protokoll in die Zusammenfassung
@@ -159,8 +281,16 @@ jobs:
               print("Kein Datenlauf und kein alter Bericht."); raise SystemExit
           d = json.loads(p.read_text(encoding="utf-8"))
           print(f"Stand {d['stand']} - {d['festivals']} Festivals")
+          if d.get("zurueckgehalten"):
+              print(f"  ! Zurückgehalten: {d['zurueckgehalten']}")
+          frisch, dazu = d.get("frisch_gelesen", {}), d.get("uebernommen", {})
           for name, n in d["quellen"].items():
-              print(f"  {name:<18} {n:>6}")
+              teile = [f"{frisch.get(name, 0)} gelesen"] if name in frisch else []
+              if dazu.get(name):
+                  teile.append(f"{dazu[name]} aus früheren Läufen")
+              print(f"  {name:<18} {n:>6}  {', '.join(teile)}")
+          for name, stand in d.get("nach_takt", {}).items():
+              print(f"  {name:<18}  planmäßig nicht gefragt, Stand vom {stand}")
           for name, grund in d.get("ruhend", {}).items():
               print(f"  {name:<18}  ruht: {grund}")
           for name, offen in d.get("ruhend_geprueft", {}).items():
@@ -204,15 +334,50 @@ jobs:
             echo "::warning::Seit $TAGE Tagen wurde nichts ins Projekt geschrieben. GitHub schaltet den Zeitplan nach 60 Tagen ab - die Chronik scheint ihn nicht am Leben zu halten."
           fi
 
-      - name: CSV- und JSON-Ausgaben mitveröffentlichen
+      # Öffentlich bleibt nur der Bericht des Laufs. Entschieden im Dezember
+      # 2026: Die gesammelten Daten gibt es nicht mehr als Tabellen zum
+      # Herunterladen - nur noch auf der Seite selbst.
+      - name: Laufbericht mitveröffentlichen
         run: |
           mkdir -p site/daten
-          cp data/festivals.csv data/lineups.csv data/bands.csv \
-             data/festivals.json data/uebersicht.html data/lauf.json site/daten/
+          if [ -f data/lauf.json ]; then cp data/lauf.json site/daten/; fi
 
       - uses: actions/upload-pages-artifact@v5
         with:
           path: site
+
+      # Ein Issue, wenn der Lauf Hilfe braucht: eines je Problemlage, ein
+      # Kommentar, wenn sie sich ändert, und zu, wenn alles behoben ist
+      # (festivalfinder/werkzeug/meldung.py). GitHub schickt es per Mail.
+      # Ganz am Ende, damit eine Meldung, die nicht durchgeht, das
+      # Veröffentlichen nicht aufhält. Auch wenn schon die Tests scheitern:
+      # Ein Lauf, der sammeln sollte, meldet sich immer.
+      - name: Meldung
+        if: always() && github.event_name != 'push'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh label create lauf --color B60205 \
+            --description "Meldungen des wöchentlichen Laufs" 2>/dev/null || true
+          nr=$(gh issue list --label lauf --state open --limit 1 --json number --jq '.[0].number // empty')
+          : > /tmp/vorher.txt
+          offen=""
+          if [ -n "$nr" ]; then
+            gh issue view "$nr" --json body,comments --jq '.body, .comments[].body' > /tmp/vorher.txt
+            offen="--offen"
+          fi
+          aktion=$(python -m festivalfinder meldung --status "${{ job.status }}" $offen \
+            --vorher /tmp/vorher.txt --ordner /tmp/meldung \
+            --lauf-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID")
+          echo "Meldung: $aktion"
+          case "$aktion" in
+            oeffnen)      gh issue create --label lauf --title "$(cat /tmp/meldung/titel)" \
+                            --body-file /tmp/meldung/text.md ;;
+            kommentieren) gh issue comment "$nr" --body-file /tmp/meldung/text.md ;;
+            schliessen)   gh issue comment "$nr" --body-file /tmp/meldung/text.md \
+                            && gh issue close "$nr" ;;
+          esac
 
   deploy:
     needs: build

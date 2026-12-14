@@ -7,22 +7,28 @@ Drei Fälle, drei verschiedene Antworten darauf:
 * **429** — „zu viele Anfragen", also unsere eigene Ungeduld. Der erste
   weltweite Lauf hat jambase 2.348 Seiten abverlangt und dafür 1.575-mal ein
   429 bekommen; nur 766 Seiten kamen an. Die richtige Antwort ist warten.
-* **Netzfehler** — noch einmal versuchen, dann aufgeben und melden.
+* **Netzfehler** — noch einmal versuchen, dann aufgeben und melden. Nach fünf
+  Seiten in Folge ohne Leitung gilt der Rechner für den Lauf als unerreichbar.
 
 Und einer, der gar keine Antwort braucht: der Mindestabstand je Rechner.
 festivalticker hat nie um Ruhe gebeten, sondern gleich die Adresse gesperrt.
+Dazu die robots.txt und die Frist des ganzen Laufs.
 
 Jeder Test bekommt seinen eigenen Abrufer. Vorher stand der Zustand im Modul,
-und jeder Test musste ihn von Hand leeren.
+und jeder Test musste ihn von Hand leeren. Wer die Antworten einzeln vorgibt,
+schaltet die robots.txt ab (`robots=False`) — sonst nähme sie die erste weg.
 """
 
+import threading
 import time
 
 import pytest
 import requests
 
 from festivalfinder.netz import (ABSTAND, ABSTAND_JE_HAUS, GEDULD_429,
-                                 SPERRE_AB, Abrufer)
+                                 RUHIG_NACH, RUHIG_SCHRITT, SPERRE_AB,
+                                 UNERREICHBAR_AB, Abrufer)
+from festivalfinder.netz.abrufer import WARTEN_ANTWORT, WARTEN_VERBINDUNG
 
 
 class Antwort:
@@ -56,7 +62,7 @@ class Dienst:
 def abrufer(tmp_path, monkeypatch):
     """Ein Abrufer mit eigenem Speicher und ohne echtes Warten."""
     monkeypatch.setattr("festivalfinder.netz.abrufer.time.sleep", lambda _s: None)
-    return Abrufer(cache=tmp_path, max_age_h=24.0)
+    return Abrufer(robots=False, cache=tmp_path, max_age_h=24.0)
 
 
 def dienst(abrufer, *antworten):
@@ -80,7 +86,7 @@ class TestZuVieleAnfragen:
     def test_retry_after_gilt_einmal(self, tmp_path, uhr):
         """Ein „Retry-After" ist eine Pause, kein Takt. Als Takt genommen,
         brauchten bei jambase 2.160 Seiten 3,6 Stunden statt einer."""
-        abrufer = Abrufer(cache=tmp_path)
+        abrufer = Abrufer(robots=False, cache=tmp_path)
         zeiten = []
 
         class Mitschrift(Dienst):
@@ -161,7 +167,7 @@ class TestAbstand:
     """
 
     def test_festivalticker_wird_nie_dichter_gefragt_als_erlaubt(self, tmp_path, uhr):
-        abrufer = Abrufer(cache=tmp_path)
+        abrufer = Abrufer(robots=False, cache=tmp_path)
         zeiten = []
 
         class Mitschrift(Dienst):
@@ -178,7 +184,7 @@ class TestAbstand:
     def test_vier_faeden_machen_einen_rechner_nicht_schneller(self, tmp_path, monkeypatch):
         """Vier Fäden kommen im selben Augenblick an — jeder wartet auf
         seinen eigenen Zeitpunkt, keiner fragt gleichzeitig mit einem anderen."""
-        abrufer = Abrufer(cache=tmp_path)
+        abrufer = Abrufer(robots=False, cache=tmp_path)
         gewartet = []
         monkeypatch.setattr("festivalfinder.netz.abrufer.time.monotonic", lambda: 1000.0)
         monkeypatch.setattr("festivalfinder.netz.abrufer.time.sleep", gewartet.append)
@@ -188,7 +194,7 @@ class TestAbstand:
         assert gewartet == [schritt, 2 * schritt, 3 * schritt]
 
     def test_andere_rechner_warten_nicht_mit(self, tmp_path, uhr):
-        abrufer = Abrufer(cache=tmp_path)
+        abrufer = Abrufer(robots=False, cache=tmp_path)
         abrufer._anstellen(f"{FT}/a/")
         abrufer._anstellen("https://jambase.test/a")
         assert uhr.gewartet == []
@@ -204,7 +210,7 @@ class TestAbstand:
                 antwort.url = "https://festival.test/"
                 return antwort
 
-        abrufer = Abrufer(cache=tmp_path)
+        abrufer = Abrufer(robots=False, cache=tmp_path)
         abrufer.session = lambda d=Kopf(): d
         abrufer.fetch(f"{FT}/festival/1/")
         assert abrufer.endziel(f"{FT}/link/1", "festivalticker.de") == "https://festival.test/"
@@ -283,11 +289,11 @@ class TestSpeicher:
 
     def test_mit_frisch_wird_neu_geholt(self, tmp_path, monkeypatch):
         monkeypatch.setattr("festivalfinder.netz.abrufer.time.sleep", lambda _s: None)
-        erst = Abrufer(cache=tmp_path)
+        erst = Abrufer(robots=False, cache=tmp_path)
         dienst(erst, Antwort(200, "<p>alt</p>"))
         erst.fetch("https://x.test/a")
 
-        frisch = Abrufer(cache=tmp_path, frisch=True)
+        frisch = Abrufer(robots=False, cache=tmp_path, frisch=True)
         dienst(frisch, Antwort(200, "<p>neu</p>"))
         assert frisch.fetch("https://x.test/a") == "<p>neu</p>"
 
@@ -296,13 +302,13 @@ class TestSpeicher:
         von außen aus wie ein frischer. Wer daraus einen „Stand von heute"
         macht, datiert alte Daten neu — und die Alterswarnung verstummt."""
         monkeypatch.setattr("festivalfinder.netz.abrufer.time.sleep", lambda _s: None)
-        erst = Abrufer(cache=tmp_path)
+        erst = Abrufer(robots=False, cache=tmp_path)
         dienst(erst, Antwort(200, "<p>a</p>"))
         erst.fetch("https://x.test/a")
         assert erst.hat_geholt(["https://x.test/a"]) is True
 
         # Zweiter Lauf, alles von der Platte: nichts kam über das Netz
-        wieder = Abrufer(cache=tmp_path, max_age_h=0)
+        wieder = Abrufer(robots=False, cache=tmp_path, max_age_h=0)
         d = dienst(wieder, Antwort(200, "<p>a</p>"))
         assert wieder.fetch("https://x.test/a") == "<p>a</p>"
         assert d.gefragt == 0
@@ -311,7 +317,293 @@ class TestSpeicher:
     def test_zwei_abrufer_teilen_sich_nichts(self, tmp_path, monkeypatch):
         """Der Kern des Umbaus: kein Zustand im Modul."""
         monkeypatch.setattr("festivalfinder.netz.abrufer.time.sleep", lambda _s: None)
-        a, b = Abrufer(cache=tmp_path), Abrufer(cache=tmp_path)
+        a, b = Abrufer(robots=False, cache=tmp_path), Abrufer(robots=False, cache=tmp_path)
         dienst(a, Antwort(403))
         a.fetch("https://x.test/a")
         assert a.fehlgeschlagen and not b.fehlgeschlagen
+
+
+class TestRuhigerWerden:
+    """Eine Bitte um Ruhe beschreibt einen Augenblick, keinen Dauerzustand.
+
+    Galt sie für den Rest des Laufs, stand jambase nach drei Schüben bei acht
+    Sekunden je Seite — für 2.000 Seiten.
+    """
+
+    def test_nach_ruhigen_antworten_wird_der_abstand_kuerzer(self, abrufer):
+        url = "https://jambase.test/a"
+        dienst(abrufer, Antwort(429), Antwort(429))
+        abrufer.fetch(url)                       # zwei Bitten, eine ruhige Antwort
+        assert abrufer.abstand(url) == ABSTAND + 2.0
+        for i in range(RUHIG_NACH):
+            abrufer.fetch(f"https://jambase.test/{i}")
+        assert abrufer.abstand(url) == ABSTAND + 2.0 - RUHIG_SCHRITT
+
+    def test_ohne_neue_bitte_ist_er_bald_wieder_beim_festen_abstand(self, abrufer):
+        url = "https://jambase.test/a"
+        dienst(abrufer, Antwort(429))
+        abrufer.fetch(url)
+        for i in range(2 * RUHIG_NACH):
+            abrufer.fetch(f"https://jambase.test/{i}")
+        assert abrufer.abstand(url) == ABSTAND
+        assert "jambase.test" not in abrufer.verzoegerung
+
+    def test_eine_neue_bitte_faengt_von_vorn_an(self, abrufer):
+        """Wer zwischendurch wieder um Ruhe bittet, bekommt keinen Rabatt."""
+        url = "https://jambase.test/a"
+        d = dienst(abrufer, Antwort(429))
+        abrufer.fetch(url)
+        for i in range(RUHIG_NACH - 2):
+            abrufer.fetch(f"https://jambase.test/{i}")
+        d.antworten = [Antwort(429)]
+        abrufer.fetch("https://jambase.test/nochmal")
+        for i in range(RUHIG_NACH - 2):
+            abrufer.fetch(f"https://jambase.test/danach/{i}")
+        assert abrufer.abstand(url) == ABSTAND + 2.0
+
+    def test_der_feste_abstand_bleibt_die_untergrenze(self, abrufer):
+        dienst(abrufer, Antwort(429))
+        abrufer.fetch(f"{FT}/a/")
+        for i in range(10 * RUHIG_NACH):
+            abrufer.fetch(f"{FT}/{i}/")
+        assert abrufer.abstand(f"{FT}/b/") == ABSTAND_JE_HAUS["www.festivalticker.de"]
+
+
+class Tot(Dienst):
+    """Ein Rechner, zu dem keine Verbindung zustande kommt."""
+
+    def get(self, url, **k):
+        self.gefragt += 1
+        raise requests.exceptions.ConnectTimeout("keine Antwort")
+
+
+class TestUnerreichbar:
+    """festival-alarm nahm im Dezember 2026 keine Verbindung von GitHub an —
+    und jede seiner 1.400 Seiten hing dreimal 45 Sekunden."""
+
+    def test_nach_fuenf_seiten_ohne_leitung_ist_ruhe(self, abrufer):
+        d = Tot()
+        abrufer.session = lambda: d
+        for i in range(UNERREICHBAR_AB + 3):
+            assert abrufer.fetch(f"https://alarm.test/{i}") is None
+        assert d.gefragt == UNERREICHBAR_AB * 3
+        assert abrufer.unerreichbar("https://alarm.test/weitere")
+        assert abrufer.ausgelassen == {"nicht erreichbar": 3}
+        assert sum("nicht erreichbar" in m for m in abrufer.meldungen) == 1
+
+    def test_eine_antwort_dazwischen_setzt_die_zaehlung_zurueck(self, abrufer):
+        class Wechselhaft(Dienst):
+            def get(self, url, **k):
+                self.gefragt += 1
+                if url.endswith("/gut"):
+                    return Antwort(200)
+                raise requests.exceptions.ConnectTimeout("keine Antwort")
+
+        abrufer.session = lambda d=Wechselhaft(): d
+        for runde in range(3):
+            for i in range(UNERREICHBAR_AB - 1):
+                abrufer.fetch(f"https://alarm.test/{runde}/{i}")
+            abrufer.fetch(f"https://alarm.test/{runde}/gut")
+        assert not abrufer.unerreichbar("https://alarm.test/x")
+
+    def test_serverfehler_zaehlen_wie_keine_leitung(self, abrufer):
+        dienst(abrufer, *[Antwort(503)] * (UNERREICHBAR_AB * 3))
+        for i in range(UNERREICHBAR_AB):
+            abrufer.fetch(f"https://alarm.test/{i}")
+        assert abrufer.unerreichbar("https://alarm.test/x")
+
+    def test_eine_fehlende_seite_ist_keine_stoerung(self, abrufer):
+        dienst(abrufer, *[Antwort(404)] * 10)
+        for i in range(UNERREICHBAR_AB + 1):
+            abrufer.fetch(f"https://alarm.test/{i}")
+        assert not abrufer.unerreichbar("https://alarm.test/x")
+
+    def test_andere_rechner_bleiben_erreichbar(self, abrufer):
+        abrufer.session = lambda d=Tot(): d
+        for i in range(UNERREICHBAR_AB):
+            abrufer.fetch(f"https://alarm.test/{i}")
+        assert not abrufer.unerreichbar("https://hopper.test/a")
+
+    def test_auf_die_verbindung_wird_kuerzer_gewartet_als_auf_die_antwort(self, abrufer):
+        gefragt = {}
+
+        class Merker(Dienst):
+            def get(self, url, **k):
+                gefragt.update(k)
+                return super().get(url, **k)
+
+        abrufer.session = lambda d=Merker(): d
+        abrufer.fetch("https://x.test/a")
+        assert gefragt["timeout"] == (WARTEN_VERBINDUNG, WARTEN_ANTWORT)
+        assert WARTEN_VERBINDUNG < WARTEN_ANTWORT
+
+    def test_was_es_nicht_mehr_gibt_wird_vermerkt(self, abrufer):
+        """Damit der Stand früherer Läufe es nicht wieder hervorholt."""
+        dienst(abrufer, Antwort(410))
+        abrufer.fetch("https://x.test/weg")
+        assert abrufer.verschwunden == {"https://x.test/weg"}
+
+
+class TestFrist:
+    """Zwischen November und Dezember 2026 brach jeder vierte Lauf nach sechs
+    Stunden ab — und mit ihm alles, was er bis dahin gesammelt hatte."""
+
+    def test_nach_der_frist_wird_nichts_mehr_gefragt(self, tmp_path, uhr):
+        abrufer = Abrufer(robots=False, cache=tmp_path, frist_min=10)
+        d = dienst(abrufer)
+        assert abrufer.fetch("https://x.test/a")
+        uhr.jetzt += 10 * 60
+        assert abrufer.fetch("https://x.test/b") is None
+        assert d.gefragt == 1
+        assert abrufer.ausgelassen == {"Frist abgelaufen": 1}
+        assert sum("Frist" in m for m in abrufer.meldungen) == 1
+
+    def test_was_gespeichert_ist_kommt_weiter(self, tmp_path, uhr):
+        abrufer = Abrufer(robots=False, cache=tmp_path, frist_min=10)
+        dienst(abrufer, Antwort(200, "<p>da</p>"))
+        abrufer.fetch("https://x.test/a")
+        uhr.jetzt += 11 * 60
+        assert abrufer.fetch("https://x.test/a") == "<p>da</p>"
+
+    def test_ohne_frist_gibt_es_keine(self, tmp_path, uhr):
+        abrufer = Abrufer(robots=False, cache=tmp_path)
+        uhr.jetzt += 10 ** 6
+        assert not abrufer.frist_um()
+
+    def test_wer_ueber_die_frist_hinaus_wartet_fragt_nicht_mehr(self, tmp_path, uhr):
+        abrufer = Abrufer(robots=False, cache=tmp_path, frist_min=1)
+        d = dienst(abrufer)
+        abrufer._naechste["x.test"] = uhr.jetzt + 120      # zwei Minuten anstehen
+        assert abrufer.fetch("https://x.test/a") is None
+        assert d.gefragt == 0
+
+
+class TestLeitungen:
+    def test_je_rechner_eigene_leitungen(self, abrufer):
+        a = abrufer._leitung("https://a.test/1")
+        assert a is abrufer._leitung("https://a.test/2")
+        assert a is not abrufer._leitung("https://b.test/1")
+        assert all(a.acquire(blocking=False) for _ in range(abrufer.je_haus))
+        assert not a.acquire(blocking=False)
+
+    def test_zwei_freie_leitungen_fragen_nicht_im_selben_augenblick(self, tmp_path):
+        """Erst die Leitung, dann der Zeitpunkt. Andersherum warteten zwei
+        Fäden mit fälligem Zeitpunkt auf eine Leitung — und fragten, als
+        beide zugleich frei wurden, im selben Augenblick."""
+        abrufer = Abrufer(robots=False, cache=tmp_path)
+        tor, sperre, beginne = threading.Event(), threading.Lock(), []
+
+        class Langsam(Dienst):
+            def get(self, url, **k):
+                with sperre:
+                    beginne.append(time.monotonic())
+                    zuerst = len(beginne) <= abrufer.je_haus
+                if zuerst:
+                    tor.wait(5)                  # hält beide Leitungen fest
+                return Antwort()
+
+        abrufer.session = lambda d=Langsam(): d
+        faeden = [threading.Thread(target=abrufer.fetch, args=(f"https://x.test/{i}",))
+                  for i in range(4)]
+        for f in faeden:
+            f.start()
+        time.sleep(1.0)                          # alle stehen an
+        tor.set()
+        for f in faeden:
+            f.join(10)
+        assert len(beginne) == 4
+        abstaende = [b - a for a, b in zip(beginne, beginne[1:])]
+        assert min(abstaende) >= ABSTAND - 0.05
+
+
+class Haus(Dienst):
+    """Ein Server mit robots.txt; jede andere Seite antwortet mit 200."""
+
+    def __init__(self, robots):
+        super().__init__()
+        self.robots = robots
+        self.robots_gefragt = 0
+        self.seiten: list[str] = []
+
+    def get(self, url, **k):
+        if url.endswith("/robots.txt"):
+            self.robots_gefragt += 1
+            if isinstance(self.robots, Exception):
+                raise self.robots
+            return self.robots
+        self.seiten.append(url)
+        return super().get(url, **k)
+
+    def head(self, url, **k):
+        self.seiten.append("HEAD " + url)
+        antwort = Antwort()
+        antwort.url = "https://festival.test/"
+        return antwort
+
+
+@pytest.fixture
+def mit_robots(tmp_path, monkeypatch):
+    """Ein Abrufer, der die robots.txt fragt — bei einem Server nach Wahl."""
+    monkeypatch.setattr("festivalfinder.netz.abrufer.time.sleep", lambda _s: None)
+
+    def bauen(robots):
+        abrufer, haus = Abrufer(cache=tmp_path), Haus(robots)
+        abrufer.session = lambda: haus
+        return abrufer, haus
+    return bauen
+
+
+class TestRobots:
+    """Entschieden im Dezember 2026: robots.txt gilt, in jedem Lauf neu gelesen,
+    auch wenn es eine Quelle kostet."""
+
+    REGELN = "User-agent: *\nDisallow: /privat/\n"
+
+    def test_was_sie_verbietet_wird_nicht_gefragt(self, mit_robots):
+        abrufer, haus = mit_robots(Antwort(200, self.REGELN))
+        assert abrufer.fetch("https://x.test/privat/a") is None
+        assert abrufer.fetch("https://x.test/offen/a")
+        assert haus.seiten == ["https://x.test/offen/a"]
+        assert abrufer.verboten == {"x.test": 1}
+        assert abrufer.fehlgeschlagen == []
+        assert abrufer.verbietet("https://x.test/privat/b")
+        assert not abrufer.verbietet("https://x.test/offen/b")
+
+    def test_sie_wird_einmal_je_lauf_gelesen(self, mit_robots):
+        abrufer, haus = mit_robots(Antwort(200, self.REGELN))
+        for i in range(5):
+            abrufer.fetch(f"https://x.test/offen/{i}")
+        assert haus.robots_gefragt == 1
+
+    def test_gibt_es_keine_ist_alles_erlaubt(self, mit_robots):
+        abrufer, _ = mit_robots(Antwort(404))
+        assert abrufer.fetch("https://x.test/privat/a")
+        assert not abrufer.verbietet("https://x.test/privat/a")
+
+    @pytest.mark.parametrize("robots", [
+        Antwort(500), Antwort(429), requests.exceptions.ConnectionError("weg")])
+    def test_ist_sie_nicht_zu_bekommen_wird_nichts_gefragt(self, mit_robots, robots):
+        """RFC 9309: Bei einem Server- oder Leitungsfehler gilt alles als verboten."""
+        abrufer, haus = mit_robots(robots)
+        assert abrufer.fetch("https://x.test/offen/a") is None
+        assert haus.seiten == []
+        assert any("robots.txt nicht zu bekommen" in m for m in abrufer.meldungen)
+        # Verboten hat sie damit nichts: Der Stand früherer Läufe darf bleiben
+        assert not abrufer.verbietet("https://x.test/offen/a")
+
+    def test_crawl_delay_gilt_als_mindestabstand(self, mit_robots):
+        abrufer, _ = mit_robots(Antwort(200, "User-agent: *\nCrawl-delay: 5\n"))
+        abrufer.fetch("https://x.test/a")
+        assert abrufer.abstand("https://x.test/b") == 5.0
+
+    def test_auch_die_weiterleitung_fragt_sie(self, mit_robots):
+        abrufer, haus = mit_robots(Antwort(200, "User-agent: *\nDisallow: /v/\n"))
+        assert abrufer.endziel("https://x.test/v/123", "x.test") == ""
+        assert haus.seiten == []
+
+    def test_offline_wird_sie_nicht_gefragt(self, tmp_path):
+        abrufer, haus = Abrufer(cache=tmp_path, offline=True), Haus(Antwort(200, self.REGELN))
+        abrufer.session = lambda: haus
+        assert abrufer.fetch("https://x.test/offen/a") is None
+        assert not abrufer.verbietet("https://x.test/privat/a")
+        assert haus.robots_gefragt == 0

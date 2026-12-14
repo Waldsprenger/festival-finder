@@ -5,6 +5,10 @@ ist kein Mangel dieser Quelle, sondern ihr Zweck: Sie führt das Fest, nicht
 seine nächste Ausgabe. Für den Bestand heißt das, dass ihre Einträge terminlos
 bleiben — und in Stufe 6 mit dem datierten Zwilling zusammenfinden, wo es einen
 gibt.
+
+Gefragt wird sie nur alle vier Wochen (`takt_tage`). Sie ist die größte Quelle
+— rund 5.700 Seiten —, ändert sich kaum, und ihre Sitemap hilft nicht beim
+Aussuchen: Jede der 5.747 Adressen trägt dasselbe Änderungsdatum.
 """
 
 import re
@@ -21,6 +25,9 @@ class Festivism(Quelle):
     name = "festivism"
     startseite = FV
     zweck = "Nachschlagewerk ohne Termine"
+    # 25 statt 28: Ein wöchentlicher Lauf, der sich um ein paar Stunden
+    # verspätet, soll in der vierten Woche trotzdem fragen.
+    takt_tage = 25
 
     def adressen(self, netz: Abrufer, seit: int) -> list[str]:
         adressen = [u for u in sitemap_adressen(netz.fetch(f"{FV}/sitemap.xml"))

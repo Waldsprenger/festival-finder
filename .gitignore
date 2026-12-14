@@ -38,3 +38,14 @@ __pycache__/
 data/quellen_stand.json
 data/preis_verlauf.json
 data/bestand_verlauf.json
+
+# Gedächtnis des Serverlaufs (festivalfinder/werkzeug/gedaechtnis.py): Es liegt
+# im Zwischenspeicher von GitHub Actions, nicht im Projekt. Mitversioniert ist
+# nur der Stand von festivalticker, den ein Lauf von zu Hause auffrischt.
+data/datenstand.json
+data/schritte.json
+data/gedaechtnis.json
+data/schnappschuss/*.json.gz
+!data/schnappschuss/festivalticker.json.gz
+gedaechtnis/
+meldung/

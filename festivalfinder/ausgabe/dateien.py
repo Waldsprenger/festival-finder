@@ -1,14 +1,14 @@
 """Der Bestand als Datei: JSON für die Webseite, CSV für die Tabelle.
 
 Die Feldnamen im JSON sind englisch und bleiben es — `data/festivals.json`
-wird mitveröffentlicht, und wer sie auswertet, soll das nach einem Umbau
-weiter tun können. Die Zuordnung steht an einer Stelle: `Festival.als_json`.
+ist das Gedächtnis des Laufs, und ein Umbau muss den Bestand der Vorwoche
+weiter lesen können: Gegen ihn prüft die Schranke vor dem Veröffentlichen. Die Zuordnung steht an einer Stelle: `Festival.als_json`.
 
 Zwei Funktionen, weil zwei Schritte: **`bestand()` gehört zum Sammeln** und
 schreibt das einzige Ergebnis, das ein Lauf hinterlässt. **`tabellen()` gehört
 zum Bauen** und leitet daraus ab. Ein Bauschritt, der nur den Code betrifft,
 kommt damit ohne einen neuen Abruf bei zwölf Quellen aus: Er liest den Bestand
-von heute Nacht und erzeugt alles Übrige neu.
+des letzten Laufs und erzeugt alles Übrige neu.
 """
 
 import csv
