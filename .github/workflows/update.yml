@@ -356,7 +356,11 @@ jobs:
 
       # Ein Issue, wenn der Lauf Hilfe braucht: eines je Problemlage, ein
       # Kommentar, wenn sie sich ändert, und zu, wenn alles behoben ist
-      # (festivalfinder/werkzeug/meldung.py). GitHub schickt es per Mail.
+      # (festivalfinder/werkzeug/meldung.py). Zugewiesen wird es dem Besitzer
+      # des Projekts: Das erste Issue am 14.12.2026 gehörte niemandem und
+      # erreichte deshalb auch niemanden - wer das Projekt nicht beobachtet,
+      # ist sonst nicht beteiligt. Ob daraus eine Mail wird, entscheidet seine
+      # Einstellung unter Notifications für „Participating".
       # Ganz am Ende, damit eine Meldung, die nicht durchgeht, das
       # Veröffentlichen nicht aufhält. Auch wenn schon die Tests scheitern:
       # Ein Lauf, der sammeln sollte, meldet sich immer.
@@ -379,9 +383,18 @@ jobs:
             --vorher /tmp/vorher.txt --ordner /tmp/meldung \
             --lauf-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID")
           echo "Meldung: $aktion"
+          if [ "$aktion" = oeffnen ]; then
+            url=$(gh issue create --label lauf --title "$(cat /tmp/meldung/titel)" \
+              --body-file /tmp/meldung/text.md)
+            echo "$url"
+            nr="${url##*/}"
+          fi
+          # Vor dem Kommentar, damit schon er ankommt. Ein offenes Issue aus
+          # der Zeit davor bekommt so beim nächsten Lauf seinen Besitzer.
+          if [ -n "$nr" ]; then
+            gh issue edit "$nr" --add-assignee "$GITHUB_REPOSITORY_OWNER" > /dev/null || true
+          fi
           case "$aktion" in
-            oeffnen)      gh issue create --label lauf --title "$(cat /tmp/meldung/titel)" \
-                            --body-file /tmp/meldung/text.md ;;
             kommentieren) gh issue comment "$nr" --body-file /tmp/meldung/text.md ;;
             schliessen)   gh issue comment "$nr" --body-file /tmp/meldung/text.md \
                             && gh issue close "$nr" ;;
