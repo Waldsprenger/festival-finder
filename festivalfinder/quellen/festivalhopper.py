@@ -4,6 +4,7 @@ import re
 
 from ..kern import zeit
 from ..kern.fund import Fund, fund
+from ..kern.geld import KOSTENLOS
 from ..kern.orte import ist_land, land_code
 from ..kern.text import clean, valid_band
 from ..netz import Abrufer, sitemap_adressen, sitemap_staende, soup
@@ -22,7 +23,6 @@ FELDER = {
     # die nächste Ziffer der Seite — auf Seiten mit „Besucherinformationen"
     # ergab das Zahlen mit 66 Stellen.
     "besucher": r"Besucher:\s{0,3}([\d.]{1,9})",
-    "preis":    r"Tickets:[^A-Za-z0-9]*(.*?)\s*(?:Infos zum|Anfahrt|Lineup)",
 }
 
 LEER = re.compile(r"(?i)^(unbekannt|keine angabe|-)$")
@@ -61,7 +61,19 @@ class FestivalHopper(Quelle):
         if land and not ist_land(land):
             return None                       # „Bayern" ist kein Land
 
-        preis = werte.get("preis", "")
+        # Der Preis steht in der Feldliste unter „Tickets": „Festivalticket ca.
+        # 239€+VVK", „noch kein Preis bekannt" oder „das Festival ist
+        # kostenlos !". Der Ticketkasten danach gehört nicht dazu
+        # („Southside Festival Tickets bestellen", Konzerte bei ADticket);
+        # im Fließtext gelesen, stand er im Oktober 2026 bei 28 von 762
+        # Festivals mit im Preis.
+        tickets = s.find("dt", title="Tickets")
+        eintrag = tickets.find_next_sibling("dd") if tickets else None
+        preis = clean(eintrag.get_text(" ")) if eintrag else ""
+        # Freier Eintritt ist ein Preis; bis Dezember 2026 fiel er weg, weil
+        # der Leser eine Ziffer verlangte (56 Festivals im Oktober 2026)
+        if KOSTENLOS.search(preis) and not re.search(r"\d", preis):
+            preis = "Kostenlos"
         tm = TERMIN.search(flach)
         von = zeit.aus_deutsch(tm.group(1)) if tm else None
         return fund(
@@ -71,7 +83,7 @@ class FestivalHopper(Quelle):
             # „91550 Dinkelsbühl", „CH-8152 Glattbrugg", „RG2 Reading": die
             # Postleitzahl löst fund()
             stadt=werte.get("ort", ""), land=land,
-            preis=preis if re.search(r"\d", preis) else "",
+            preis=preis,                      # was kein Preis ist, verwirft fund()
             webseite=erster_link(s, ausser="festivalhopper", ziel_im_text=True,
                                  weg=r"openstreetmap|facebook|instagram|youtube|"
                                      r"twitter|ticket"),

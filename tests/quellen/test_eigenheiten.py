@@ -3,8 +3,10 @@
 festivalabroad führt Feste, deren nächster Termin noch aussteht, ohne
 Datenblatt; jambase nennt Acts doppelt, die an zwei Tagen spielen; festivism
 kennt Konzerte in Minecraft; wannafest listet überwiegend Clubabende;
-festivalticker reiht Bandnamen ohne Trennzeichen. Jede dieser Eigenheiten stand
-einmal falsch in den Daten.
+festivalticker reiht Bandnamen ohne Trennzeichen; festivalhopper stellt einen
+Ticketkasten hinter den Preis; festivalfinder.eu nennt mehrere Spielorte und
+bei eintägigen Festivals nur einen Tag. Jede dieser Eigenheiten stand einmal
+falsch in den Daten.
 """
 
 from datetime import date
@@ -299,6 +301,101 @@ class TestWannafest:
     ])
     def test_termin_und_ort_im_titel_gehoeren_nicht_zum_namen(self, netz, titel, name):
         assert self.name_aus(titel, netz) == name
+
+
+def hopper_seite(tickets: str, kasten: str = "") -> str:
+    """Eine Festivalseite von festivalhopper, im Aufbau vom Dezember 2026:
+    erst die Feldliste, dann bei manchen Festivals ein Ticketkasten."""
+    felder_ = (("Region", "Baden-Württemberg , 🇩🇪 Deutschland"),
+               ("Festivalort", "78579 Neuhausen ob Eck, Flugplatz"),
+               ("Besucher", "50000 Besucher erwartet"), ("Tickets", tickets))
+    return ("<html><body><h1>Southside Festival 2027</h1>"
+            "<p>18.06.2027 (Fr) - 20.06.2027 (So)</p><dl>"
+            + "".join(f'<dt title="{t}"><span class="desktop-text">{t}: </span>'
+                      f'<span class="mobile-emoji">🎟️ </span></dt><dd>{w}</dd>'
+                      for t, w in felder_)
+            + f"</dl>{kasten}<h2>Infos zum <b>Southside Festival 2027</b></h2>"
+            "</body></html>")
+
+
+class TestFestivalhopper:
+    URL = "https://www.festivalhopper.de/festival/southside-festival-2027"
+
+    def preis(self, netz, tickets: str, kasten: str = "") -> str:
+        return LESER["festivalhopper"].lesen(netz, self.URL, hopper_seite(tickets, kasten)).preis
+
+    def test_ticketkasten_gehoert_nicht_zum_preis(self, netz):
+        """Im Fließtext gelesen hieß der Preis bei 28 von 762 Festivals etwa
+        „Festivalticket ca. 239€+VVK Southside Festival Tickets bestellen"."""
+        kasten = ('<div class="block bggelb"><a href="/click/ticket/20114" '
+                  'class="ticketlink">Southside Festival Tickets bestellen</a></div>')
+        assert self.preis(netz, "Festivalticket ca. 239&euro;+VVK", kasten) == \
+            "Festivalticket ca. 239€+VVK"
+
+    def test_konzerte_bei_adticket_sind_kein_festivalpreis(self, netz):
+        kasten = ('<div class="block bggelb"><strong>"STIMMEN 2027" Tickets bei '
+                  "ADticket</strong><ul><li><b>04.07.2027</b> Jan Delay &amp; Disko No. 1 "
+                  '&gt; <a href="/click/adticket/2630788">Ticket 74.00&euro;</a></li></ul></div>')
+        assert self.preis(netz, "noch kein Preis bekannt", kasten) == ""
+
+    def test_freier_eintritt_ist_ein_preis(self, netz):
+        """Bis Dezember 2026 fiel er weg, weil der Leser eine Ziffer verlangte."""
+        assert self.preis(netz, "das Festival ist kostenlos !") == "Kostenlos"
+
+
+FF_SEITE = "https://www.festivalfinder.eu/find-festival-organisations/mooi-weer-spelen"
+
+
+def ff_seite(termin: str, *orte: str) -> str:
+    """Eine Festivalseite von festivalfinder.eu, im Aufbau vom Oktober 2026:
+    oben der nächste Termin mit jedem Spielort, unten frühere Ausgaben."""
+    spielorte = "".join('<i class="text--green icon icon--location-on"></i>'
+                        f'<span class="u-mr-xsm">{o}</span>' for o in orte)
+    return ("<html><head><title>Mooi Weer Spelen - European Festivals Association"
+            '</title></head><body><div class="spacer"><h1>Mooi Weer Spelen</h1></div>'
+            '<div class="spacer spacer--xsm text--heavy"><div class="spacer">'
+            f'<i class="text--green icon icon--calendar"></i> {termin} </div>{spielorte}'
+            '</div><a href="https://mooiweerspelen.nl" class="btn btn--ext">Visit website</a>'
+            '<ul><li><a class="link link--ext" href="https://www.festivalfinder.eu/festivals/x">'
+            "Mooi Weer Spelen [18 Jun 2021 - 20 Jun 2021]</a></li></ul></body></html>")
+
+
+class TestFestivalfinderEu:
+    @staticmethod
+    def lesen(netz, html: str):
+        return LESER["festivalfinder"].lesen(netz, FF_SEITE, html)
+
+    def test_eintaegig(self, netz):
+        """Bis Dezember 2026 fiel jedes eintägige Festival durch, 67 von 2.103."""
+        f = self.lesen(netz, ff_seite("05 Sep 2027", "Delft, Netherlands"))
+        assert (f.von, f.bis, f.stadt, f.land) == \
+            (date(2027, 9, 5), date(2027, 9, 5), "Delft", "NL")
+
+    def test_september_mit_vier_buchstaben(self, netz):
+        """So steht er seit Dezember 2026 da; im Oktober hieß es noch „Sep"."""
+        f = self.lesen(netz, ff_seite("05 Sept 2027", "Delft, Netherlands"))
+        assert (f.von, f.bis) == (date(2027, 9, 5), date(2027, 9, 5))
+        f = self.lesen(netz, ff_seite("28 Sept 2026 - 02 Oct 2026", "Delft, Netherlands"))
+        assert (f.von, f.bis) == (date(2026, 9, 28), date(2026, 10, 2))
+
+    def test_fruehere_ausgaben_zaehlen_nicht(self, netz):
+        f = self.lesen(netz, ff_seite("07 Oct 2026 - 11 Oct 2026", "Thessaloniki, Greece"))
+        assert (f.von, f.bis, f.stadt, f.land) == \
+            (date(2026, 10, 7), date(2026, 10, 11), "Thessaloniki", "GR")
+
+    def test_bei_mehreren_spielorten_zaehlt_der_erste(self, netz):
+        """Daran scheiterten 412 mehrtägige Festivals."""
+        f = self.lesen(netz, ff_seite("04 Nov 2026 - 28 Nov 2026", "Barcelona, Spain",
+                                      "Barcelona, Spain", "Brussels, Belgium"))
+        assert (f.stadt, f.land) == ("Barcelona", "ES")
+
+    def test_region_zwischen_stadt_und_land(self, netz):
+        f = self.lesen(netz, ff_seite("10 Jul 2026 - 12 Jul 2026",
+                                      "Holt, Norfolk, United Kingdom"))
+        assert (f.stadt, f.land) == ("Holt", "GB")
+
+    def test_ohne_spielort_kein_fund(self, netz):
+        assert self.lesen(netz, ff_seite("05 Sep 2027")) is None
 
 
 class TestFestivaltickerBands:
