@@ -7,7 +7,7 @@ es erlaubt wäre, stehen die Preise in nachgeladenen Shop-Fenstern oder bei
 Ticketanbietern — von 22 geprüften Ticket-Unterseiten enthielt keine einzige
 einen lesbaren Preis.
 
-Was bleibt, ist die eigene Beobachtung: Der Lauf holt die Quellseiten täglich.
+Was bleibt, ist die eigene Beobachtung: Der Lauf holt die Quellseiten jede Woche.
 Ändert eine Quelle ihren Preis, steht die Änderung hier fest — und die Seite
 kann den heutigen Preis nennen und den ersten in Klammern dahinter.
 

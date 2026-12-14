@@ -144,9 +144,27 @@ class TestSchnappschuss:
         funde, _ = schnappschuss.lesen("festivalticker")
         assert len(funde) == 1
 
-    def test_nur_vorgesehene_quellen(self, ordner):
-        assert schnappschuss.schreiben("festivalsunited", [satz()]) is False
-        assert schnappschuss.lesen("festivalsunited") == ([], "")
+    def test_jede_quelle_hat_einen_stand(self, ordner):
+        """Bis Dezember 2026 hatte nur festivalticker einen. Dann fiel
+        festivalfinder.eu mit einem einzigen 429 ganz aus."""
+        assert schnappschuss.schreiben("festivalsunited", [satz()]) is True
+        assert len(schnappschuss.lesen("festivalsunited")[0]) == 1
+
+    def test_uebernommene_datensaetze_behalten_ihr_datum(self, ordner):
+        a, b = satz("A"), satz("B")
+        schnappschuss.schreiben("festivalsunited", [a, b],
+                                gelesen={b.url: "2026-11-02"})
+        vorrat = schnappschuss.vorrat("festivalsunited")
+        assert vorrat.stand == date.today().isoformat()
+        assert vorrat.datum(a) == vorrat.stand
+        assert vorrat.datum(b) == "2026-11-02"
+
+    def test_ein_datum_von_heute_muss_nicht_mit(self, ordner):
+        """Nur, was älter ist als der Stand, braucht ein eigenes Datum."""
+        heute = date.today().isoformat()
+        schnappschuss.schreiben("festivalsunited", [satz()],
+                                gelesen={satz().url: heute, "https://weg/": "2026-01-01"})
+        assert schnappschuss.vorrat("festivalsunited").gelesen == {}
 
     def test_ohne_datei_kommt_nichts(self, ordner):
         assert schnappschuss.lesen("festivalticker") == ([], "")

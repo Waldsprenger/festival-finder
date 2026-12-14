@@ -5,17 +5,33 @@ Adresse und gepackt. Ein zweiter Lauf am selben Tag kommt damit ohne einen
 einzigen Abruf aus; ein Lauf mit `offline=True` stellt gar keine Anfrage und
 nimmt jede gespeicherte Seite, gleich wie alt.
 
-Rücksicht in drei Stufen:
+Rücksicht in fünf Stufen:
 
+* **robots.txt** gilt, in jedem Lauf neu gelesen. Was sie verbietet, wird
+  nicht gefragt, auch wenn es eine Quelle kostet. Ist sie wegen eines Server-
+  oder Leitungsfehlers nicht zu bekommen, wird nach RFC 9309 gar nichts
+  gefragt; gibt es sie nicht (404), ist alles erlaubt.
 * **Mindestabstand** je Rechner, von Beginn zu Beginn gezählt, gleich wie
   viele Fäden fragen. festivalticker sperrte im August 2026 die Adresse des
   eigenen Rechners — zu viele Anfragen in zu kurzer Zeit, gemeldet mit 403
   ohne Vorwarnung. Dagegen hilft nur, vorher langsam genug zu sein.
 * **429** heißt „zu schnell": einmal pausieren (so lange, wie `Retry-After`
-  sagt), dann eine Sekunde mehr Abstand. Eine Bitte um Ruhe ist kein
-  Fehlversuch und bekommt eigene Anläufe.
+  sagt), dann eine Sekunde mehr Abstand. Nach einer Reihe ruhiger Antworten
+  wird der Abstand wieder kürzer. Ohne das galt eine einzige Bitte für den
+  ganzen Lauf, und acht Sekunden je Seite machten aus 3.000 Seiten sieben
+  Stunden — länger, als ein Lauf auf GitHub dauern darf.
 * **403** ist eine Absage. Kein zweiter Anlauf, und nach fünf Absagen bleibt
   der Rechner für den Rest des Laufs in Ruhe. Umgangen wird nichts.
+* **Keine Leitung** (Zeitüberschreitung, Verbindungsfehler, 5xx): Nach fünf
+  Seiten in Folge gilt der Rechner für diesen Lauf als nicht erreichbar.
+  festival-alarm nahm im Dezember 2026 keine Verbindung von GitHub-Servern an,
+  und jede Seite hing dreimal 45 Sekunden.
+
+Dazu eine **Frist** für den ganzen Lauf: Ist sie um, kommt nur noch, was im
+Zwischenspeicher liegt. Was dann fehlt, ergänzt der letzte gute Stand der
+Quelle (`werkzeug/schnappschuss.py`). Zwischen November und Dezember 2026 brach
+jeder vierte Lauf nach sechs Stunden ab, und mit ihm ging alles verloren, was er
+bis dahin gesammelt hatte.
 """
 
 import gzip
@@ -30,20 +46,32 @@ from urllib.parse import urlparse
 import requests
 
 from ..pfade import CACHE, schreib_bytes
+from .robots import Regeln
 
-#: Ohne Browserkennung antworten mehrere Quellen mit 403.
+#: Ohne Browserkennung antworten mehrere Quellen mit 403. Entschieden im
+#: Dezember 2026: Die Kennung bleibt, damit möglichst viele Quellen antworten.
+#: In robots.txt schlägt der Lauf unter `ROBOTS_NAME` nach.
 UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
       "(KHTML, like Gecko) Chrome/126.0 Safari/537.36")
 HEADERS = {"User-Agent": UA, "Accept-Language": "de-DE,de;q=0.9,en;q=0.8"}
+#: Unter diesem Namen fragt der Lauf die robots.txt. Die Regeln für „*" gelten
+#: ihm wie jedem anderen Abrufer; eine Gruppe für diesen Namen ginge vor.
+ROBOTS_NAME = "FestivalFinder"
 
 #: So oft wird eine Ablehnung hingenommen, dann bleibt der Rechner in Ruhe
 SPERRE_AB = 5
+#: So viele Seiten in Folge ohne Leitung, dann bleibt der Rechner in Ruhe
+UNERREICHBAR_AB = 5
 #: Weiter als so wächst der Abstand nach Bitten um Ruhe nicht
 VERZOEGERUNG_MAX = 8.0
 #: Länger hält ein „Retry-After" den Rechner nicht am Stück an
 PAUSE_MAX = 120.0
 #: So oft wird eine Bitte um Ruhe erfüllt, bevor die Seite liegen bleibt
 GEDULD_429 = 4
+#: Nach so vielen ruhigen Antworten in Folge wird der Abstand wieder kürzer …
+RUHIG_NACH = 25
+#: … und zwar um so viele Sekunden, bis hinunter zum festen Abstand
+RUHIG_SCHRITT = 0.5
 #: Mindestabstand in Sekunden zwischen zwei Anfragen an denselben Rechner:
 #: höchstens vier je Sekunde.
 ABSTAND = 0.25
@@ -53,6 +81,18 @@ ABSTAND = 0.25
 #: 0,4 Sekunden Abstand um Ruhe. Beides kostet nichts, weil alle Quellen
 #: zugleich sammeln und festivalticker ohnehin am längsten braucht.
 ABSTAND_JE_HAUS = {"www.festivalticker.de": 3.0, "www.jambase.com": 1.0}
+#: Sekunden bis zum Verbindungsaufbau: Wer in zehn Sekunden keine Verbindung
+#: annimmt, nimmt sie auch in 45 nicht an.
+WARTEN_VERBINDUNG = 10
+#: Sekunden bis zur Antwort, wenn die Verbindung steht
+WARTEN_ANTWORT = 45
+#: Gleichzeitige Anfragen an denselben Rechner. Je Rechner statt über alle:
+#: Früher teilten sich alle Quellen acht Leitungen, und ein Rechner, der nicht
+#: antwortete, hielt vier davon fest.
+JE_HAUS = 2
+
+#: Platzhalter für „robots.txt nicht zu bekommen — nichts fragen"
+NICHTS = object()
 
 
 def code_von(exc: Exception) -> int | None:
@@ -68,14 +108,19 @@ class Abrufer:
     """Holt Seiten und merkt sich, was dabei schiefging."""
 
     def __init__(self, *, cache: Path = CACHE, max_age_h: float = 24.0,
-                 frisch: bool = False, offline: bool = False, gleichzeitig: int = 8):
+                 frisch: bool = False, offline: bool = False,
+                 frist_min: float = 0, robots: bool = True, je_haus: int = JE_HAUS):
         self.cache = cache
         self.max_age_h = max_age_h
         self.frisch = frisch
         self.offline = offline
-        #: Gleichzeitige Verbindungen über alle Quellen. Die Rücksicht auf den
-        #: einzelnen Rechner regelt der Abstand; das hier schont die eigene Leitung.
-        self.bremse = threading.Semaphore(gleichzeitig)
+        #: Ob robots.txt gefragt wird. Nur Tests schalten das ab, die Abstand
+        #: und Absagen prüfen und dafür jede Anfrage einzeln vorgeben.
+        self.robots = robots
+        self.je_haus = je_haus
+        #: Zeitpunkt (time.monotonic), ab dem nichts mehr gefragt wird
+        self._frist = time.monotonic() + frist_min * 60 if frist_min else None
+        self._frist_gemeldet = False
         self._lokal = threading.local()
         self._takt = threading.Lock()
 
@@ -83,16 +128,35 @@ class Abrufer:
         self.fehlgeschlagen: list[str] = []
         #: Hinweise für den Bericht, etwa auf eine Listenseite ohne Inhalt
         self.meldungen: list[str] = []
+        #: Adressen, die es nicht mehr gibt (404, 410)
+        self.verschwunden: set[str] = set()
         #: Rechner → Absagen (403)
         self.abgewiesen: dict[str, int] = {}
         #: Rechner → Seiten, die dieser Lauf wirklich über das Netz bekam
         self.geholt: dict[str, int] = {}
+        #: Rechner → Seiten, die robots.txt verbot oder nicht zu fragen erlaubte
+        self.verboten: dict[str, int] = {}
+        #: Grund → Seiten, die gar nicht erst gefragt wurden (Absage, Frist …)
+        self.ausgelassen: dict[str, int] = {}
         #: Rechner → Abstand nach Bitten um Ruhe, in Sekunden
         self.verzoegerung: dict[str, float] = {}
+        #: Rechner → Abstand, den robots.txt verlangt (Crawl-delay)
+        self.robots_abstand: dict[str, float] = {}
         #: Rechner → frühester Zeitpunkt (time.monotonic) der nächsten Anfrage
         self._naechste: dict[str, float] = {}
         #: Rechner → wann zuletzt nach einem 429 der Abstand wuchs
         self._gebremst: dict[str, float] = {}
+        #: Rechner → ruhige Antworten seit der letzten Bitte um Ruhe
+        self._ruhig: dict[str, int] = {}
+        #: Rechner → Seiten in Folge ohne Leitung
+        self._ohne_leitung: dict[str, int] = {}
+        #: Rechner → Leitungen, die gerade belegt werden dürfen
+        self._leitungen: dict[str, threading.Semaphore] = {}
+        #: Rechner → gelesene robots.txt (None: keine da, NICHTS: nicht zu bekommen)
+        self._regeln: dict[str, object] = {}
+        self._regel_sperren: dict[str, threading.Lock] = {}
+        #: Rechner, deren Bitte um Ruhe schon im Bericht steht
+        self._gebeten_gemeldet: set[str] = set()
 
     def session(self) -> requests.Session:
         """Je Arbeitsfaden eine Verbindung, damit sie offen bleiben kann."""
@@ -133,6 +197,31 @@ class Abrufer:
         """Hat dieser Rechner den Lauf schon oft genug abgewiesen?"""
         return self.abgewiesen.get(haus(url), 0) >= SPERRE_AB
 
+    def unerreichbar(self, url: str) -> bool:
+        """Kam zu diesem Rechner zu oft in Folge keine Leitung zustande?"""
+        return self._ohne_leitung.get(haus(url), 0) >= UNERREICHBAR_AB
+
+    def frist_um(self) -> bool:
+        """Ist die Frist des Laufs abgelaufen? Gemeldet wird das einmal."""
+        if self._frist is None or time.monotonic() < self._frist:
+            return False
+        with self._takt:
+            melden, self._frist_gemeldet = not self._frist_gemeldet, True
+        if melden:
+            self.melde("Frist abgelaufen - ab jetzt nur noch, was im "
+                       "Zwischenspeicher liegt")
+        return True
+
+    def _gesperrt(self, url: str) -> str:
+        """Warum dorthin in diesem Lauf nicht mehr gefragt wird; leer, wenn doch."""
+        if self.weist_ab(url):
+            return "abgewiesen"
+        if self.unerreichbar(url):
+            return "nicht erreichbar"
+        if self.frist_um():
+            return "Frist abgelaufen"
+        return ""
+
     def hat_geholt(self, urls) -> bool:
         """Kam für diese Adressen in diesem Lauf wirklich etwas über das Netz?
 
@@ -144,7 +233,8 @@ class Abrufer:
     def abstand(self, url: str) -> float:
         """So viele Sekunden liegen mindestens zwischen zwei Anfragen dorthin."""
         h = haus(url)
-        return max(ABSTAND_JE_HAUS.get(h, ABSTAND), self.verzoegerung.get(h, 0.0))
+        return max(ABSTAND_JE_HAUS.get(h, ABSTAND), self.robots_abstand.get(h, 0.0),
+                   self.verzoegerung.get(h, 0.0))
 
     def _anstellen(self, url: str) -> None:
         """Warten, bis dieser Rechner wieder gefragt werden darf.
@@ -159,6 +249,14 @@ class Abrufer:
             self._naechste[h] = dran + self.abstand(url)
         if dran > jetzt:
             time.sleep(dran - jetzt)
+
+    def _leitung(self, url: str) -> threading.Semaphore:
+        """Die Leitungen zu diesem Rechner; belegt wird nur für die Anfrage selbst."""
+        h = haus(url)
+        with self._takt:
+            if (s := self._leitungen.get(h)) is None:
+                s = self._leitungen[h] = threading.Semaphore(self.je_haus)
+        return s
 
     def langsamer_werden(self, url: str, antwort=None,
                          gefragt_um: float | None = None) -> float:
@@ -180,16 +278,42 @@ class Abrufer:
             gewuenscht = 0.0
         with self._takt:
             jetzt = time.monotonic()
-            bisher = self.verzoegerung.get(h, 0.0)
             if gefragt_um is None or gefragt_um >= self._gebremst.get(h, float("-inf")):
                 self.verzoegerung[h] = min(VERZOEGERUNG_MAX, self.abstand(url) + 1.0)
                 self._gebremst[h] = jetzt
+            self._ruhig[h] = 0
             pause = min(PAUSE_MAX, max(gewuenscht, self.abstand(url)))
             self._naechste[h] = max(self._naechste.get(h, 0.0), jetzt + pause)
-        if not bisher:
+            melden = h not in self._gebeten_gemeldet
+            self._gebeten_gemeldet.add(h)
+        if melden:
             self.melde(f"{h} bittet um Ruhe (429) - ab jetzt "
                        f"{self.verzoegerung[h]:g}s zwischen den Anfragen")
         return pause
+
+    def ruhiger_werden(self, url: str) -> None:
+        """Nach einer Reihe ruhiger Antworten wird der Abstand wieder kürzer.
+
+        Eine Bitte um Ruhe beschreibt einen Augenblick, keinen Dauerzustand.
+        Galt sie für den Rest des Laufs, stand jambase nach drei Schüben bei
+        acht Sekunden je Seite. Jetzt geht es nach `RUHIG_NACH` ruhigen
+        Antworten um eine halbe Sekunde zurück; kommt die nächste Bitte, wächst
+        der Abstand wieder. Bittet der Rechner nie mehr, ist er bald wieder
+        beim festen Abstand.
+        """
+        h = haus(url)
+        with self._takt:
+            if h not in self.verzoegerung:
+                return
+            self._ruhig[h] = ruhig = self._ruhig.get(h, 0) + 1
+            if ruhig < RUHIG_NACH:
+                return
+            self._ruhig[h] = 0
+            kuerzer = self.verzoegerung[h] - RUHIG_SCHRITT
+            if kuerzer <= ABSTAND_JE_HAUS.get(h, ABSTAND):
+                del self.verzoegerung[h]
+            else:
+                self.verzoegerung[h] = kuerzer
 
     def abweisung_vermerken(self, url: str, code: int | None) -> bool:
         """Eine Ablehnung zählen; True, sobald der Rechner als abweisend gilt."""
@@ -202,6 +326,25 @@ class Abrufer:
             self.melde(f"{h} weist den Lauf ab (403) - keine weiteren Anfragen dorthin")
         return absagen >= SPERRE_AB
 
+    def _ohne_leitung_vermerken(self, url: str) -> None:
+        h = haus(url)
+        with self._takt:
+            self._ohne_leitung[h] = folge = self._ohne_leitung.get(h, 0) + 1
+        if folge == UNERREICHBAR_AB:
+            self.melde(f"{h} ist nicht erreichbar ({folge} Seiten in Folge ohne "
+                       f"Antwort) - keine weiteren Anfragen dorthin")
+
+    def _leitung_steht(self, url: str) -> None:
+        """Eine Antwort kam an: Die Folge ohne Leitung ist unterbrochen."""
+        h = haus(url)
+        with self._takt:
+            if self._ohne_leitung.get(h, 0) < UNERREICHBAR_AB:
+                self._ohne_leitung.pop(h, None)
+
+    def _auslassen(self, grund: str) -> None:
+        with self._takt:
+            self.ausgelassen[grund] = self.ausgelassen.get(grund, 0) + 1
+
     def melde(self, text: str) -> None:
         """Hinweis in den Bericht und auf die Fehlerausgabe — in einem Stück,
         damit kein anderer Faden dazwischenschreibt. Von einem Rechner, der
@@ -213,7 +356,135 @@ class Abrufer:
         sys.stderr.write(f"  ! {text}\n")
         sys.stderr.flush()
 
+    # ---------------- robots.txt ----------------
+
+    def erlaubt(self, url: str) -> bool:
+        """Darf diese Adresse gefragt werden? Entscheidet die robots.txt.
+
+        Ohne lesbare robots.txt wegen eines Server- oder Leitungsfehlers gilt
+        nach RFC 9309: nichts fragen. Gibt es keine (4xx), ist alles erlaubt.
+        """
+        if not self.robots:
+            return True
+        regeln = self._regeln_fuer(url)
+        if regeln is None:
+            return True
+        ok = regeln is not NICHTS and regeln.erlaubt(url)
+        if not ok:
+            h = haus(url)
+            with self._takt:
+                self.verboten[h] = n = self.verboten.get(h, 0) + 1
+            if n == 1 and regeln is not NICHTS:
+                self.melde(f"{h}: robots.txt verbietet {urlparse(url).path or '/'} "
+                           f"- solche Seiten fragt der Lauf nicht")
+        return ok
+
+    def verbietet(self, url: str) -> bool:
+        """Verbietet eine gelesene robots.txt diese Adresse ausdrücklich?
+
+        Für den Stand früherer Läufe: Was der Betreiber heute verbietet, zeigt
+        die Seite auch nicht aus dem Gedächtnis. Eine robots.txt, die nur nicht
+        zu bekommen war, verbietet dagegen nichts — sie hindert am Fragen, nicht
+        am Zeigen dessen, was früher erlaubt war.
+        """
+        if not self.robots or self.offline:
+            return False
+        regeln = self._regeln_fuer(url)
+        return regeln is not None and regeln is not NICHTS and not regeln.erlaubt(url)
+
+    def _regeln_fuer(self, url: str):
+        h = haus(url)
+        if h in self._regeln:
+            return self._regeln[h]
+        with self._takt:
+            sperre = self._regel_sperren.setdefault(h, threading.Lock())
+        with sperre:
+            if h in self._regeln:
+                return self._regeln[h]
+            adresse = f"{urlparse(url).scheme or 'https'}://{h}/robots.txt"
+            if self._gesperrt(adresse):
+                # Abgewiesen, unerreichbar oder Frist um: Fragen ginge ohnehin
+                # nicht, und der Grund steht schon im Bericht
+                self._regeln[h] = NICHTS
+                return NICHTS
+            status, text = self._robots_abrufen(adresse)
+            if status is not None and 200 <= status < 300:
+                regeln = Regeln(text, ROBOTS_NAME)
+                if regeln.abstand > 0:
+                    self.robots_abstand[h] = regeln.abstand
+                    self.melde(f"{h}: robots.txt verlangt {regeln.abstand:g}s "
+                               f"zwischen den Anfragen")
+            elif status is not None and 400 <= status < 500 and status != 429:
+                regeln = None
+            else:
+                regeln = NICHTS
+                self.melde(f"{h}: robots.txt nicht zu bekommen - nach RFC 9309 "
+                           f"fragt der Lauf dort nichts")
+            self._regeln[h] = regeln
+            return regeln
+
+    def _robots_abrufen(self, adresse: str) -> tuple[int | None, str]:
+        """Die robots.txt holen: Status und Text, ohne Zwischenspeicher."""
+        if self.offline:
+            return None, ""
+        status, text, _art = self._holen(adresse)
+        return status, text
+
     # ---------------- Abruf ----------------
+
+    def _holen(self, url: str, retries: int = 3) -> tuple[int | None, str, str]:
+        """Eine Anfrage mit allen Rücksichten.
+
+        Zurück kommen der Status (None ohne Antwort), der Text und die
+        Fehlerart für den Bericht — leer, wenn es geklappt hat oder gar nicht
+        erst gefragt wurde.
+        """
+        versuch = gebeten = 0
+        while True:
+            if (grund := self._gesperrt(url)):
+                self._auslassen(grund)
+                return None, "", ""
+            try:
+                # Erst die Leitung, dann der Zeitpunkt. Andersherum wartete ein
+                # Faden mit längst fälligem Zeitpunkt auf eine Leitung, und
+                # wurden zwei zugleich frei, fragten zwei Fäden im selben
+                # Augenblick.
+                with self._leitung(url):
+                    self._anstellen(url)
+                    # Beim Warten kann die Frist ablaufen oder ein anderer
+                    # Faden den Rechner als abweisend erkannt haben
+                    if (grund := self._gesperrt(url)):
+                        self._auslassen(grund)
+                        return None, "", ""
+                    gefragt_um = time.monotonic()
+                    r = self.session().get(
+                        url, timeout=(WARTEN_VERBINDUNG, WARTEN_ANTWORT))
+                if r.status_code < 500:
+                    self._leitung_steht(url)
+                if r.status_code in (404, 410):
+                    return r.status_code, "", ""
+                if r.status_code == 429:
+                    gebeten += 1
+                    # Gewartet wird beim nächsten Anstellen — für alle Fäden
+                    self.langsamer_werden(url, r, gefragt_um)
+                    if gebeten <= GEDULD_429:
+                        continue
+                    return 429, "", "HTTPError 429"
+                r.raise_for_status()
+                r.encoding = r.apparent_encoding or "utf-8"
+                self.ruhiger_werden(url)
+                return r.status_code, r.text, ""
+            except Exception as exc:
+                # 403 ist zu achten, 503 abzuwarten — gegen ein 403 hilft auch
+                # kein zweiter Anlauf.
+                code = code_von(exc)
+                versuch += 1
+                if versuch >= retries or code == 403:
+                    self.abweisung_vermerken(url, code)
+                    if code is None or code >= 500:
+                        self._ohne_leitung_vermerken(url)
+                    return code, "", exc.__class__.__name__ + (f" {code}" if code else "")
+                time.sleep(2.0 * versuch)
 
     def fetch(self, url: str, retries: int = 3) -> str | None:
         """GET mit Plattencache; None, wenn die Seite nicht ladbar ist."""
@@ -221,44 +492,28 @@ class Abrufer:
         if self._frisch_genug(pfad) and (gespeichert := self._lies(pfad)) is not None:
             return gespeichert
         # Gespeicherte Seiten kommen weiter aus dem Cache; neu gefragt wird nur,
-        # wo der Lauf nicht abgewiesen wird — und offline nirgends.
-        if self.offline or self.weist_ab(url):
+        # wo der Lauf nicht abgewiesen wird und die robots.txt es erlaubt — und
+        # offline nirgends.
+        if self.offline:
+            return None
+        if (grund := self._gesperrt(url)):
+            self._auslassen(grund)
+            return None
+        if not self.erlaubt(url):
             return None
 
-        versuch = gebeten = 0
-        while versuch < retries:
-            try:
-                self._anstellen(url)
-                with self.bremse:
-                    gefragt_um = time.monotonic()
-                    r = self.session().get(url, timeout=45)
-                if r.status_code in (404, 410):
-                    return None
-                if r.status_code == 429:
-                    gebeten += 1
-                    # Gewartet wird beim nächsten Anstellen — für alle Fäden
-                    self.langsamer_werden(url, r, gefragt_um)
-                    if gebeten <= GEDULD_429:
-                        continue
-                    self.fehlgeschlagen.append(f"{url} (HTTPError 429)")
-                    return None
-                r.raise_for_status()
-                r.encoding = r.apparent_encoding or "utf-8"
-                self._schreib(pfad, r.text)
-                with self._takt:
-                    self.geholt[haus(url)] = self.geholt.get(haus(url), 0) + 1
-                return r.text
-            except Exception as exc:
-                # 403 ist zu achten, 503 abzuwarten — gegen ein 403 hilft auch
-                # kein zweiter Anlauf.
-                code = code_von(exc)
-                versuch += 1
-                if versuch >= retries or code == 403:
-                    art = exc.__class__.__name__ + (f" {code}" if code else "")
-                    self.fehlgeschlagen.append(f"{url} ({art})")
-                    self.abweisung_vermerken(url, code)
-                    return None
-                time.sleep(2.0 * versuch)
+        status, text, art = self._holen(url, retries)
+        if status is not None and 200 <= status < 300:
+            self._schreib(pfad, text)
+            with self._takt:
+                self.geholt[haus(url)] = self.geholt.get(haus(url), 0) + 1
+            return text
+        if status in (404, 410):
+            with self._takt:
+                self.verschwunden.add(url)
+        elif art:
+            with self._takt:
+                self.fehlgeschlagen.append(f"{url} ({art})")
         return None
 
     def endziel(self, link: str, eigene_domain: str) -> str:
@@ -266,17 +521,19 @@ class Abrufer:
 
         festivalticker verlinkt jede offizielle Seite über eine eigene
         Weiterleitung. Das Ziel ändert sich so gut wie nie, deshalb wird es
-        gemerkt; die Abfrage steht beim Abstand an wie jede Seite.
+        gemerkt; die Abfrage steht beim Abstand an wie jede Seite, und was die
+        robots.txt verbietet, wird auch hier nicht gefragt.
         """
         merker = self.cache / (hashlib.sha1(("HEAD " + link).encode()).hexdigest() + ".txt")
         if (self.offline or not self.frisch) and merker.exists():
             return merker.read_text(encoding="utf-8")
-        if self.offline:
+        if self.offline or self._gesperrt(link) or not self.erlaubt(link):
             return ""
         try:
-            self._anstellen(link)
-            with self.bremse:
-                r = self.session().head(link, allow_redirects=True, timeout=20)
+            with self._leitung(link):
+                self._anstellen(link)
+                r = self.session().head(link, allow_redirects=True,
+                                        timeout=(WARTEN_VERBINDUNG, 20))
             ziel = r.url if eigene_domain not in r.url else ""
         except Exception:
             return ""                     # Fehlschläge nicht festschreiben
@@ -288,6 +545,10 @@ class Abrufer:
 
         Erst daneben, dann an den Platz: Ein Abbruch ließe sonst ein halbes ZIP
         zurück, das beim nächsten Lauf als fertig gälte.
+
+        robots.txt fragt diese Stelle nicht. Sie holt Datendateien, die ihr
+        Anbieter zum Herunterladen bereitstellt (GeoNames, Natural Earth), und
+        deren robots.txt hält Suchmaschinen fern, nicht Leser der Downloads.
         """
         if ziel.exists() and ziel.stat().st_size > 0:
             return ziel.read_bytes()

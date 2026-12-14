@@ -25,6 +25,10 @@ class Quelle:
     #: mitläuft. Eine ruhende Quelle bekommt bis auf eine Prüfung im Monat
     #: (`wieder_offen`) keine Anfrage, gilt aber auch nicht als ausgefallen.
     ruht: str = ""
+    #: So viele Tage gilt ihr letzter Stand, bevor sie wieder gefragt wird; 0
+    #: heißt: in jedem Lauf. Für Verzeichnisse, die sich kaum ändern und viele
+    #: Seiten haben — jeder Abruf dort ist Last ohne Neuigkeit.
+    takt_tage: int = 0
 
     def adressen(self, netz: Abrufer, seit: int) -> list[str]:
         """Die Detailseiten ab Jahrgang `seit`."""

@@ -6,8 +6,8 @@ Datensatz mit festen Feldern (`slots=True`): Ein Tippfehler wirft, statt still
 ein neues Feld anzulegen, das dann niemand ausliest.
 
 Die ausgelieferte Form steht in `als_json()`. Ihre Feldnamen sind englisch und
-bleiben es: `data/festivals.json` wird mitveröffentlicht, und wer sie
-auswertet, soll das nach einem Umbau weiter tun können.
+bleiben es: `data/festivals.json` ist das Gedächtnis des Laufs, und ein
+Umbau muss den Bestand der Vorwoche weiter lesen können.
 """
 
 from dataclasses import dataclass, field

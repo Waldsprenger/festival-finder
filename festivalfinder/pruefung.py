@@ -1,6 +1,6 @@
-"""Was am Ergebnis nicht stimmen kann — und was gegenüber gestern fehlt.
+"""Was am Ergebnis nicht stimmen kann — und was gegenüber dem letzten Lauf fehlt.
 
-Zwei verschiedene Fragen, deshalb zwei Funktionen:
+Drei verschiedene Fragen, deshalb drei Funktionen:
 
 * **Stimmigkeit** fragt nicht „wie beim letzten Mal", sondern „in sich
   stimmig": Passt das Jahr zum Termin, liegt das Ende nicht vor dem Anfang,
@@ -8,18 +8,50 @@ Zwei verschiedene Fragen, deshalb zwei Funktionen:
 * **Ausbeute** vergleicht mit dem letzten Lauf. Ändert eine Quelle ihren
   Seitenaufbau, liefert ihr Leser plötzlich weniger oder nichts mehr — in der
   Gesamtliste fällt das kaum auf, weil die anderen elf weiter füllen.
+* **Schranke** entscheidet, ob ein Bestand veröffentlicht wird. Am 1. Dezember
+  2026 ging einer mit 11.001 statt 14.242 Festivals hinaus; die Warnung stand
+  im Bericht, die Seite war trotzdem für einen Tag ein Viertel kleiner.
 """
 
 import re
+from datetime import date
 
 from .bund.regeln import dieselbe_veranstaltung
 from .kern.festival import Festival
 from .kern.geld import KOSTENLOS
 from .kern.orte import ist_land
 from .kern.text import KNOPFBESCHRIFTUNG, PLZ_VORN, city_key
-from .kern.zeit import ueberlappt
+from .kern.zeit import aus_deutsch, ueberlappt
 from .pfade import DATA, lies_json, schreib_json
 from .werkzeug import schnappschuss
+
+#: So viel weniger kommende Festivals nimmt der Lauf nicht hin
+SCHRANKE = 0.15
+#: Ab diesem Anteil übernommener Datensätze ist eine Quelle eine Warnung wert
+UEBERNOMMEN_AB = 0.15
+#: Woran eine Alterswarnung zu erkennen ist — sie ist kein Einbruch
+ALTERSHINWEIS = "mitgebrachter Stand"
+#: Die Arten von Warnungen, jede an einer Wendung ihres Textes erkennbar.
+#: Daran hängt, ob eine Meldung neu ist: Eine Zahl, die sich ändert, macht aus
+#: einem bekannten Problem kein neues; ein Stand, der erst alt ist und dann
+#: ganz wegfällt, dagegen schon.
+ARTEN = {
+    # Vor „alt": Ein verfallener Stand ist auch ein alter, aber schlimmer
+    "verfallen": "trägt nach",
+    "alt": ALTERSHINWEIS,
+    "leer": "kein einziger Fund",
+    "teils": "aus früheren Läufen",
+    "schweigt": "hat nicht geantwortet",
+    "offen": "gibt aber wieder Daten heraus",
+    "einbruch": " statt ",
+}
+
+
+def schluessel(warnung: str) -> str:
+    """„jambase: 700 statt 1000 Funde" → „jambase:einbruch"."""
+    wer = warnung.split(":", 1)[0].strip()
+    art = next((a for a, wendung in ARTEN.items() if wendung in warnung), "sonst")
+    return f"{wer}:{art}"
 
 #: Ein Jahr im Festivalnamen („Big Day Out 2000 Auckland")
 JAHR_IM_NAMEN = re.compile(r"\b(19\d\d|20\d\d)\b")
@@ -107,31 +139,45 @@ STAND = DATA / "quellen_stand.json"
 
 
 def ausbeute(funde: dict[str, int], festivals: int,
-             mitgebracht: dict[str, str] | None = None) -> list[str]:
+             mitgebracht: dict[str, str] | None = None,
+             verfallen: dict[str, str] | None = None) -> list[str]:
     """Vergleicht die Ausbeute mit dem letzten Lauf und meldet Einbrüche.
 
     Ein Fünftel weniger gilt als Einbruch; kleinere Schwankungen sind normal,
     Festivals kommen und gehen.
+
+    `verfallen` nennt Quellen, die nichts lieferten und deren Stand zu alt
+    war, um einzuspringen. Für sie steht statt „kein einziger Fund" da, was zu
+    tun ist.
     """
     vorher = lies_json(STAND, {}) or {}
     mitgebracht = mitgebracht or {}
+    verfallen = verfallen or {}
     #: Hinweise auf das Alter eines mitgebrachten Standes
     alterung: list[str] = []
     #: Einbrüche gegenüber dem letzten Lauf
     einbrueche: list[str] = []
+
+    for name, datum in verfallen.items():
+        tage = schnappschuss.alter_in_tagen(datum)
+        rat = (" - auffrischen mit: python -m festivalfinder heimlauf"
+               if name in schnappschuss.MITGEBEN else "")
+        alterung.append(f"{name}: {ALTERSHINWEIS} vom {datum} ist {tage} Tage alt "
+                        f"und trägt nach {schnappschuss.HOECHSTALTER_TAGE} Tagen "
+                        f"nicht mehr{rat}")
 
     for name, datum in mitgebracht.items():
         # Die Quelle bedient diesen Lauf nicht, ihr Stand liegt aber bei. Zu
         # melden ist deshalb nicht ihr Schweigen, sondern sein Alter.
         tage = schnappschuss.alter_in_tagen(datum)
         if tage is None:
-            alterung.append(f"{name}: mitgebrachter Stand ohne lesbares Datum")
+            alterung.append(f"{name}: {ALTERSHINWEIS} ohne lesbares Datum")
         elif tage > schnappschuss.ALTERSGRENZE_TAGE:
-            alterung.append(f"{name}: mitgebrachter Stand vom {datum} "
+            alterung.append(f"{name}: {ALTERSHINWEIS} vom {datum} "
                             f"ist {tage} Tage alt")
 
     for name, jetzt in funde.items():
-        if name in mitgebracht:
+        if name in mitgebracht or name in verfallen:
             continue
         frueher = vorher.get("quellen", {}).get(name)
         if not jetzt:
@@ -163,3 +209,60 @@ def ausbeute(funde: dict[str, int], festivals: int,
                          "festivals": max(festivals, frueher_gesamt or 0)
                          if einbrueche else festivals})
     return alterung + einbrueche
+
+
+def rueckgriffe(ergebnis) -> list[str]:
+    """Wo eine Quelle heute nicht geantwortet hat und frühere Läufe einspringen.
+
+    Für festivalticker ist das der Normalfall (`schnappschuss.MITGEBEN`): Den
+    Stand bringt ein Lauf von zu Hause, und gemeldet wird nur sein Alter. Bei
+    jeder anderen Quelle ist es eine Störung — auch wenn die Seite davon
+    nichts merkt, weil der Stand von letzter Woche einspringt. Ein paar
+    übernommene Seiten sind dagegen Alltag; erst ab `UEBERNOMMEN_AB` ist es
+    eine Meldung wert.
+
+    `ergebnis` ist das `sammeln.Ergebnis` des Laufs.
+    """
+    warnungen: list[str] = []
+    for name, n in ergebnis.uebernommen.items():
+        if name in ergebnis.takt:
+            continue                      # planmäßig nicht gefragt
+        if name in ergebnis.mitgebracht:
+            if name not in schnappschuss.MITGEBEN:
+                warnungen.append(f"{name}: hat nicht geantwortet - eingesprungen "
+                                 f"ist ihr Stand vom {ergebnis.mitgebracht[name]} "
+                                 f"mit {n} Datensätzen")
+            continue
+        gesamt = ergebnis.funde.get(name, 0)
+        if gesamt and n > UEBERNOMMEN_AB * gesamt:
+            warnungen.append(f"{name}: {n} von {gesamt} Datensätzen aus früheren "
+                             f"Läufen, der älteste vom "
+                             f"{ergebnis.aeltester.get(name, '?')}")
+    return warnungen
+
+
+def _kommend(von: date | None, bis: date | None, heute: date) -> bool:
+    """Steht das Festival noch bevor — oder hat es gar keinen Termin?"""
+    return von is None or (bis or von) >= heute
+
+
+def schranke(neu: list[Festival], alt: list[dict], heute: date | None = None) -> str:
+    """Darf der neue Bestand hinaus? Leer heißt ja, sonst steht da, warum nicht.
+
+    Gezählt werden nur Festivals, die noch bevorstehen, und solche ohne Termin
+    — im alten Bestand wie im neuen, beide vom heutigen Tag aus. Was seit dem
+    letzten Lauf vorbei ist, fehlt zu Recht: Im Sommer gehen jede Woche mehr
+    als tausend Festivals zu Ende, und im Januar fällt der ganze Vorjahrgang
+    heraus. Ein Vergleich aller Einträge hielte beides für einen Einbruch.
+
+    `alt` ist der veröffentlichte Bestand, wie `data/festivals.json` ihn führt.
+    """
+    heute = heute or date.today()
+    vorher = sum(1 for d in alt
+                 if _kommend(aus_deutsch(d.get("date_from")),
+                             aus_deutsch(d.get("date_to")), heute))
+    jetzt = sum(1 for f in neu if _kommend(f.von, f.bis, heute))
+    if not vorher or jetzt >= vorher * (1 - SCHRANKE):
+        return ""
+    return (f"Kommende Festivals: {jetzt} statt {vorher} "
+            f"(-{1 - jetzt / vorher:.0%}) - veröffentlicht bleibt der letzte Bestand")

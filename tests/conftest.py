@@ -25,7 +25,8 @@ class StillerAbrufer(Abrufer):
     """
 
     def __init__(self, seiten: dict[str, str] | None = None, **kw):
-        super().__init__(**kw)
+        # Ohne robots.txt: Er fragt niemanden, also auch nicht danach
+        super().__init__(**{"robots": False, **kw})
         self.seiten = seiten or {}
         self.gefragt: list[str] = []
 

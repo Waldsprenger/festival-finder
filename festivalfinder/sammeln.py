@@ -8,6 +8,7 @@ wird, in `bund/`.
 import concurrent.futures as cf
 import sys
 from dataclasses import dataclass, field
+from datetime import date
 
 from .kern.festival import Festival
 from .kern.fund import Fund
@@ -15,16 +16,33 @@ from .netz import Abrufer
 from .quellen import Quelle, alle
 from .werkzeug import chronik, schnappschuss
 
+#: Liefert eine Quelle wenigstens die Hälfte ihres letzten Standes, gilt ihr
+#: „hier steht nichts" für eine Seite als Antwort. Darunter kann es auch eine
+#: Sperrseite sein, die mit 200 kommt — dann behalten die Seiten ihren Stand.
+VERLAESSLICH_AB = 0.5
+
 
 @dataclass
 class Ergebnis:
     """Was ein Sammellauf hinterlässt — Zahlen inbegriffen."""
 
     festivals: list[Festival] = field(default_factory=list)
-    #: Quellenname → Zahl der Funde
+    #: Quellenname → Datensätze im Bestand, frisch gelesene und übernommene
     funde: dict[str, int] = field(default_factory=dict)
-    #: Quellenname → Datum des mitgebrachten Standes, falls einer einsprang
+    #: Quellenname → davon in diesem Lauf gelesen
+    frisch: dict[str, int] = field(default_factory=dict)
+    #: Quellenname → davon aus früheren Läufen übernommen
+    uebernommen: dict[str, int] = field(default_factory=dict)
+    #: Quellenname → Datum des ältesten übernommenen Datensatzes
+    aeltester: dict[str, str] = field(default_factory=dict)
+    #: Quellenname → Datum des Standes, falls die Quelle gar nichts lieferte
     mitgebracht: dict[str, str] = field(default_factory=dict)
+    #: Quellenname → Datum des Standes, falls sie planmäßig nicht gefragt wurde
+    takt: dict[str, str] = field(default_factory=dict)
+    #: Quellenname → Datum des Standes, der zu alt war, um noch einzuspringen
+    verfallen: dict[str, str] = field(default_factory=dict)
+    #: Quellenname → wann sie zuletzt geantwortet hat
+    stand: dict[str, str] = field(default_factory=dict)
     #: Quellenname → Grund, falls die Quelle ruht und nicht gefragt wurde
     ruhend: dict[str, str] = field(default_factory=dict)
     #: Ruhende Quelle → ob sie bei der Prüfung dieses Monats wieder offen war
@@ -48,8 +66,13 @@ def zeile(text: str) -> None:
 
 
 def einlesen(netz: Abrufer, quelle: Quelle, urls: list[str],
-             parsefehler: dict[str, int]) -> list[Fund]:
-    """Detailseiten einer Quelle parallel holen und auslesen."""
+             parsefehler: dict[str, int],
+             beantwortet: set[str] | None = None) -> list[Fund]:
+    """Detailseiten einer Quelle parallel holen und auslesen.
+
+    `beantwortet` sammelt die Seiten, die kamen und sich lesen ließen — auch
+    die, auf denen nichts Brauchbares stand. Für sie gilt die Antwort von heute.
+    """
     funde: list[Fund] = []
     fertig = 0
     with cf.ThreadPoolExecutor(max_workers=4) as pool:
@@ -70,6 +93,8 @@ def einlesen(netz: Abrufer, quelle: Quelle, urls: list[str],
                 parsefehler[quelle.name] = parsefehler.get(quelle.name, 0) + 1
                 netz.melde(f"Parsefehler {url}: {exc}")
                 continue
+            if beantwortet is not None:
+                beantwortet.add(url)
             if f and f.name:
                 funde.append(f)
     return funde
@@ -113,7 +138,7 @@ def funde_sammeln(netz: Abrufer, seit: int, *, limit: int = 0,
     print(f"Sammle Detail-Links ab Jahrgang {seit} ...", flush=True)
     # Eine ruhende Quelle wird nicht gefragt, weder nach Adressen noch nach
     # ihrer Datei. Sie zählt auch nicht mit: Ihre Null ist kein Einbruch,
-    # sondern so gewollt — und stünde sonst jeden Tag als Warnung im Bericht.
+    # sondern so gewollt — und stünde sonst in jedem Lauf als Warnung im Bericht.
     # Einzige Ausnahme ist die Prüfung einmal im Monat.
     ruhende = [q for q in quellen if q.ruht]
     for quelle in ruhende:
@@ -133,7 +158,7 @@ def funde_sammeln(netz: Abrufer, seit: int, *, limit: int = 0,
         auftraege = [pool.submit(_eine_quelle, netz, q, seit, limit, ergebnis)
                      for q in quellen]
     # Eingetragen wird in der Reihenfolge der Quellen, nicht in der, in der
-    # sie fertig wurden — sonst stünden sie in Bericht und Chronik jeden Tag
+    # sie fertig wurden — sonst stünden sie in Bericht und Chronik jedes Mal
     # anders da.
     for quelle, auftrag in zip(quellen, auftraege):
         gefunden = auftrag.result()
@@ -146,34 +171,83 @@ def funde_sammeln(netz: Abrufer, seit: int, *, limit: int = 0,
 
 def _eine_quelle(netz: Abrufer, quelle: Quelle, seit: int, limit: int,
                  ergebnis: Ergebnis) -> list[Fund]:
-    # Quellen mit einer Sammeldatei haben keine Adressen je Festival
+    """Eine Quelle fragen und ergänzen, was sie heute nicht hergab."""
+    name = quelle.name
+    vorrat = schnappschuss.vorrat(name)
+
+    def traegt(f: Fund) -> bool:
+        """Darf ein Datensatz aus einem früheren Lauf heute noch einspringen?
+
+        Nicht, wenn er zu alt ist, wenn es seine Seite nicht mehr gibt (404)
+        oder wenn die robots.txt sie heute verbietet.
+        """
+        tage = schnappschuss.alter_in_tagen(vorrat.datum(f))
+        return (tage is not None and tage <= schnappschuss.HOECHSTALTER_TAGE
+                and f.url not in netz.verschwunden and not netz.verbietet(f.url))
+
+    # Planmäßig nicht gefragt: Ihr Stand gilt noch. Ein Teillauf fragt
+    # trotzdem — er ist zum Ausprobieren da.
+    if quelle.takt_tage and not limit and vorrat.funde:
+        tage = schnappschuss.alter_in_tagen(vorrat.stand)
+        if tage is not None and tage < quelle.takt_tage:
+            behalten = [f for f in vorrat.funde if traegt(f)]
+            ergebnis.takt[name] = ergebnis.stand[name] = vorrat.stand
+            ergebnis.uebernommen[name] = len(behalten)
+            zeile(f"  {name}: gefragt wird alle {quelle.takt_tage} Tage - "
+                  f"Stand vom {vorrat.stand} mit {len(behalten)} Datensätzen")
+            return behalten
+
+    beantwortet: set[str] = set()
     if type(quelle).sammeldatei is not Quelle.sammeldatei:
+        # Quellen mit einer Sammeldatei haben keine Adressen je Festival. Ihre
+        # Datei ist die ganze Antwort: Was darin fehlt, gibt es dort nicht mehr.
         gefunden = quelle.sammeldatei(netz, seit) or []
-        zeile(f"  {quelle.name}: {len(gefunden)} Datensätze aus einer Datei")
+        zeile(f"  {name}: {len(gefunden)} Datensätze aus einer Datei")
+        if gefunden:
+            beantwortet = {f.url for f in vorrat.funde}
     else:
         urls = quelle.adressen(netz, seit)
-        zeile(f"  {quelle.name}: {len(urls)} Detailseiten")
+        zeile(f"  {name}: {len(urls)} Detailseiten")
         gefunden = einlesen(netz, quelle, urls[:limit] if limit else urls,
-                            ergebnis.parsefehler)
+                            ergebnis.parsefehler, beantwortet)
 
-    if gefunden:
-        # Was dieser Lauf erreicht hat, bekommt der nächste mit, der es nicht
-        # erreicht. Ein Teillauf (--limit) taugt dafür nicht.
-        # Ob die Quelle wirklich geantwortet hat, entscheidet über das Datum:
-        # Kam jede Seite aus dem Zwischenspeicher, bleibt der alte Stand
-        # stehen. Sonst hieße der Stand jeden Tag „heute".
-        frisch = netz.hat_geholt(f.url for f in gefunden)
-        if not limit and schnappschuss.schreiben(quelle.name, gefunden,
-                                                 frisch=frisch):
-            groesse = schnappschuss.datei(quelle.name).stat().st_size / 1e6
-            stand = schnappschuss.stand_von(quelle.name)
-            zeile(f"  Stand von {quelle.name} abgelegt ({groesse:.2f} MB, "
-                  f"vom {stand})")
+    # Ein Teillauf ergänzt nichts — er wäre sonst so groß wie ein voller. Nur
+    # wenn er gar nichts bekam, springt der Stand ein wie bisher.
+    if limit and gefunden:
+        ergebnis.frisch[name] = len(gefunden)
+        ergebnis.stand[name] = date.today().isoformat()
         return gefunden
 
-    mitgebracht, stand = schnappschuss.lesen(quelle.name)
-    if mitgebracht:
-        ergebnis.mitgebracht[quelle.name] = stand
-        zeile(f"  {quelle.name} antwortet nicht - Stand vom {stand} "
-              f"mit {len(mitgebracht)} Datensätzen")
-    return mitgebracht
+    verlaesslich = len(gefunden) >= VERLAESSLICH_AB * len(vorrat.funde)
+    neu = {f.url for f in gefunden} | (beantwortet if verlaesslich else set())
+    dazu = [f for f in vorrat.funde if f.url not in neu and traegt(f)]
+    ergebnis.frisch[name] = len(gefunden)
+    if dazu:
+        ergebnis.uebernommen[name] = len(dazu)
+        ergebnis.aeltester[name] = min(vorrat.datum(f) for f in dazu)
+
+    if gefunden:
+        # Ob die Quelle wirklich geantwortet hat, entscheidet über das Datum:
+        # Kam jede Seite aus dem Zwischenspeicher, bleibt der alte Stand
+        # stehen. Sonst hieße der Stand immer „heute".
+        geantwortet = netz.hat_geholt(f.url for f in gefunden)
+        if schnappschuss.schreiben(name, gefunden + dazu, frisch=geantwortet,
+                                   gelesen={f.url: vorrat.datum(f) for f in dazu}):
+            groesse = schnappschuss.datei(name).stat().st_size / 1e6
+            zeile(f"  Stand von {name} abgelegt ({groesse:.2f} MB, "
+                  f"vom {schnappschuss.stand_von(name)})")
+        ergebnis.stand[name] = schnappschuss.stand_von(name)
+        if dazu:
+            zeile(f"  {name}: {len(dazu)} Datensätze aus früheren Läufen "
+                  f"übernommen, der älteste vom {ergebnis.aeltester[name]}")
+        return gefunden + dazu
+
+    if dazu:
+        ergebnis.mitgebracht[name] = ergebnis.stand[name] = vorrat.stand
+        zeile(f"  {name} antwortet nicht - Stand vom {vorrat.stand} "
+              f"mit {len(dazu)} Datensätzen")
+    elif vorrat.funde:
+        ergebnis.verfallen[name] = vorrat.stand
+        zeile(f"  {name} antwortet nicht - und ihr Stand vom {vorrat.stand} ist "
+              f"älter als {schnappschuss.HOECHSTALTER_TAGE} Tage")
+    return dazu

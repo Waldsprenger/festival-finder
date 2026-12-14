@@ -143,7 +143,8 @@
 
   /* ---------------- Kleinkram ---------------- */
 
-  const datenstand = () => FF.stand(FF.D.generated, t);
+  // Wann gesammelt wurde. `generated` ist der Bau — ältere Daten kennen nur ihn.
+  const datenstand = () => FF.stand(FF.D.stand || FF.D.generated, t);
 
   function datenstandZeigen() {
     $('build-info').textContent = t('footer.build', {
@@ -151,6 +152,14 @@
       f: zahl(FF.F.length),
       a: zahl(FF.BANDS.length),
     });
+    // Jede Quelle hat ihren eigenen Stand: Was eine Woche nicht zu holen
+    // war, kommt aus dem Lauf davor.
+    const quellen = FF.D.quellen || [];
+    const el = $('quellen-stand');
+    el.hidden = !quellen.length;
+    el.textContent = quellen.length ? t('footer.sources', {
+      liste: quellen.map(([name, tag]) => `${name} ${FF.datum(tag)}`).join(', '),
+    }) : '';
   }
 
   /** Zahl aus einem Feld; leer heißt „keine Grenze". */
