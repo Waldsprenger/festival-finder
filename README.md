@@ -131,7 +131,7 @@ starten:
 
 ```bash
 python -m festivalfinder sammeln --limit 20   # Testlauf mit wenigen Seiten
-python -m festivalfinder sammeln --frisch     # jede Seite neu abrufen
+python -m festivalfinder sammeln --frisch     # neu abrufen, was sich geändert haben kann
 python -m festivalfinder sammeln --since 2006 # das komplette Archiv
 python -m festivalfinder alles --offline      # nur aus dem Zwischenspeicher, kein Abruf
 python -m festivalfinder bauen                # nur die Webseite
@@ -412,6 +412,49 @@ für Nominatim. Deren robots.txt hält Suchmaschinen fern; wie die Dienste
 genutzt werden dürfen, regeln ihre Nutzungsbedingungen, und an die hält sich
 der Lauf. Die Browserkennung bleibt: Ohne sie antworten mehrere Quellen mit
 403, und entschieden ist, so viele Quellen wie möglich zu erreichen.
+
+#### Seit Dezember 2026: Was gleich blieb, wird nicht neu geholt
+
+Ein frischer Lauf fragte jede Seite neu, auch wenn sich an ihr seit einer
+Woche nichts geändert hatte. Jetzt bleibt liegen, was nachweislich gleich
+blieb — auf zwei Wegen:
+
+* **Der Stand der Quelle.** Eine Sitemap nennt zu jeder Seite ein `lastmod`.
+  Im Vergleich Oktober–Dezember 2026 hatten bei festivalhopper 2.179 von 2.437
+  Einträgen noch dasselbe, bei wannafest 2.708 von 2.893. Von 24 Stichproben
+  mit gleichem `lastmod` lasen sich 22 gleich; bei den beiden anderen hatte
+  sich nur das Preisfeld bzw. der Seitentitel geändert. festivalhopper,
+  wannafest, jambase und festivalabroad reichen ihr `lastmod` an den Abrufer
+  weiter, festivalfinder.eu den Eintrag seiner Trefferliste mit Name, Ort und
+  nächstem Termin — eine Sitemap der Festivals hat es nicht. Gleicht der
+  Stand dem beim letzten Abruf, kommt die Seite ohne Anfrage aus dem
+  Speicher. Nicht dabei sind festapp (im Oktober 256 von 7.886 Einträgen mit
+  `lastmod`), festivalsunited (552 von 31.125) und festivism (alle mit
+  demselben Tag).
+* **Die bedingte Anfrage.** festapp, festivalabroad und jambase schicken ein
+  `ETag` oder `Last-Modified` mit und antworteten in einer Stichprobe auf
+  `If-None-Match` bzw. `If-Modified-Since` mit „304 unverändert", ohne die
+  Seite noch einmal zu schicken. Eine Seite von festapp wog dabei 946 KB.
+
+Ein `lastmod` übersieht, was eine Quelle am ganzen Auftritt ändert: wannafest
+stellte bis Dezember 2026 seine Seitentitel um, und auf sechs geprüften Seiten
+blieb das `lastmod` dabei, wie es war. Deshalb wird jede Seite nach vier bis
+sechs Wochen doch neu gefragt, je Adresse fest verteilt, damit nicht alles in
+derselben Woche abläuft. Was die robots.txt heute verbietet, kommt auch nicht
+aus dem Speicher.
+
+Stand und Merkmale stehen im Vermerk neben der Seite (`<sha1>.zettel.json`).
+Jede Bestätigung fasst ihn an; daran sieht das Aufräumen, dass eine Seite, die
+vor Wochen kam, noch in Gebrauch ist. Der Laufbericht zählt je Rechner, was
+liegen blieb (`bestaetigt_je_haus`) und was der Server als unverändert meldete
+(`unveraendert_je_haus`). Wirken kann das erst ab dem zweiten frischen Lauf:
+Der erste schreibt die Vermerke.
+
+Geplant war auch, den Lauf in einen Auftrag je Quelle aufzuteilen. Das
+unterbleibt: Seit es die Frist und den letzten guten Stand je Quelle gibt,
+endet ein Lauf rechtzeitig, und eine Quelle, die ausfällt, nimmt die anderen
+nicht mit. Schneller würde er nur, wenn mehrere Server dieselbe Quelle
+zugleich fragten — genau das Drängeln, das der Abstand verhindern soll.
 
 ## Vom Fund zum Festival
 
@@ -918,7 +961,7 @@ unter **Settings → Pages → Source** *GitHub Actions* wählen.
 
 | Wann | Was |
 |---|---|
-| montags 03:17 UTC | `alles --frisch --frist 240`: **jede** Seite neu abrufen, danach verwaisten Cache löschen |
+| montags 03:17 UTC | `alles --frisch --frist 240`: jede Seite neu abrufen, die sich geändert haben kann, danach verwaisten Cache löschen |
 | donnerstags 03:17 UTC | nur den Zwischenspeicher zurückholen, damit GitHub ihn nicht löscht |
 | bei jedem Push auf `main` | `alles --ohne-sammeln`: aus dem Bestand des letzten Laufs neu erzeugen und veröffentlichen |
 | von Hand unter *Actions* | wie montags; ohne Haken bei *Alles neu abrufen* nur Veraltetes |
@@ -938,11 +981,14 @@ abgeleitet wird: `data.js`, `geo.js`, `orte.js`, `plz.js`, die Einzelseite.
 Fehlt der Bestand, läuft stattdessen der volle Lauf; ohne ihn gäbe es nichts zu
 bauen.
 
-Der Komplettabruf ist nötig, weil die Quellen still korrigieren: Ein
-verschobener Termin käme sonst erst an, wenn die Seite ohnehin wieder abgerufen
-wird. Anschließend fallen Cachedateien weg, die seit einer Woche niemand
-angefasst hat — sie gehören zu Festivals, die es in den Quellen nicht mehr
-gibt. Was an diesem Tag nur nicht antwortete, trägt der letzte gute Stand.
+Neu gefragt wird jede Seite, die sich geändert haben kann, weil die Quellen
+still korrigieren: Ein verschobener Termin käme sonst erst an, wenn die Seite
+ohnehin wieder abgerufen wird. Liegen bleiben darf nur, was die Quelle selbst
+als unverändert ausweist, und auch das höchstens sechs Wochen (siehe „Seit
+Dezember 2026: Was gleich blieb, wird nicht neu geholt"). Anschließend fallen
+Cachedateien weg, die seit einer Woche niemand angefasst hat — sie gehören zu
+Festivals, die es in den Quellen nicht mehr gibt. Was an diesem Tag nur nicht
+antwortete, trägt der letzte gute Stand.
 
 ### Das Gedächtnis des Laufs
 
@@ -1075,7 +1121,7 @@ Mindestabstand, bevor es so weit kommt.
 pip install pytest pyflakes && python -m pytest tests -q
 ```
 
-890 Tests in rund zehn Sekunden, ohne Netz und ohne Datenbestand. Sie halten
+937 Tests in rund 15 Sekunden, ohne Netz und ohne Datenbestand. Sie halten
 fest, warum die Regeln so aussehen, wie sie aussehen — fast jeder Fall stand
 einmal falsch in den Daten:
 
@@ -1089,6 +1135,7 @@ einmal falsch in den Daten:
 | `tests/kern/test_fund.py` | der Trichter — und was ein eingefrorener Datensatz zusagt |
 | `tests/netz/test_abrufer.py` | Abstand je Rechner; 403, 429 und Netzfehler: was der Lauf daraus macht; Frist, robots.txt |
 | `tests/netz/test_robots.py` | robots.txt nach RFC 9309: Sterne, Dollar, längste Regel, eigene Gruppe |
+| `tests/netz/test_unveraendert.py` | was gleich blieb, bleibt liegen: Stand der Quelle, bedingte Anfrage (304), Frist von vier bis sechs Wochen, Aufräumen |
 | `tests/quellen/test_korpus.py` | alle Leser an 21 echten, eingefrorenen Seiten |
 | `tests/quellen/test_eigenheiten.py` | was einzelne Quellen anders machen als alle anderen |
 | `tests/bund/test_stufen.py` | die acht Stufen, jede mit ihrer Sicherung |

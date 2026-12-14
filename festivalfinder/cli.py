@@ -153,6 +153,10 @@ def befehl_sammeln(args) -> int:
         "nicht_ladbar": len(netz.fehlgeschlagen),
         "nicht_ladbar_je_haus": _zaehlen(netz.fehlgeschlagen, False),
         "nicht_ladbar_grund": _zaehlen(netz.fehlgeschlagen, True),
+        # Nicht neu geholt, weil unverändert: laut Sitemap oder Trefferliste
+        # der Quelle, und laut Server (304)
+        "bestaetigt_je_haus": dict(sorted(netz.bestaetigt.items())),
+        "unveraendert_je_haus": dict(sorted(netz.unveraendert.items())),
         # Nicht gefragt: abgewiesen, nicht erreichbar, Frist um
         "nicht_gefragt": dict(sorted(netz.ausgelassen.items())),
         "robots_verboten": dict(sorted(netz.verboten.items())),
@@ -188,6 +192,9 @@ def befehl_sammeln(args) -> int:
               + ", ".join(f"{q} {n}" for q, n in sorted(ergebnis.parsefehler.items())))
     if netz.fehlgeschlagen:
         print(f"Nicht ladbar: {len(netz.fehlgeschlagen)} Seiten (siehe data/failed.txt)")
+    if netz.bestaetigt or netz.unveraendert:
+        print(f"Unverändert, nicht neu geladen: {sum(netz.bestaetigt.values())} Seiten "
+              f"laut Sitemap oder Liste, {sum(netz.unveraendert.values())} laut Server (304)")
     if args.frisch and not args.limit and not args.offline:
         # Alles Verlinkte wurde soeben geschrieben; was seit einer Woche
         # niemand angefasst hat, ist verwaist.

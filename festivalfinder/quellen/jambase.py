@@ -16,7 +16,8 @@ from ..kern import zeit
 from ..kern.fund import Fund, fund
 from ..kern.orte import zahl_oder_nichts
 from ..kern.text import feld, valid_band
-from ..netz import Abrufer, erstes_objekt, json_ld_events, sitemap_adressen
+from ..netz import (Abrufer, erstes_objekt, json_ld_events, sitemap_adressen,
+                    sitemap_staende)
 from .basis import Quelle
 
 JB = "https://www.jambase.com"
@@ -37,14 +38,18 @@ class JamBase(Quelle):
     zweck = "Nordamerika, mit vollen Lineups"
 
     def adressen(self, netz: Abrufer, seit: int) -> list[str]:
-        index = sitemap_adressen(netz.fetch(f"{JB}/sitemap.xml"))
-        karten = [k for k in index if "pt-festival" in k]
+        """Das Inhaltsverzeichnis nennt zu jeder Monatskarte ihr lastmod, jede
+        Karte das jeder Seite: Was gleich blieb, holt der Abrufer nicht neu."""
+        xml = netz.fetch(f"{JB}/sitemap.xml")
+        netz.staende_merken(sitemap_staende(xml))
+        karten = [k for k in sitemap_adressen(xml) if "pt-festival" in k]
         if not karten:
             netz.melde(f"Sitemap ohne Festivalkarten: {JB}")
             return []
         adressen: set[str] = set()
         for karte in karten:
-            for u in sitemap_adressen(netz.fetch(karte)):
+            netz.staende_merken(sitemap_staende(teil := netz.fetch(karte)))
+            for u in sitemap_adressen(teil):
                 jahr = re.search(r"-(\d{4})/?$", u)
                 if jahr and int(jahr.group(1)) >= seit:
                     adressen.add(u)

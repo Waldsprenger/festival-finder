@@ -16,6 +16,8 @@ from .basis import Quelle, erster_link, ohne_jahr
 FF = "https://www.festivalfinder.eu"
 
 LISTE = re.compile(r'href="(/find-festival-organisations/[a-z0-9\-]+)"')
+#: Ein Eintrag der Trefferliste: Bild, Name, Ort, „Next edition: …"
+KARTE = re.compile(r'<a href="(/find-festival-organisations/[a-z0-9\-]+)"[^>]*>(.*?)</a>', re.S)
 #: „21 Aug 2026 - 30 Nov 2026", danach „Didymoteicho, Greece"
 TERMIN = re.compile(r"(\d{1,2} [A-Z][a-z]{2} \d{4})\s*[-–]\s*(\d{1,2} [A-Z][a-z]{2} \d{4})")
 ORT = re.compile(r"\s*([^,]{2,40}),\s*([A-Za-zÄÖÜäöü' \-]{3,40}?)\s+"
@@ -28,13 +30,22 @@ class FestivalFinderEu(Quelle):
     zweck = "Klassik, Theater und Osteuropa"
 
     def adressen(self, netz: Abrufer, seit: int) -> list[str]:
-        """Die Trefferliste blättert über den Pfad: /p2, /p3 und so fort."""
+        """Die Trefferliste blättert über den Pfad: /p2, /p3 und so fort.
+
+        Eine Sitemap der Festivals gibt es nicht. Dafür zeigt die Liste je
+        Festival Name, Ort und nächsten Termin; solange dieser Eintrag gleich
+        bleibt, holt der Abrufer die Seite des Festivals nicht neu. Im Lauf
+        vom 14. Dezember 2026 brauchte festivalfinder.eu für 2.273 Seiten
+        2 Stunden 34 Minuten, weil es immer wieder um Ruhe bat (429).
+        """
         links: dict[str, None] = {}
         for seite in range(1, 260):
             pfad = f"{FF}/find-festival-organisations" + ("" if seite == 1 else f"/p{seite}")
             if not (html := netz.fetch(f"{pfad}?query&country&daterange"
                                        f"&artDisciplines%5B0%5D=music")):
                 break
+            netz.staende_merken({FF + adresse: clean(re.sub(r"<[^>]+>", " ", eintrag))
+                                 for adresse, eintrag in KARTE.findall(html)})
             neu = {FF + t for t in LISTE.findall(html)
                    if t.rstrip("/") != "/find-festival-organisations"} - set(links)
             if not neu:

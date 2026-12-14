@@ -6,7 +6,7 @@ from ..kern import zeit
 from ..kern.fund import Fund, fund
 from ..kern.orte import ist_land, land_code
 from ..kern.text import clean, valid_band
-from ..netz import Abrufer, sitemap_adressen, soup
+from ..netz import Abrufer, sitemap_adressen, sitemap_staende, soup
 from .basis import Quelle, erster_link, felder, jahr_aus, ohne_jahr
 
 FH = "https://www.festivalhopper.de"
@@ -37,6 +37,10 @@ class FestivalHopper(Quelle):
         if not (xml := netz.fetch(f"{FH}/sitemap-festivals.xml")):
             netz.melde("festivalhopper: Sitemap nicht ladbar")
             return []
+        # Das lastmod taugt: Im Vergleich Oktober–Dezember 2026 lasen sich
+        # fünf von sechs Stichproben mit gleichem lastmod gleich; bei der
+        # sechsten hatte sich nur das Preisfeld geändert
+        netz.staende_merken(sitemap_staende(xml))
         muster = re.compile(rf"{FH}/festival/([a-z0-9\-]+?)-((?:19|20)\d{{2}})")
         return [loc for loc in sitemap_adressen(xml)
                 if (m := muster.fullmatch(loc)) and int(m.group(2)) >= seit]

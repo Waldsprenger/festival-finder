@@ -11,7 +11,8 @@ from ..kern import zeit
 from ..kern.fund import Fund, fund
 from ..kern.orte import ist_land, zahl_oder_nichts
 from ..kern.text import clean, feld
-from ..netz import Abrufer, erstes_objekt, json_ld_events, sitemap_adressen, soup
+from ..netz import (Abrufer, erstes_objekt, json_ld_events, sitemap_adressen,
+                    sitemap_staende, soup)
 from .basis import Quelle
 
 FB = "https://www.festivalabroad.com"
@@ -28,13 +29,22 @@ class FestivalAbroad(Quelle):
     zweck = "weltweit, mit Koordinaten und Genres"
 
     def adressen(self, netz: Abrufer, seit: int) -> list[str]:
-        """Alle Festivalseiten aus der Sitemap; der Termin steht erst auf der Seite."""
+        """Alle Festivalseiten aus der Sitemap; der Termin steht erst auf der Seite.
+
+        Im Oktober 2026 trugen 143 von 3.262 Festivalseiten der Sitemap ein
+        lastmod, im Dezember alle. Wo es gleich blieb, holt der Abrufer die
+        Seite nicht neu.
+        """
         if not (index := sitemap_adressen(netz.fetch(f"{FB}/sitemap.xml"))):
             netz.melde(f"Sitemap nicht ladbar: {FB}")
             return []
-        return sorted({u for karte in index if karte.endswith(".xml")
-                       for u in sitemap_adressen(netz.fetch(karte))
-                       if re.search(r"/festivals/[^/]+$", u)})
+        adressen: set[str] = set()
+        for karte in index:
+            if karte.endswith(".xml"):
+                netz.staende_merken(sitemap_staende(xml := netz.fetch(karte)))
+                adressen.update(u for u in sitemap_adressen(xml)
+                                if re.search(r"/festivals/[^/]+$", u))
+        return sorted(adressen)
 
     def lesen(self, netz: Abrufer, url: str, html: str) -> Fund | None:
         for d in json_ld_events(html):

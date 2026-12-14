@@ -38,10 +38,27 @@ mit „200 OK", aber nicht ganz, wird sie wie nach einem Netzfehler noch zweimal
 gefragt, nicht gespeichert und als „unvollständig" vermerkt. Am 14. Dezember
 2026 fehlten im Lauf die 467 Festivals der Jahresseite 2027 von festival-alarm,
 und der Bericht nannte keinen Fehler.
+
+Was sich nicht geändert hat, wird nicht neu geholt — auf zwei Wegen:
+
+* **Der Stand der Quelle.** Eine Sitemap nennt je Seite ihr `lastmod`, die
+  Trefferliste von festivalfinder.eu Ort und nächsten Termin. Eine Quelle
+  reicht das mit `staende_merken` weiter. Gleicht es dem Stand, der beim
+  letzten Abruf galt, kommt die Seite ohne Anfrage aus dem Speicher, auch in
+  einem frischen Lauf — höchstens vier bis sechs Wochen lang, dann wird sie
+  doch neu gefragt.
+* **Die bedingte Anfrage.** Gab der Server zur Seite ein `ETag` oder
+  `Last-Modified` mit, fragt der Abrufer beim nächsten Mal mit
+  `If-None-Match` bzw. `If-Modified-Since`. Ein „304" heißt unverändert und
+  kommt ohne Inhalt.
+
+Beides steht im Vermerk neben der gespeicherten Seite (`<sha1>.zettel.json`).
 """
 
 import gzip
 import hashlib
+import json
+import os
 import re
 import sys
 import threading
@@ -52,7 +69,7 @@ from urllib.parse import urlparse
 
 import requests
 
-from ..pfade import CACHE, schreib_bytes
+from ..pfade import CACHE, schreib_bytes, schreib_json
 from .robots import Regeln
 
 #: Ohne Browserkennung antworten mehrere Quellen mit 403. Entschieden im
@@ -97,6 +114,13 @@ WARTEN_ANTWORT = 45
 #: Früher teilten sich alle Quellen acht Leitungen, und ein Rechner, der nicht
 #: antwortete, hielt vier davon fest.
 JE_HAUS = 2
+#: So viele Tage gilt eine Seite mindestens, die ihre Quelle als unverändert
+#: ausweist, bevor sie doch neu gefragt wird …
+VERTRAUEN_TAGE = 28
+#: … und um bis zu so viele Tage länger, je Adresse fest verteilt
+VERTRAUEN_STREUUNG = 14
+#: Endung des Vermerks neben einer gespeicherten Seite
+ZETTEL = ".zettel.json"
 
 #: Platzhalter für „robots.txt nicht zu bekommen — nichts fragen"
 NICHTS = object()
@@ -109,6 +133,27 @@ def code_von(exc: Exception) -> int | None:
 
 def haus(url: str) -> str:
     return urlparse(url).netloc
+
+
+def vertrauen_tage(url: str) -> int:
+    """So viele Tage gilt eine Seite höchstens, deren Quelle sie als
+    unverändert ausweist: 28 bis 42, je Adresse fest.
+
+    Ein `lastmod` übersieht, was eine Quelle am ganzen Auftritt ändert:
+    wannafest stellte bis Dezember 2026 seine Seitentitel um, und auf sechs
+    geprüften Seiten blieb das `lastmod` dabei, wie es war. Deshalb kommt jede
+    Seite irgendwann doch neu. Mit einer Frist für alle liefe dagegen alles,
+    was ein Lauf geholt hat, in derselben Woche ab und käme gemeinsam wieder.
+    """
+    streuung = int(hashlib.sha1(url.encode()).hexdigest()[:8], 16) % (VERTRAUEN_STREUUNG + 1)
+    return VERTRAUEN_TAGE + streuung
+
+
+def merkmale(antwort) -> dict[str, str]:
+    """Woran der Server beim nächsten Mal erkennt, ob sich die Seite geändert hat."""
+    kopf = getattr(antwort, "headers", None) or {}
+    return {schluessel: wert for schluessel, wert in (
+        ("etag", kopf.get("ETag")), ("geaendert", kopf.get("Last-Modified"))) if wert}
 
 
 class Abrufer:
@@ -140,7 +185,15 @@ class Abrufer:
         #: Rechner → Absagen (403)
         self.abgewiesen: dict[str, int] = {}
         #: Rechner → Seiten, die dieser Lauf wirklich über das Netz bekam
+        #: (auch als „304 unverändert")
         self.geholt: dict[str, int] = {}
+        #: Rechner → Seiten, die ohne Anfrage aus dem Speicher kamen, weil ihre
+        #: Quelle sie als unverändert auswies
+        self.bestaetigt: dict[str, int] = {}
+        #: Rechner → Seiten, die der Server als unverändert meldete (304)
+        self.unveraendert: dict[str, int] = {}
+        #: Adresse → Stand, wie ihn die Quelle ausweist (`staende_merken`)
+        self.staende: dict[str, str] = {}
         #: Rechner → Seiten, die robots.txt verbot oder nicht zu fragen erlaubte
         self.verboten: dict[str, int] = {}
         #: Grund → Seiten, die gar nicht erst gefragt wurden (Absage, Frist …)
@@ -177,11 +230,77 @@ class Abrufer:
     def _datei(self, url: str) -> Path:
         return self.cache / (hashlib.sha1(url.encode()).hexdigest() + ".html.gz")
 
+    def _zettel(self, url: str) -> Path:
+        """Der Vermerk neben der Seite: Stand der Quelle und Merkmale des Servers."""
+        return self.cache / (hashlib.sha1(url.encode()).hexdigest() + ZETTEL)
+
     def _lies(self, pfad: Path) -> str | None:
         try:
             return gzip.decompress(pfad.read_bytes()).decode("utf-8", "replace") or None
         except (OSError, EOFError):
             return None
+
+    def _gut(self, pfad: Path, pruefen: Callable[[str], bool] | None) -> str | None:
+        """Die gespeicherte Seite, wenn es sie gibt und sie ganz ist."""
+        text = self._lies(pfad)
+        return text if text is not None and (pruefen is None or pruefen(text)) else None
+
+    def _vermerk(self, url: str) -> dict[str, str]:
+        """Der Vermerk zur Seite; leer, wenn es keinen gibt oder er nicht lesbar ist."""
+        try:
+            vermerk = json.loads(self._zettel(url).read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return {}
+        return vermerk if isinstance(vermerk, dict) else {}
+
+    def _vermerken(self, url: str, merkmale_: dict[str, str]) -> None:
+        """Festhalten, woran der nächste Lauf erkennt, ob sich die Seite
+        geändert hat. Gibt es nichts festzuhalten, verschwindet ein alter
+        Vermerk — er gälte sonst für eine Seite, zu der er nicht mehr passt."""
+        vermerk = dict(merkmale_)
+        if (stand := self.staende.get(url)):
+            vermerk["stand"] = stand
+        if vermerk:
+            schreib_json(self._zettel(url), vermerk, kompakt=True)
+        else:
+            self._zettel(url).unlink(missing_ok=True)
+
+    def staende_merken(self, staende: dict[str, str]) -> None:
+        """Den Stand von Seiten, wie ihre Quelle ihn ausweist: das `lastmod`
+        einer Sitemap, ein Eintrag der Trefferliste. Was leer ist, zählt nicht."""
+        with self._takt:
+            self.staende.update((url, stand) for url, stand in staende.items() if stand)
+
+    def _laut_quelle_unveraendert(self, url: str, pfad: Path,
+                                  vermerk: dict[str, str]) -> bool:
+        """Weist die Quelle die Seite als unverändert aus, seit sie zuletzt kam?
+
+        Ihr Stand muss dem gleichen, der beim letzten Abruf galt, und die
+        gespeicherte Seite darf nicht älter sein als `vertrauen_tage`. Was der
+        Betreiber heute per robots.txt verbietet, kommt auch nicht aus dem
+        Speicher.
+        """
+        stand = self.staende.get(url)
+        if not stand or vermerk.get("stand") != stand:
+            return False
+        try:
+            alter_s = time.time() - pfad.stat().st_mtime
+        except OSError:
+            return False
+        return alter_s < vertrauen_tage(url) * 86400 and not self.verbietet(url)
+
+    def _mitzaehlen(self, zaehler: dict[str, int], url: str) -> None:
+        with self._takt:
+            zaehler[haus(url)] = zaehler.get(haus(url), 0) + 1
+
+    @staticmethod
+    def _anfassen(pfad: Path) -> None:
+        """Den Zeitstempel einer Datei auf jetzt setzen. Fehlt sie inzwischen,
+        ist das kein Grund, die Seite nicht zu liefern."""
+        try:
+            os.utime(pfad)
+        except OSError:
+            pass
 
     def _schreib(self, pfad: Path, text: str) -> None:
         # mtime 0: sonst unterschiede sich die gepackte Datei bei jedem Lauf
@@ -434,25 +553,29 @@ class Abrufer:
         """Die robots.txt holen: Status und Text, ohne Zwischenspeicher."""
         if self.offline:
             return None, ""
-        status, text, _art = self._holen(adresse)
+        status, text, _art, _merkmale = self._holen(adresse)
         return status, text
 
     # ---------------- Abruf ----------------
 
     def _holen(self, url: str, retries: int = 3,
-               pruefen: Callable[[str], bool] | None = None) -> tuple[int | None, str, str]:
+               pruefen: Callable[[str], bool] | None = None,
+               kopf: dict[str, str] | None = None
+               ) -> tuple[int | None, str, str, dict[str, str]]:
         """Eine Anfrage mit allen Rücksichten.
 
-        Zurück kommen der Status (None ohne brauchbare Antwort), der Text und
-        die Fehlerart für den Bericht — leer, wenn es geklappt hat oder gar
-        nicht erst gefragt wurde. Eine Seite, die `pruefen` nicht besteht, gilt
-        als nicht angekommen.
+        Zurück kommen der Status (None ohne brauchbare Antwort), der Text, die
+        Fehlerart für den Bericht — leer, wenn es geklappt hat oder gar nicht
+        erst gefragt wurde — und die `merkmale` der Antwort. Eine Seite, die
+        `pruefen` nicht besteht, gilt als nicht angekommen. `kopf` geht mit
+        der Anfrage hinaus, etwa für eine bedingte Anfrage; deren „304" kommt
+        ohne Text zurück.
         """
         versuch = gebeten = 0
         while True:
             if (grund := self._gesperrt(url)):
                 self._auslassen(grund)
-                return None, "", ""
+                return None, "", "", {}
             try:
                 # Erst die Leitung, dann der Zeitpunkt. Andersherum wartete ein
                 # Faden mit längst fälligem Zeitpunkt auf eine Leitung, und
@@ -464,21 +587,24 @@ class Abrufer:
                     # Faden den Rechner als abweisend erkannt haben
                     if (grund := self._gesperrt(url)):
                         self._auslassen(grund)
-                        return None, "", ""
+                        return None, "", "", {}
                     gefragt_um = time.monotonic()
                     r = self.session().get(
-                        url, timeout=(WARTEN_VERBINDUNG, WARTEN_ANTWORT))
+                        url, timeout=(WARTEN_VERBINDUNG, WARTEN_ANTWORT), headers=kopf)
                 if r.status_code < 500:
                     self._leitung_steht(url)
                 if r.status_code in (404, 410):
-                    return r.status_code, "", ""
+                    return r.status_code, "", "", {}
                 if r.status_code == 429:
                     gebeten += 1
                     # Gewartet wird beim nächsten Anstellen — für alle Fäden
                     self.langsamer_werden(url, r, gefragt_um)
                     if gebeten <= GEDULD_429:
                         continue
-                    return 429, "", "HTTPError 429"
+                    return 429, "", "HTTPError 429", {}
+                if r.status_code == 304:
+                    self.ruhiger_werden(url)
+                    return 304, "", "", merkmale(r)
                 r.raise_for_status()
                 r.encoding = r.apparent_encoding or "utf-8"
                 if pruefen is not None and not pruefen(r.text):
@@ -486,11 +612,11 @@ class Abrufer:
                     # zählt nicht als Störung des Rechners.
                     versuch += 1
                     if versuch >= retries:
-                        return None, "", "unvollständig"
+                        return None, "", "unvollständig", {}
                     time.sleep(2.0 * versuch)
                     continue
                 self.ruhiger_werden(url)
-                return r.status_code, r.text, ""
+                return r.status_code, r.text, "", merkmale(r)
             except Exception as exc:
                 # 403 ist zu achten, 503 abzuwarten — gegen ein 403 hilft auch
                 # kein zweiter Anlauf.
@@ -500,7 +626,7 @@ class Abrufer:
                     self.abweisung_vermerken(url, code)
                     if code is None or code >= 500:
                         self._ohne_leitung_vermerken(url)
-                    return code, "", exc.__class__.__name__ + (f" {code}" if code else "")
+                    return code, "", exc.__class__.__name__ + (f" {code}" if code else ""), {}
                 time.sleep(2.0 * versuch)
 
     def fetch(self, url: str, retries: int = 3,
@@ -510,27 +636,54 @@ class Abrufer:
         `pruefen` sagt, ob eine Seite ganz angekommen ist. Eine, die es nicht
         ist, wird weder genommen noch gespeichert, auch aus dem Speicher nicht:
         Dort kann eine liegen, die vor der Prüfung kam.
+
+        Eine gespeicherte Seite kommt auch in einem frischen Lauf ohne Anfrage,
+        wenn ihre Quelle sie als unverändert ausweist, und nach einer
+        bedingten Anfrage, wenn der Server sie als unverändert meldet (304).
         """
         pfad = self._datei(url)
-        if self._frisch_genug(pfad) and (gespeichert := self._lies(pfad)) is not None \
-                and (pruefen is None or pruefen(gespeichert)):
+        if self._frisch_genug(pfad) and (gespeichert := self._gut(pfad, pruefen)) is not None:
             return gespeichert
         # Gespeicherte Seiten kommen weiter aus dem Cache; neu gefragt wird nur,
         # wo der Lauf nicht abgewiesen wird und die robots.txt es erlaubt — und
         # offline nirgends.
         if self.offline:
             return None
+        vermerk = self._vermerk(url)
+        gespeichert = self._gut(pfad, pruefen) if vermerk else None
+        if gespeichert is not None and self._laut_quelle_unveraendert(url, pfad, vermerk):
+            # Der Vermerk wird angefasst, die Seite nicht: Ihr Alter zählt bis
+            # zum nächsten echten Abruf, und das Aufräumen sieht am Vermerk,
+            # dass sie noch in Gebrauch ist.
+            self._anfassen(self._zettel(url))
+            self._mitzaehlen(self.bestaetigt, url)
+            return gespeichert
         if (grund := self._gesperrt(url)):
             self._auslassen(grund)
             return None
         if not self.erlaubt(url):
             return None
 
-        status, text, art = self._holen(url, retries, pruefen)
+        bedingt = {}
+        if gespeichert is not None and vermerk.get("etag"):
+            bedingt["If-None-Match"] = vermerk["etag"]
+        if gespeichert is not None and vermerk.get("geaendert"):
+            bedingt["If-Modified-Since"] = vermerk["geaendert"]
+        status, text, art, neue_merkmale = self._holen(url, retries, pruefen, bedingt or None)
+        if status == 304 and gespeichert is not None:
+            # Unverändert: Die gespeicherte Seite gilt jetzt als heute geholt
+            self._anfassen(pfad)
+            alte_merkmale = {k: v for k, v in vermerk.items() if k != "stand"}
+            self._vermerken(url, {**alte_merkmale, **neue_merkmale})
+            self._mitzaehlen(self.unveraendert, url)
+            self._mitzaehlen(self.geholt, url)
+            return gespeichert
+        if status == 304:
+            art = "304 ohne gespeicherte Seite"
         if status is not None and 200 <= status < 300:
             self._schreib(pfad, text)
-            with self._takt:
-                self.geholt[haus(url)] = self.geholt.get(haus(url), 0) + 1
+            self._vermerken(url, neue_merkmale)
+            self._mitzaehlen(self.geholt, url)
             return text
         if status in (404, 410):
             with self._takt:
@@ -589,15 +742,27 @@ class Abrufer:
         """Cachedateien löschen, die seit „seit" niemand angefasst hat.
 
         Nach einem frischen Lauf ist jede noch verlinkte Seite gerade neu
-        geschrieben; was älter als die Frist ist, gehört zu Festivals, die es
-        in den Quellen nicht mehr gibt. Eine Seite, die heute nicht antwortet,
-        behält dank der Frist von einer Woche ihren Stand.
+        geschrieben oder bestätigt; was älter als die Frist ist, gehört zu
+        Festivals, die es in den Quellen nicht mehr gibt. Eine Seite, die heute
+        nicht antwortet, behält dank der Frist von einer Woche ihren Stand.
+
+        Eine Seite, die ihre Quelle als unverändert auswies, kam vielleicht vor
+        Wochen und ist trotzdem in Gebrauch. Das zeigt ihr Vermerk, den jede
+        Bestätigung anfasst. Ein Vermerk ohne seine Seite geht mit.
         """
         weg, frei = 0, 0
         for datei in [*self.cache.glob("*.html.gz"), *self.cache.glob("*.txt")]:
             info = datei.stat()
-            if info.st_mtime < seit:
-                frei += info.st_size
-                datei.unlink()
-                weg += 1
+            if info.st_mtime >= seit:
+                continue
+            zettel = datei.with_name(datei.name.split(".")[0] + ZETTEL)
+            if zettel.exists() and zettel.stat().st_mtime >= seit:
+                continue
+            frei += info.st_size
+            datei.unlink()
+            weg += 1
+        for zettel in self.cache.glob("*" + ZETTEL):
+            if not zettel.with_name(zettel.name[:-len(ZETTEL)] + ".html.gz").exists():
+                frei += zettel.stat().st_size
+                zettel.unlink()
         return weg, frei / 1e6
