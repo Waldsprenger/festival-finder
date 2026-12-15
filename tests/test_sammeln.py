@@ -14,7 +14,7 @@ import pytest
 
 from festivalfinder import sammeln
 from festivalfinder.kern.fund import fund
-from festivalfinder.quellen import Quelle
+from festivalfinder.quellen import Quelle, alle
 from festivalfinder.werkzeug import chronik, schnappschuss
 
 from .conftest import StillerAbrufer
@@ -333,6 +333,19 @@ class TestRuhendeQuelle:
                                             quellen=[Ruhend(offen=False)],
                                             pruefen=True)
         assert ergebnis.geprueft == {"festivalticker": False}
+
+    def test_jambase_und_festivalnetworks_bleiben_auch_bei_der_pruefung_still(self, ordner):
+        """Ihre Nutzungsbedingungen verbieten das automatische Abrufen ohne
+        Erlaubnis. Seit dem 15. Dezember 2026 bekommen sie keine Anfrage mehr,
+        auch nicht im ersten Lauf eines Monats."""
+        leser = {q.name: q for q in alle()}
+        netz = StillerAbrufer()
+        funde, ergebnis = sammeln.funde_sammeln(
+            netz, 2026, quellen=[leser["jambase"], leser["festivalnetworks"]],
+            pruefen=True)
+        assert funde == [] and netz.gefragt == []
+        assert set(ergebnis.ruhend) == {"jambase", "festivalnetworks"}
+        assert ergebnis.geprueft == {}
 
     def test_eine_gescheiterte_pruefung_heisst_nicht_gesperrt(self, ordner):
         netz = netz_mit([])

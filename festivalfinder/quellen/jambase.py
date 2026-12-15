@@ -6,6 +6,13 @@ Die Sitemap ist nach Monaten geteilt, der Jahrgang steht am Ende der Adresse
 
 Diese Quelle bat den ersten weltweiten Lauf 1.575-mal um Ruhe (429) — sie ist
 der Grund für die Bremse in `netz.abrufer`.
+
+Seit dem 15. Dezember 2026 ruht sie. Ihre Nutzungsbedingungen verbieten
+Roboter, Spider und Scraper; ihre Daten verkauft jambase über eine eigene
+Schnittstelle. Bis der Betreiber einen Zugang erlaubt, bekommt die Quelle
+keine Anfrage, auch keine Prüfung im Monat: Ob ihre Seiten erreichbar sind,
+war bei ihr nie die Frage. Der Leser bleibt, falls der Betreiber das Abrufen
+der Seiten erlaubt.
 """
 
 import re
@@ -36,6 +43,7 @@ class JamBase(Quelle):
     name = "jambase"
     startseite = JB
     zweck = "Nordamerika, mit vollen Lineups"
+    ruht = "ihre Nutzungsbedingungen erlauben kein automatisches Abrufen"
 
     def adressen(self, netz: Abrufer, seit: int) -> list[str]:
         """Das Inhaltsverzeichnis nennt zu jeder Monatskarte ihr lastmod, jede

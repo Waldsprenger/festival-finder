@@ -162,7 +162,7 @@ Doppelklick öffnen.
 | festivalsunited.com | Sitemap je Jahrgang **und** alle Länderseiten | 3.235 | 2.755 |
 | festivalabroad.com | Sitemap; Titel, wo das Datenblatt fehlt | 3.261 | 3.223 |
 | festapp.io | Sitemaps der Festivals und der einzelnen Ausgaben | 2.977 | 1.104 |
-| jambase.com | 131 Monatssitemaps, Jahrgang steht in der Adresse | 2.348 | 1.396 |
+| jambase.com | 131 Monatssitemaps, Jahrgang steht in der Adresse; ruht seit Dezember 2026 | 2.348 | 1.396 |
 | wannafest.com | `sitemaps/festivals-1.xml` | 2.113 | 1.072 |
 | festivalfinder.eu | Trefferliste der European Festivals Association, geblättert | 2.072 | 413 |
 | festivalticker.de | alle Listenseiten: Jahres-, Monats-, Länder- und Statusarchive | 1.971 | 1.966 |
@@ -185,13 +185,19 @@ die der Betreiber gerade eingebaut hat. Die Quelle **ruht** deshalb: `ruht`
 in ihrer Datei nennt den Grund, der Lauf fragt sie nicht mehr, zählt ihre Null
 nicht als Einbruch und vermerkt sie in Bericht und Chronik unter `ruhend`.
 
-Einmal im Monat fragt er doch: Der erste Lauf eines Monats, der also die
-Chronikzeile anlegt, ruft die Datei ab wie früher, ohne Zeichen
+Eine ruhende Quelle kann sich einmal im Monat prüfen lassen: Der erste Lauf
+eines Monats, der also die Chronikzeile anlegt, fragt bei ihr nach
 (`wieder_offen`). Das Ergebnis steht unter `ruhend_geprueft` in Bericht und
-Chronik. Kommt die Datei wieder, steht zusätzlich eine Warnung dabei. In den
-Bestand fließt sie trotzdem nicht, sonst hätte er an einem Tag im Monat ein
+Chronik; ist sie wieder offen, steht zusätzlich eine Warnung dabei. In den
+Bestand fließt das trotzdem nicht, sonst hätte er an einem Tag im Monat ein
 paar hundert Festivals mehr und am nächsten wieder nicht. Ob die Quelle wieder
 mitläuft, entscheidet ein Mensch: Dafür genügt es, `ruht` zu leeren.
+
+festivalnetworks wurde so bis Dezember 2026 geprüft, mit einem Abruf der Datei
+wie früher, ohne Zeichen. Seit dem 15. Dezember unterbleibt auch das: Die
+Nutzungsbedingungen verbieten, die Daten ohne Erlaubnis automatisch
+auszulesen, und eine Prüfung ist nichts anderes. Bis der Betreiber es erlaubt,
+bekommt die Quelle keine einzige Anfrage.
 
 Seit Oktober 2026 ruht auch **festivalflyer**, aus einem anderen Grund: Die
 Startseite nennt nur noch zwei Festivals, ihr Datenblatt trägt kein Land mehr
@@ -199,6 +205,13 @@ und bei einem nicht einmal einen Ort; die Detailseiten stehen sogar noch auf
 2023. Seit September stand deshalb in jedem Lauf „kein einziger Fund". Die
 monatliche Prüfung sieht auf der Startseite nach, ob sie wieder ein kommendes
 Festival mit Land nennt — eine Anfrage.
+
+Seit dem 15. Dezember 2026 ruht **jambase**. Ihre Nutzungsbedingungen
+verbieten Roboter, Spider und Scraper; die Daten verkauft jambase über eine
+eigene Schnittstelle. Wie bei festivalnetworks gibt es ohne Erlaubnis keine
+Anfrage, auch keine Prüfung. Was nur jambase kannte, fehlt seither im Bestand,
+vor allem Festivals in den USA. Die Schranke vor dem Veröffentlichen hält das
+nicht für einen Einbruch (siehe „Erst prüfen, dann veröffentlichen").
 
 Was jede Quelle beiträgt und wo ihre Fallen liegen, steht im Kopf ihres
 Abschnitts in [quellen/](festivalfinder/quellen/). Drei Beispiele:
@@ -373,7 +386,7 @@ python -m festivalfinder heimlauf --einrichten
 
 legt eine eigene Kopie des Projekts an (`festival-finder-heimlauf` im
 Benutzerordner) und trägt in die Windows-Aufgabenplanung eine Aufgabe ein,
-„Festival-Finder Heimlauf". Sie startet täglich um 18 Uhr, und das meiste
+„Festival-Finder Heimlauf". Sie startet täglich um 20 Uhr, und das meiste
 Mal tut sie fast nichts ([werkzeug/heimlauf.py](festivalfinder/werkzeug/heimlauf.py)):
 
 * **Fällig** ist der Heimlauf, wenn der Stand von festivalticker eine Woche
@@ -1078,7 +1091,10 @@ Schlüssel gibt es kein Release.
 
 Kommen in einem Lauf mehr als 15 % weniger Festivals als im veröffentlichten
 Bestand — gezählt werden kommende und solche ohne Termin; vergangene fallen
-ohnehin heraus —, geht der neue Bestand nicht hinaus. Die Seite bleibt beim
+ohnehin heraus —, geht der neue Bestand nicht hinaus. Im alten Bestand zählt
+dabei nicht mit, was allein ruhende Quellen kannten: Dass eine Quelle ruht,
+hat ein Mensch entschieden, und was mit ihr wegfällt, soll nicht vom
+Spielraum für echte Störungen abgehen. Die Seite bleibt beim
 letzten guten Stand, der Laufbericht nennt den Grund, und der Lauf meldet sich
 (siehe unten). Ist der Rückgang echt, startet man den Lauf von Hand mit *Auch
 veröffentlichen, wenn deutlich weniger Festivals kommen*. Mit dem Bestand
