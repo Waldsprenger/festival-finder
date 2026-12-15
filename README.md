@@ -1,6 +1,6 @@
 # Festival-Übersicht weltweit
 
-Fünfzehn Festivalverzeichnisse, zu einem weltweiten Bestand zusammengeführt, plus
+Sechzehn Festivalverzeichnisse, zu einem weltweiten Bestand zusammengeführt, plus
 eine statische Webseite, die daraus Schritt für Schritt nach Ort, Zeitraum,
 Entfernung, Preis, Bands und Genre filtert. Ein Datenlauf hält beides aktuell,
 ohne dass ein Rechner dafür laufen muss.
@@ -9,7 +9,7 @@ ohne dass ein Rechner dafür laufen muss.
 als einer Quelle · [Änderungshistorie](https://github.com/Waldsprenger/festival-finder/commits/main)
 
 ```
-   fünfzehn Quellen
+   sechzehn Quellen
         │  quellen/          je Quelle eine Datei: Adressen finden, Seite lesen
         ▼
    24.231 Funde              Fund: eingefrorener Datensatz mit festen Feldern
@@ -53,6 +53,7 @@ nichts voneinander.
 | `festivalfinder/quellen/festapp.py` | Frankreich, Italien, Spanien |
 | `festivalfinder/quellen/wannafest.py` | Elektronisches, Benelux |
 | `festivalfinder/quellen/festivalinfo.py` | Niederlande und Belgien, aus der Monatsansicht; ruht bis zur Zustimmung |
+| `festivalfinder/quellen/touslesfestivals.py` | Frankreich, mit Anschrift und Koordinaten; ruht bis zur Zustimmung |
 | `festivalfinder/quellen/festivalflyer.py` | Großbritannien und Irland |
 | `festivalfinder/quellen/festivalfinder_eu.py` | Klassik, Theater, Osteuropa |
 | `festivalfinder/quellen/festivalabroad.py` | weltweit, mit Koordinaten und Genres |
@@ -176,6 +177,7 @@ Doppelklick öffnen.
 | festivalflyer.com | die Startseite, mehr ist nicht erreichbar; ruht seit Oktober 2026 | 12 | 1 |
 | festivalinfo.nl | 13 Monatsseiten, je Festival ein Datenblatt; ruht bis zur Zustimmung | 13 | – |
 | technoairlines.com | Festivalkarten der Sitemap, Jahrgang steht in der Adresse; ruht bis zur Zustimmung | 892 | – |
+| touslesfestivals.com | die Agenda Seite für Seite, je Festival ein Datenblatt; ruht bis zur Zustimmung | rund 120 | – |
 
 Die zweiten Wege sind nachgemessen, nicht geraten: Über die Länderseiten von
 festivalsunited sind 30 Detailseiten erreichbar, die in der Sitemap fehlen —
@@ -234,6 +236,11 @@ die Quelle in Fußnote und Impressum aufzunehmen — beides prüfen die Tests.
   Spielstätte und offizieller Seite: Die Bedingungen verbieten jede Nutzung
   ohne vorherige schriftliche Erlaubnis. Gelesen würden die Festivalkarten der
   Sitemap samt `lastmod` — wichtig, weil jede Seite eine halbe Megabyte wiegt.
+- **touslesfestivals.com**, die französische Festivalagenda, mit Anschrift,
+  Koordinaten, offizieller Seite und Line-up: Die Mentions légales verbieten
+  jede Vervielfältigung ohne vorherige schriftliche Erlaubnis. Gelesen würde
+  die Agenda Seite für Seite (im Dezember 2026 rund 110 Festivals auf zwölf
+  Seiten) und dann je Festival seine Seite.
 
 Was jede Quelle beiträgt und wo ihre Fallen liegen, steht im Kopf ihres
 Abschnitts in [quellen/](festivalfinder/quellen/). Drei Beispiele:
@@ -1213,7 +1220,7 @@ Mindestabstand, bevor es so weit kommt.
 pip install pytest pyflakes && python -m pytest tests -q
 ```
 
-1.053 Tests in rund 15 Sekunden, ohne Netz und ohne Datenbestand. Sie halten
+1.074 Tests in rund 15 Sekunden, ohne Netz und ohne Datenbestand. Sie halten
 fest, warum die Regeln so aussehen, wie sie aussehen — fast jeder Fall stand
 einmal falsch in den Daten:
 

@@ -24,6 +24,7 @@ from .festivalticker import Festivalticker
 from .festivism import Festivism
 from .jambase import JamBase
 from .technoairlines import TechnoAirlines
+from .touslesfestivals import TousLesFestivals
 from .wannafest import WannaFest
 
 #: Alle Quellen in der Reihenfolge ihres Rangs
@@ -36,6 +37,7 @@ BAUPLAN = [
     Festapp,
     WannaFest,
     FestivalInfo,
+    TousLesFestivals,
     FestivalFlyer,
     FestivalFinderEu,
     # Weltweit. Sie stehen hinten, weil die deutschsprachigen Quellen die
