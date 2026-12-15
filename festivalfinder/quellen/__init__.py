@@ -16,6 +16,7 @@ from .festivalalarm import FestivalAlarm
 from .festivalfinder_eu import FestivalFinderEu
 from .festivalflyer import FestivalFlyer
 from .festivalhopper import FestivalHopper
+from .festivalinfo import FestivalInfo
 from .festivalnetworks import FestivalNetworks
 from .festivalplaner import FestivalPlaner
 from .festivalsunited import FestivalsUnited
@@ -33,6 +34,7 @@ BAUPLAN = [
     FestivalPlaner,
     Festapp,
     WannaFest,
+    FestivalInfo,
     FestivalFlyer,
     FestivalFinderEu,
     # Weltweit. Sie stehen hinten, weil die deutschsprachigen Quellen die

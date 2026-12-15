@@ -10,14 +10,20 @@ falsch in den Daten.
 
 festivalplaner kam im Dezember 2026 dazu, mit vergangenen Ausgaben unter
 eigener Adresse, leeren Doppeln und Adressen mit zwei Schemata. Die stehen hier,
-bevor sie in den Daten stehen.
+bevor sie in den Daten stehen. Wer zugleich dazukam, aber ruht, bis sein
+Betreiber zustimmt, liest hier trotzdem schon: festivalinfo.
 """
 
+import json
+import re
 from datetime import date
 
 import pytest
 
+from festivalfinder.kern.orte import ist_land
+from festivalfinder.kern.text import valid_band
 from festivalfinder.quellen import alle
+from festivalfinder.quellen.festivalinfo import monate, monatsseite
 from festivalfinder.quellen.festivalticker import bands as ft_bands
 from festivalfinder.quellen.wannafest import land_und_ort
 
@@ -216,6 +222,113 @@ class TestFestivalnetworks:
         netz.seiten["https://festivalnetworks.com/data-api.php?r=festivals"] = roh
         spaet = LESER["festivalnetworks"].sammeldatei(netz, 2099)
         assert all(f.von is None for f in spaet)
+
+
+FI_HEUTE = date(2026, 12, 15)
+
+
+def fi_monate(abweichend: dict[str, str] | None = None) -> dict[str, str]:
+    """Die 13 Monatsseiten ab Dezember 2026: im Dezember die Probe mit vier
+    Datenblättern, sonst leere Seiten."""
+    seiten = {monatsseite(j, m): "<html><body></body></html>" for j, m in monate(FI_HEUTE)}
+    seiten[monatsseite(2026, 12)] = seite("festivalinfo_monat.html.gz")
+    seiten.update(abweichend or {})
+    return seiten
+
+
+def fi_datenblatt(name: str, **mehr: str) -> str:
+    """Ein Datenblatt der Monatsansicht, auf das Nötige gekürzt."""
+    felder = {"@type": "Festival", "name": name, "startDate": "2026-12-12",
+              "url": "https://www.festivalinfo.nl/festival/1/X/2026/",
+              "location": {"@type": "Place", "name": name, "address": {
+                  "addressLocality": "Utrecht", "addressCountry": "NL"}}, **mehr}
+    return f'<script type="application/ld+json">{json.dumps(felder)}</script>'
+
+
+class TestFestivalinfo:
+    """Die Quelle ruht, bis ihr Betreiber zustimmt. Dass sie dann richtig
+    liest, steht trotzdem schon fest."""
+
+    @staticmethod
+    def lesen(netz, seit: int = 2026):
+        return LESER["festivalinfo"].monate_lesen(netz, seit, FI_HEUTE)
+
+    def test_die_monatsansicht(self):
+        funde = {f.name: f for f in self.lesen(StillerAbrufer(fi_monate()))}
+        assert set(funde) == {"Herrie op de Heuvel", "Haagse Popweek", "Zeitgeist",
+                              "Bloed Eosine"}
+        f = funde["Haagse Popweek"]
+        assert (f.von, f.bis) == (date(2026, 12, 5), date(2026, 12, 13))
+        assert (f.stadt, f.land) == ("Den Haag", "NL")
+        assert f.lineup[:2] == ("Pat Smith", "Benito")
+        assert f.preis == "", "Angebote ohne Preis sind keine Preisangabe"
+        assert funde["Zeitgeist"].preis.startswith("ab EUR ")
+        assert funde["Bloed Eosine"].land == "BE"
+
+    def test_jeder_fund_ist_sauber(self):
+        """Was die echten Seiten der übrigen Quellen bestehen müssen
+        (test_korpus.py), gilt auch hier."""
+        for f in self.lesen(StillerAbrufer(fi_monate())):
+            assert f.name == f.name.strip() and not re.search(r"\b20\d\d$", f.name)
+            assert ist_land(f.land) and f.stadt
+            assert f.von and f.bis >= f.von and f.jahr == str(f.von.year)
+            assert all(valid_band(a) for a in f.lineup)
+            assert not f.webseite, "festivalinfo nennt keine offizielle Seite"
+
+    def test_der_festivalname_ist_keine_spielstaette(self):
+        funde = {f.name: f for f in self.lesen(StillerAbrufer(fi_monate()))}
+        assert funde["Herrie op de Heuvel"].ort == ""
+
+    def test_das_jahr_faellt_aus_dem_namen(self):
+        html = fi_datenblatt("Popronde Utrecht 2026")
+        (f,) = self.lesen(StillerAbrufer(fi_monate({monatsseite(2026, 12): html})))
+        assert (f.name, f.ort) == ("Popronde Utrecht", "")
+
+    def test_der_guenstigste_preis(self):
+        html = fi_datenblatt("X", offers=[{"price": "37.50", "priceCurrency": "EUR"},
+                                          {"price": "13.75", "priceCurrency": "EUR"},
+                                          {"priceCurrency": "EUR"}])
+        (f,) = self.lesen(StillerAbrufer(fi_monate({monatsseite(2026, 12): html})))
+        assert f.preis == "ab EUR 13,75"
+
+    def test_abgesagt(self):
+        html = fi_datenblatt("X", eventStatus="https://schema.org/EventCancelled")
+        (f,) = self.lesen(StillerAbrufer(fi_monate({monatsseite(2026, 12): html})))
+        assert f.abgesagt
+
+    def test_dreizehn_monate_ab_dem_laufenden(self):
+        netz = StillerAbrufer(fi_monate())
+        self.lesen(netz)
+        assert netz.gefragt == [monatsseite(j, m) for j, m in monate(FI_HEUTE)]
+        assert (netz.gefragt[0], netz.gefragt[-1]) == \
+            (monatsseite(2026, 12), monatsseite(2027, 12))
+
+    def test_monate_ueber_den_jahreswechsel(self):
+        assert monate(date(2026, 11, 30), 3) == [(2026, 11), (2026, 12), (2027, 1)]
+
+    def test_ein_spaeteres_startjahr(self):
+        netz = StillerAbrufer()
+        self.lesen(netz, seit=2028)
+        assert netz.gefragt == [monatsseite(2028, 1)]
+
+    def test_wer_zwei_monate_dauert_steht_einmal_da(self):
+        doppelt = fi_monate({monatsseite(2027, 1): seite("festivalinfo_monat.html.gz")})
+        assert len(self.lesen(StillerAbrufer(doppelt))) == 4
+
+    def test_ein_fehlender_monat_laesst_den_stand_stehen(self):
+        """Eine Sammelquelle liefert ihre ganze Antwort; fehlte ein Monat, fielen
+        seine Festivals aus dem Bestand, statt dass der letzte Stand einspringt."""
+        seiten = fi_monate()
+        del seiten[monatsseite(2027, 3)]
+        netz = StillerAbrufer(seiten)
+        assert self.lesen(netz) == []
+        assert any("nicht ladbar" in m for m in netz.meldungen)
+
+    def test_ruht_ohne_jede_anfrage(self):
+        netz = StillerAbrufer()
+        assert LESER["festivalinfo"].ruht
+        assert LESER["festivalinfo"].wieder_offen(netz, 2026) is None
+        assert not netz.gefragt
 
 
 def startseite(*orte: str) -> str:
