@@ -11,8 +11,8 @@ falsch in den Daten.
 festivalplaner kam im Dezember 2026 dazu, mit vergangenen Ausgaben unter
 eigener Adresse, leeren Doppeln und Adressen mit zwei Schemata. Die stehen hier,
 bevor sie in den Daten stehen. Wer zugleich dazukam, aber ruht, bis sein
-Betreiber zustimmt, liest hier trotzdem schon: festivalinfo, technoairlines
-und touslesfestivals.
+Betreiber zustimmt, liest hier trotzdem schon: festivalinfo, technoairlines,
+touslesfestivals und thatfestivalsite.
 """
 
 import json
@@ -26,6 +26,8 @@ from festivalfinder.kern.text import valid_band
 from festivalfinder.quellen import alle
 from festivalfinder.quellen.festivalinfo import monate, monatsseite
 from festivalfinder.quellen.festivalticker import bands as ft_bands
+from festivalfinder.quellen.thatfestivalsite import acts as tfs_acts
+from festivalfinder.quellen.thatfestivalsite import seitendaten, tag
 from festivalfinder.quellen.wannafest import land_und_ort
 
 from ..conftest import StillerAbrufer, seite
@@ -481,6 +483,107 @@ class TestTouslesfestivals:
     def test_ruht_ohne_jede_anfrage(self, netz):
         assert LESER["touslesfestivals"].ruht
         assert LESER["touslesfestivals"].wieder_offen(netz, 2026) is None
+        assert not netz.gefragt
+
+
+TFS = "https://www.thatfestivalsite.com"
+
+
+def tfs_seite(**festival) -> str:
+    """Eine Seite von thatfestivalsite: die Daten stehen in `__NEXT_DATA__`."""
+    felder = {"festivalName": "Glastonbury", "location": "Somerset, England",
+              "country": "United Kingdom", "nextDate": "2027-06-22T14:00:00.000Z",
+              "isActive": True, "latitude": 51.159085, "longitude": -2.5834795,
+              "festivalYears": [], **festival}
+    daten = {"props": {"pageProps": {"festival": felder}}}
+    return f'<script id="__NEXT_DATA__" type="application/json">{json.dumps(daten)}</script>'
+
+
+def tfs_ausgabe(beginn: str, ende: str, ort: str, **mehr) -> dict:
+    return {"startDate": beginn, "endDate": ende, "location": f"{ort}, Pilton",
+            "shortLocation": "Pilton", "status": "Active", **mehr}
+
+
+class TestThatfestivalsite:
+    """Ruht, bis der Betreiber zustimmt; gelesen würde dann so."""
+
+    def lesen(self, netz, html: str):
+        return LESER["thatfestivalsite"].lesen(netz, f"{TFS}/festival/Glastonbury", html)
+
+    def test_das_datenblatt(self, netz):
+        f = self.lesen(netz, seite("thatfestivalsite_1.html.gz"))
+        assert f.name == "Clockenflap"
+        assert (f.von, f.bis) == (date(2026, 12, 4), date(2026, 12, 6)), "Sydney, nicht UTC"
+        assert (f.stadt, f.land, f.ort) == ("Hong Kong", "HK", "Central Harbourfront")
+        assert (f.lat, f.lon) == (22.283465724646117, 114.16331641114942)
+        assert f.lineup == (), "für 2026 steht erst das Plakat da"
+
+    @pytest.mark.parametrize("stempel,tag_", [
+        ("2026-12-03T13:00:00.000Z", date(2026, 12, 4)),   # Mitternacht in Sydney, Sommerzeit
+        ("2027-06-22T14:00:00.000Z", date(2027, 6, 23)),   # … und Winterzeit
+        ("2023-06-10T00:00:00.000Z", date(2023, 6, 10)),   # ältere Einträge: Mitternacht UTC
+        (None, None), ("bald", None),
+    ])
+    def test_der_tag_in_sydney(self, stempel, tag_):
+        assert tag(stempel) == tag_
+
+    def test_das_line_up_ohne_abgesagte(self):
+        blatt = seitendaten(seite("thatfestivalsite_1.html.gz"))
+        ausgabe_2025 = blatt["festivalYears"][0]["festivalEvents"][0]
+        assert tfs_acts(ausgabe_2025) == ["Akasaki", "Beth Gibbons", "Chilli Beans."], \
+            "ohne Bitter Tea, abgesagt"
+
+    def test_ohne_kuenstlerseite_zaehlt_der_name_der_zeile(self):
+        ausgabe = {"lineups": [{"status": "Active", "artist": None, "artistName": "Fontaines D.C."},
+                               {"status": "Active", "artist": None, "artistName": None}]}
+        assert tfs_acts(ausgabe) == ["Fontaines D.C."]
+
+    def test_die_naechste_ausgabe(self, netz):
+        jahre = [{"festivalYear": 2025, "festivalEvents": [tfs_ausgabe(
+                     "2025-06-24T14:00:00.000Z", "2025-06-28T14:00:00.000Z", "Worthy Farm")]},
+                 {"festivalYear": 2027, "festivalEvents": [tfs_ausgabe(
+                     "2027-06-22T14:00:00.000Z", "2027-06-26T14:00:00.000Z", "Worthy Farm",
+                     capacity=210000, lineups=[{"status": "Active",
+                                                "artist": {"artistName": "Pulp"}}])]}]
+        f = self.lesen(netz, tfs_seite(festivalYears=jahre))
+        assert (f.von, f.bis) == (date(2027, 6, 23), date(2027, 6, 27))
+        assert (f.stadt, f.ort, f.land) == ("Pilton", "Worthy Farm", "GB")
+        assert (f.besucher, f.lineup) == ("210000", ("Pulp",))
+
+    def test_ohne_passende_ausgabe_zaehlt_das_festival(self, netz):
+        f = self.lesen(netz, tfs_seite())
+        assert (f.von, f.bis, f.stadt, f.ort) == (date(2027, 6, 23), date(2027, 6, 23),
+                                                  "Somerset", "")
+        assert (f.lat, f.lon) == (51.159085, -2.5834795)
+
+    def test_abgesagt(self, netz):
+        jahre = [{"festivalYear": 2027, "festivalEvents": [tfs_ausgabe(
+            "2027-06-22T14:00:00.000Z", "2027-06-26T14:00:00.000Z", "Worthy Farm",
+            status="Cancelled")]}]
+        assert self.lesen(netz, tfs_seite(festivalYears=jahre)).abgesagt
+
+    def test_wer_nicht_mehr_stattfindet_faellt_weg(self, netz):
+        assert self.lesen(netz, tfs_seite(isActive=False)) is None
+
+    def test_eine_seite_ohne_daten(self, netz):
+        assert self.lesen(netz, "<html><body>Wartung</body></html>") is None
+        assert self.lesen(netz, '<script id="__NEXT_DATA__">{kaputt</script>') is None
+
+    def test_die_sitemap_gleich_unter_www(self):
+        sitemap = f"{TFS}/server-sitemap/festivals.xml"
+        netz = StillerAbrufer({sitemap: karte(
+            ("https://thatfestivalsite.com/festival/Clockenflap", "2026-12-15T20:04:23.022Z"),
+            ("https://thatfestivalsite.com/festival/Melt!%20Festival", "2026-12-15T20:04:23.022Z"),
+            ("https://thatfestivalsite.com/article/DRIFT", "2026-12-15T20:04:23.022Z"))})
+        assert LESER["thatfestivalsite"].adressen(netz, 2026) == [
+            f"{TFS}/festival/Clockenflap", f"{TFS}/festival/Melt!%20Festival"]
+        assert netz.gefragt == [sitemap]
+        assert not netz.staende, "jede Adresse trägt den Augenblick, in dem die Sitemap entstand"
+
+    def test_ruht_und_fragt_hoechstens_alle_vier_wochen(self, netz):
+        assert LESER["thatfestivalsite"].ruht
+        assert LESER["thatfestivalsite"].takt_tage >= 28
+        assert LESER["thatfestivalsite"].wieder_offen(netz, 2026) is None
         assert not netz.gefragt
 
 
