@@ -11,7 +11,7 @@ falsch in den Daten.
 festivalplaner kam im Dezember 2026 dazu, mit vergangenen Ausgaben unter
 eigener Adresse, leeren Doppeln und Adressen mit zwei Schemata. Die stehen hier,
 bevor sie in den Daten stehen. Wer zugleich dazukam, aber ruht, bis sein
-Betreiber zustimmt, liest hier trotzdem schon: festivalinfo.
+Betreiber zustimmt, liest hier trotzdem schon: festivalinfo und technoairlines.
 """
 
 import json
@@ -328,6 +328,61 @@ class TestFestivalinfo:
         netz = StillerAbrufer()
         assert LESER["festivalinfo"].ruht
         assert LESER["festivalinfo"].wieder_offen(netz, 2026) is None
+        assert not netz.gefragt
+
+
+TA = "https://www.technoairlines.com/festival/electric-island-toronto-on-canada-2027"
+
+
+def ta_seite(name: str, ort: str = "Toronto, ON", land: str = "Canada", **mehr) -> str:
+    """Ein Datenblatt von technoairlines, wie im Dezember 2026."""
+    felder = {"@context": "https://schema.org", "@type": "MusicEvent", "name": name,
+              "startDate": "2027-08-06", "endDate": "2027-08-07",
+              "location": {"@type": "Place", "name": "Fort York", "address": {
+                  "addressLocality": ort, "addressCountry": land}}, **mehr}
+    return f'<script type="application/ld+json">{json.dumps(felder)}</script>'
+
+
+class TestTechnoairlines:
+    """Ruht, bis der Betreiber zustimmt; gelesen würde dann so."""
+
+    def lesen(self, netz, html: str):
+        return LESER["technoairlines"].lesen(netz, TA, html)
+
+    def test_das_datenblatt(self, netz):
+        f = self.lesen(netz, seite("technoairlines_1.html.gz"))
+        assert f.name == "Electric Island"
+        assert (f.von, f.bis) == (date(2027, 8, 6), date(2027, 8, 7))
+        assert (f.stadt, f.land, f.ort) == ("Toronto", "CA", "Fort York and The Bentway")
+        assert f.webseite == "https://www.electricisland.to/", "nicht der Ticketshop"
+
+    def test_eine_klammer_ohne_ort_bleibt(self, netz):
+        f = self.lesen(netz, ta_seite("Awakenings (Day 1) 2027", "Hilvarenbeek",
+                                      "Netherlands"))
+        assert (f.name, f.land) == ("Awakenings (Day 1)", "NL")
+
+    def test_der_ort_ohne_land_in_der_klammer(self, netz):
+        f = self.lesen(netz, ta_seite("Magic Mountain (Zermatt) 2026", "Zermatt",
+                                      "Switzerland"))
+        assert (f.name, f.stadt, f.land) == ("Magic Mountain", "Zermatt", "CH")
+
+    def test_landesteile_werden_zum_staat(self, netz):
+        f = self.lesen(netz, ta_seite("Riverside (Glasgow, Scotland) 2027", "Glasgow",
+                                      "Scotland"))
+        assert (f.name, f.land) == ("Riverside", "GB")
+
+    def test_die_eigene_seite_ist_nicht_die_offizielle(self, netz):
+        html = ta_seite("X (Toronto, ON, Canada) 2027", organizer={
+            "@type": "Organization", "url": "https://www.technoairlines.com/x"})
+        assert self.lesen(netz, html).webseite == ""
+
+    def test_abgesagt(self, netz):
+        html = ta_seite("X 2027", eventStatus="https://schema.org/EventCancelled")
+        assert self.lesen(netz, html).abgesagt
+
+    def test_ruht_ohne_jede_anfrage(self, netz):
+        assert LESER["technoairlines"].ruht
+        assert LESER["technoairlines"].wieder_offen(netz, 2026) is None
         assert not netz.gefragt
 
 
@@ -734,3 +789,27 @@ class TestStandDerQuellen:
         assert netz.staende == {f"{FP}/hurricane": "2026-10-29T11:27:45.380Z",
                                 f"{FP}/primavera-sound-2027": "2026-10-05T09:12:00.000Z"}
         assert netz.gefragt == ["https://www.festivalplaner.de/sitemap.xml"]
+
+    def test_technoairlines_nur_die_festivalkarten(self):
+        ta = "https://www.technoairlines.com"
+        karte1 = f"{ta}/festival-sitemap1.xml"
+        netz = StillerAbrufer({
+            f"{ta}/sitemap_index.xml": verzeichnis_(
+                (f"{ta}/post-sitemap1.xml", "2026-12-15T11:59:43+00:00"),
+                (karte1, "2026-12-15T09:27:53+00:00"),
+                (f"{ta}/clubs-sitemap1.xml", "2026-12-14T15:55:33+00:00")),
+            karte1: karte(
+                (f"{ta}/techno-festivals", "2026-12-15T09:27:53+00:00"),
+                (f"{ta}/festival/electric-island-toronto-on-canada-2027",
+                 "2026-12-01T10:00:00+00:00"),
+                (f"{ta}/festival/dekmantel-amsterdam-netherlands-2025",
+                 "2025-11-02T10:00:00+00:00"),
+                (f"{ta}/festival/epizode-phu-quoc-vietnam", "2026-10-03T10:00:00+00:00"))})
+        assert LESER["technoairlines"].adressen(netz, 2026) == [
+            f"{ta}/festival/electric-island-toronto-on-canada-2027",
+            f"{ta}/festival/epizode-phu-quoc-vietnam"]
+        assert netz.staende[f"{ta}/festival/electric-island-toronto-on-canada-2027"] == \
+            "2026-12-01T10:00:00+00:00"
+        assert netz.staende[karte1] == "2026-12-15T09:27:53+00:00"
+        # Artikel und Clubs werden nicht geholt
+        assert netz.gefragt == [f"{ta}/sitemap_index.xml", karte1]

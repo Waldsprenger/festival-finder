@@ -23,6 +23,7 @@ from .festivalsunited import FestivalsUnited
 from .festivalticker import Festivalticker
 from .festivism import Festivism
 from .jambase import JamBase
+from .technoairlines import TechnoAirlines
 from .wannafest import WannaFest
 
 #: Alle Quellen in der Reihenfolge ihres Rangs
@@ -40,6 +41,7 @@ BAUPLAN = [
     # Weltweit. Sie stehen hinten, weil die deutschsprachigen Quellen die
     # gewohnte Schreibweise deutscher Festivals führen.
     FestivalAbroad,
+    TechnoAirlines,
     JamBase,
     FestivalNetworks,
     Festivism,
