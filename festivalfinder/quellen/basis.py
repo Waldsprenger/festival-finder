@@ -137,8 +137,9 @@ def erster_link(s, *, ausser: str = "", text: str = "", titel: str = "",
 
 def acts_aus_datenblatt(d: dict) -> list[str]:
     """performer eines schema.org-Blocks: eine Liste, ein einzelnes Objekt
-    oder Text — festapp und festivalinfo schreiben ihr Line-up dorthin."""
-    vertreter = d.get("performer") or []
+    oder Text — festapp und festivalinfo schreiben ihr Line-up dorthin,
+    touslesfestivals unter dem älteren Namen performers."""
+    vertreter = d.get("performer") or d.get("performers") or []
     if not isinstance(vertreter, list):
         vertreter = [vertreter]
     namen = (feld(a.get("name") if isinstance(a, dict) else a) for a in vertreter)

@@ -11,7 +11,8 @@ falsch in den Daten.
 festivalplaner kam im Dezember 2026 dazu, mit vergangenen Ausgaben unter
 eigener Adresse, leeren Doppeln und Adressen mit zwei Schemata. Die stehen hier,
 bevor sie in den Daten stehen. Wer zugleich dazukam, aber ruht, bis sein
-Betreiber zustimmt, liest hier trotzdem schon: festivalinfo und technoairlines.
+Betreiber zustimmt, liest hier trotzdem schon: festivalinfo, technoairlines
+und touslesfestivals.
 """
 
 import json
@@ -383,6 +384,103 @@ class TestTechnoairlines:
     def test_ruht_ohne_jede_anfrage(self, netz):
         assert LESER["technoairlines"].ruht
         assert LESER["technoairlines"].wieder_offen(netz, 2026) is None
+        assert not netz.gefragt
+
+
+TLF = "https://www.touslesfestivals.com"
+
+
+def tlf_agenda(*slugs: str, naechste: int | None = None) -> str:
+    """Eine Agendaseite von touslesfestivals, wie im Dezember 2026: Menü,
+    Einträge und im Kopf der Verweis auf die nächste Seite."""
+    kopf = (f'<link rel="next" href="{TLF}/agenda/liste?page={naechste}">'
+            if naechste else "")
+    menue = "".join(f'<a href="{TLF}/{s}">{s}</a>' for s in ("actualites", "rss", "a-propos"))
+    eintraege = "".join(f'<li class="agenda-full-item"><a href="{TLF}/{s}" '
+                        f'class="agenda-full-link"><div class="event-title">{s}</div></a></li>'
+                        for s in slugs)
+    return f"<html><head>{kopf}</head><body>{menue}<ul>{eintraege}</ul></body></html>"
+
+
+def tlf_seite(**felder) -> str:
+    """Ein Festival-Datenblatt von touslesfestivals."""
+    blatt = {"@context": "https://schema.org", "@type": "Festival",
+             "name": "Festival Panoramas - 2027", "startDate": "2027-04-14T00:00:00+02:00",
+             "endDate": "2027-04-17T00:00:00+02:00", **felder}
+    return f'<script type="application/ld+json">{json.dumps(blatt)}</script>'
+
+
+class TestTouslesfestivals:
+    """Ruht, bis der Betreiber zustimmt; gelesen würde dann so."""
+
+    def lesen(self, netz, html: str):
+        return LESER["touslesfestivals"].lesen(netz, f"{TLF}/festival-panoramas", html)
+
+    def test_das_datenblatt(self, netz):
+        f = self.lesen(netz, seite("touslesfestivals_1.html.gz"))
+        assert f.name == "Festival Panoramas", "ohne „- 2027“"
+        assert (f.von, f.bis) == (date(2027, 4, 14), date(2027, 4, 17))
+        assert (f.stadt, f.plz, f.land) == ("Morlaix", "29600", "FR")
+        assert f.ort == "LANGO - Parc des Expositions"
+        assert (f.lat, f.lon) == (48.585578, -3.791518)
+        assert f.webseite == "http://www.festivalpanoramas.com/"
+        assert f.lineup == ("Asna", "Creeds", "Dj Startup", "Dj Travella")
+
+    def test_ein_termin_ueber_jahre_ist_keiner(self, netz):
+        """„Le Lavoir Electrique" stand vom 5. Juli 2025 bis zum 5. Juli 2028
+        in der Agenda."""
+        f = self.lesen(netz, tlf_seite(name="Le Lavoir Electrique",
+                                       startDate="2025-07-05T00:00:00+02:00",
+                                       endDate="2028-07-05T00:00:00+02:00"))
+        assert (f.name, f.von, f.bis) == ("Le Lavoir Electrique", None, None)
+
+    def test_ein_langer_sommer_bleibt(self, netz):
+        f = self.lesen(netz, tlf_seite(startDate="2027-06-01T00:00:00+02:00",
+                                       endDate="2027-09-15T00:00:00+02:00"))
+        assert (f.von, f.bis) == (date(2027, 6, 1), date(2027, 9, 15))
+
+    def test_die_eigene_seite_ist_nicht_die_offizielle(self, netz):
+        html = tlf_seite(organizer={"@type": "Organization",
+                                    "url": f"{TLF}/festival-panoramas"})
+        assert self.lesen(netz, html).webseite == ""
+
+    def test_abgesagt(self, netz):
+        html = tlf_seite(eventStatus="https://schema.org/EventCancelled")
+        assert self.lesen(netz, html).abgesagt
+
+    def test_die_agenda_bis_zur_letzten_seite(self):
+        netz = StillerAbrufer({
+            f"{TLF}/agenda/liste": tlf_agenda("africolor", "paye-ton-noel", naechste=2),
+            f"{TLF}/agenda/liste?page=2": tlf_agenda("musilac", naechste=3),
+            f"{TLF}/agenda/liste?page=3": tlf_agenda("green-river-valley")})
+        assert LESER["touslesfestivals"].adressen(netz, 2026) == [
+            f"{TLF}/{s}" for s in ("africolor", "green-river-valley", "musilac",
+                                   "paye-ton-noel")], "ohne Menü und Artikel"
+        assert len(netz.gefragt) == 3, "keine Seite hinter der letzten"
+
+    def test_eine_fehlende_seite_beendet_die_runde(self):
+        """Was dahinter stand, hält der letzte Stand."""
+        netz = StillerAbrufer({f"{TLF}/agenda/liste": tlf_agenda("africolor", naechste=2)})
+        assert LESER["touslesfestivals"].adressen(netz, 2026) == [f"{TLF}/africolor"]
+        assert any("nicht ladbar" in m for m in netz.meldungen)
+
+    def test_eine_seite_ohne_eintraege_wird_gemeldet(self):
+        """Dann hat sich eher der Aufbau geändert, als dass die Agenda leer wäre."""
+        netz = StillerAbrufer({f"{TLF}/agenda/liste": tlf_agenda(naechste=2)})
+        assert LESER["touslesfestivals"].adressen(netz, 2026) == []
+        assert any("ohne Festivals" in m for m in netz.meldungen)
+        assert len(netz.gefragt) == 1
+
+    def test_ein_kreis_endet(self):
+        netz = StillerAbrufer({
+            f"{TLF}/agenda/liste": tlf_agenda("africolor", naechste=2),
+            f"{TLF}/agenda/liste?page=2": tlf_agenda("musilac", naechste=2)})
+        assert len(LESER["touslesfestivals"].adressen(netz, 2026)) == 2
+        assert len(netz.gefragt) == 2
+
+    def test_ruht_ohne_jede_anfrage(self, netz):
+        assert LESER["touslesfestivals"].ruht
+        assert LESER["touslesfestivals"].wieder_offen(netz, 2026) is None
         assert not netz.gefragt
 
 
