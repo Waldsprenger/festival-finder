@@ -90,22 +90,42 @@ def test_kein_versprechen_von_nur_dach():
         "der Abschnitt nennt nur die DACH-Postleitzahlen"
 
 
+def laufende_quellen() -> list[str]:
+    """Die Quellen, die mitlaufen. Eine ruhende muss nicht genannt sein: Die
+    vier, die im Dezember 2026 ruhend dazukamen, haben noch nichts geliefert —
+    sie als Datenquelle zu nennen, bevor ihr Betreiber zugestimmt hat, wäre
+    schlicht falsch."""
+    from festivalfinder.quellen import BAUPLAN
+    namen = [b.name for b in BAUPLAN if not b.ruht]
+    assert len(namen) >= 8, f"nur {len(namen)} laufende Quellen erkannt"
+    return namen
+
+
+def fehlende_quellen(text: str) -> list[str]:
+    # "festivalalarm" heisst im Netz "festival-alarm.com", "festapp" "festapp.io"
+    ohne_striche = text.replace("-", "")
+    return [n for n in laufende_quellen() if n not in ohne_striche]
+
+
 def test_die_quellen_der_fussnote_stimmen_mit_dem_scraper_ueberein():
-    """Auf der Seite muss stehen, woher die Daten kommen — alle zwölf.
+    """Auf der Seite muss stehen, woher die Daten kommen — jede Quelle, die
+    mitläuft.
 
     Die Fussnote nannte lange acht, weil die vier weltweiten Quellen
     nachträglich dazukamen und niemand den Text mitzog.
     """
-    from festivalfinder.quellen import BAUPLAN
-    namen = [b.name for b in BAUPLAN]
-    assert len(namen) >= 12, f"nur {len(namen)} Quellen erkannt"
-
     seite = (SITE / "index.html").read_text(encoding="utf-8")
     fuss = seite.split('<p class="src">Festival- und Lineup-Daten', 1)[1].split("</p>", 1)[0]
-    # "festivalalarm" heisst im Netz "festival-alarm.com", "festapp" "festapp.io"
-    ohne_striche = fuss.replace("-", "")
-    fehlen = [n for n in namen if n not in ohne_striche]
-    assert not fehlen, f"in der Fussnote fehlen: {fehlen}"
+    assert not (fehlen := fehlende_quellen(fuss)), f"in der Fussnote fehlen: {fehlen}"
+
+
+def test_das_impressum_nennt_dieselben_quellen():
+    """Das Impressum nannte bis Dezember 2026 nur die ersten acht Quellen —
+    derselbe Fehler wie in der Fussnote, nur dass ihn niemand prüfte."""
+    impressum = (SITE / "impressum.html").read_text(encoding="utf-8")
+    abschnitt = impressum.split("<h2>Datenquellen und Urheberrecht</h2>", 1)[1]
+    abschnitt = abschnitt.split("</p>", 1)[0]
+    assert not (fehlen := fehlende_quellen(abschnitt)), f"im Impressum fehlen: {fehlen}"
 
 
 def test_der_lokale_speicher_steht_im_text():
