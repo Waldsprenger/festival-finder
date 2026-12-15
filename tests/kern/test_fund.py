@@ -1,6 +1,6 @@
 """Der Trichter, durch den jede Quelle geht.
 
-Was hier steht, gilt für alle zwölf — und nirgends sonst. Dazu die Zusage, die
+Was hier steht, gilt für alle Quellen — und nirgends sonst. Dazu die Zusage, die
 ein eingefrorener Datensatz gibt: Ein Tippfehler im Feldnamen fällt sofort auf,
 und nachträglich ändern lässt sich nichts.
 """
@@ -69,6 +69,15 @@ class TestTrichter:
     def test_nullpunkt_ist_keine_koordinate(self):
         f = fund("festivalabroad", "u", "X", land="DE", lat=0.0, lon=0.0)
         assert (f.lat, f.lon) == (None, None)
+
+    @pytest.mark.parametrize("roh", ["https://", "http://", "https:///kontakt", "None"])
+    def test_eine_adresse_ohne_rechner_ist_keine(self, roh):
+        """festivalplaner nennt als offizielle Seite mitunter nur „https://"."""
+        assert fund("festivalplaner", "u", "X", webseite=roh).webseite == ""
+
+    def test_eine_echte_adresse_bleibt(self):
+        f = fund("festivalplaner", "u", "X", webseite="https://www.hurricane.de")
+        assert f.webseite == "https://www.hurricane.de"
 
 
 class TestEingefroren:

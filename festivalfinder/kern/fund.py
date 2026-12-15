@@ -4,7 +4,7 @@ Ein eingefrorener Datensatz mit festen Feldern: Ein Tippfehler im Feldnamen
 wirft sofort, und nach dem Bauen lässt sich nichts mehr heimlich ändern.
 
 `fund()` ist der Trichter, durch den jede Quelle geht. Hier steht, was für alle
-zwölf gilt — und nirgends sonst.
+Quellen gilt — und nirgends sonst.
 """
 
 import re
@@ -99,15 +99,19 @@ def fund(quelle: str, url: str, name: str, *,
 
 
 def adresse(wert: str) -> str:
-    """Eine Adresse, die mit http beginnt — ohne Werbeparameter.
+    """Eine Adresse, die mit http beginnt und einen Rechner nennt — ohne
+    Werbeparameter.
 
     Acht Karten trugen einen Verweis auf „None", weil ein Datenblattfeld null
     hieß. Und wannafest hängt an 1.054 Adressen „?utm_source=wannafest" an.
+    festivalplaner nennt als offizielle Seite mitunter nur „https://".
     """
     wert = (wert or "").strip()
     if not wert.lower().startswith("http"):
         return ""
     teile = urlsplit(wert)
+    if "." not in (teile.hostname or ""):
+        return ""
     if "utm_" not in teile.query:
         return wert
     rest = [(k, v) for k, v in parse_qsl(teile.query, keep_blank_values=True)

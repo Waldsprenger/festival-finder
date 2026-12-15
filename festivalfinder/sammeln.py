@@ -1,4 +1,4 @@
-"""Der Sammellauf: zwölf Quellen abklappern und zu einem Bestand bündeln.
+"""Der Sammellauf: alle Quellen abklappern und zu einem Bestand bündeln.
 
 Hier steht die Reihenfolge des Ganzen, nicht die Kunst des Einzelnen: Wie eine
 Quelle ihre Seiten findet, steht in `quellen/`, wie aus Funden ein Festival

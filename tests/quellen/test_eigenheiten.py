@@ -7,6 +7,10 @@ festivalticker reiht Bandnamen ohne Trennzeichen; festivalhopper stellt einen
 Ticketkasten hinter den Preis; festivalfinder.eu nennt mehrere Spielorte und
 bei eintägigen Festivals nur einen Tag. Jede dieser Eigenheiten stand einmal
 falsch in den Daten.
+
+festivalplaner kam im Dezember 2026 dazu, mit vergangenen Ausgaben unter
+eigener Adresse, leeren Doppeln und Adressen mit zwei Schemata. Die stehen hier,
+bevor sie in den Daten stehen.
 """
 
 from datetime import date
@@ -343,6 +347,81 @@ class TestFestivalhopper:
         assert self.preis(netz, "das Festival ist kostenlos !") == "Kostenlos"
 
 
+FP = "https://www.festivalplaner.de/festivals"
+
+
+def fp_seite(datenblatt: str, kaesten: str = "") -> str:
+    """Eine Festivalseite von festivalplaner.de, im Aufbau vom Dezember 2026."""
+    return ('<html><body><main><script type="application/ld+json">'
+            f'{{"@context":"https://schema.org","@type":"MusicEvent",{datenblatt}}}'
+            f'</script><div class="facts-location-row">{kaesten}</div></main></body></html>')
+
+
+def fp_website(eintrag: str) -> str:
+    """Der Kasten „Location" mit nichts als der offiziellen Seite."""
+    return (f'<div class="location-box"><dl><dt>Website</dt><dd>{eintrag}</dd></dl></div>')
+
+
+#: Ein Datenblatt mit Termin und Ort, wie das der Seite enzland-festival
+FP_ENZLAND = ('"name":"Enzland Festival 2027","startDate":"2027-06-25",'
+              '"endDate":"2027-06-26","location":{"@type":"Place","name":"Mühlacker",'
+              '"address":{"addressLocality":"Mühlacker","addressCountry":"Deutschland"}}')
+
+
+class TestFestivalplaner:
+    def lesen(self, netz, html: str, pfad: str = "enzland-festival"):
+        return LESER["festivalplaner"].lesen(netz, f"{FP}/{pfad}", html)
+
+    def test_datenblatt_und_kaesten(self, netz):
+        f = self.lesen(netz, seite("festivalplaner_1.html.gz"), "hurricane")
+        assert f.name == "Hurricane"
+        assert (f.von, f.bis) == (date(2027, 6, 18), date(2027, 6, 20))
+        assert (f.stadt, f.land) == ("Scheeßel", "DE")
+        assert (f.preis, f.besucher) == ("199 Euro", "78001")
+        assert f.webseite == "https://www.hurricane.de"
+        assert f.lineup[:2] == ("Muse", "Phoebe Bridgers") and len(f.lineup) > 40
+
+    def test_ausland_mit_ungefaehrem_preis(self, netz):
+        f = self.lesen(netz, seite("festivalplaner_2.html.gz"), "roskilde")
+        assert (f.name, f.stadt, f.land) == ("Roskilde", "Roskilde", "DK")
+        assert (f.preis, f.besucher) == ("ca. 348 Euro", "100000")
+
+    def test_jedes_jahr_faellt_aus_dem_namen(self, netz):
+        """So steht es im Datenblatt der Seite lowlands-2016."""
+        f = self.lesen(netz, fp_seite(
+            '"name":"Lowlands 2016 2016","startDate":"2016-08-19","location":'
+            '{"address":{"addressLocality":"Biddinghuisen","addressCountry":"Niederlande"}}'),
+            "lowlands-2016")
+        assert (f.name, f.land) == ("Lowlands", "NL")
+
+    def test_ein_leeres_geruest_ist_kein_festival(self, netz):
+        """hurricane-2 trägt nur Name und Land: ein Doppel aus dem Massenimport,
+        das sonst als zweites, termin- und ortloses Hurricane dastünde."""
+        html = fp_seite('"name":"Hurricane","location":{"address":'
+                        '{"addressCountry":"Deutschland"}}')
+        assert self.lesen(netz, html, "hurricane-2") is None
+
+    def test_doppeltes_schema_in_der_webseite(self, netz):
+        f = self.lesen(netz, fp_seite(FP_ENZLAND, fp_website(
+            '<a href="https://https://www.enzland.de/">https://www.enzland.de</a>')))
+        assert f.webseite == "https://www.enzland.de/"
+
+    def test_adresse_ohne_schema(self, netz):
+        f = self.lesen(netz, fp_seite(FP_ENZLAND, fp_website("www.enzland.de")))
+        assert f.webseite == "https://www.enzland.de"
+
+    def test_ohne_kaesten_genuegt_das_datenblatt(self, netz):
+        f = self.lesen(netz, fp_seite(FP_ENZLAND))
+        assert (f.name, f.von, f.stadt, f.land) == \
+            ("Enzland Festival", date(2027, 6, 25), "Mühlacker", "DE")
+        assert not (f.preis or f.webseite or f.lineup)
+
+    def test_abgesagt(self, netz):
+        f = self.lesen(netz, fp_seite(
+            FP_ENZLAND + ',"eventStatus":"https://schema.org/EventCancelled"'))
+        assert f.abgesagt
+
+
 FF_SEITE = "https://www.festivalfinder.eu/find-festival-organisations/mooi-weer-spelen"
 
 
@@ -525,3 +604,20 @@ class TestStandDerQuellen:
             staende.append(netz.staende[
                 "https://www.festivalfinder.eu/find-festival-organisations/amok"])
         assert staende[0] != staende[1]
+
+    def test_festivalplaner_unter_www_und_ohne_altlasten(self):
+        """Die Sitemap nennt die Seiten ohne „www." — jede Anfrage dorthin
+        würde umgeleitet. Vergangene Ausgaben mit eigener Seite und
+        Testeinträge werden gar nicht erst geholt."""
+        alt = "https://festivalplaner.de"
+        netz = StillerAbrufer({"https://www.festivalplaner.de/sitemap.xml": karte(
+            (f"{alt}/festivals/hurricane", "2026-10-29T11:27:45.380Z"),
+            (f"{alt}/festivals/primavera-sound-2027", "2026-10-05T09:12:00.000Z"),
+            (f"{alt}/festivals/lowlands-2016", "2026-05-28T12:29:14.430Z"),
+            (f"{alt}/festivals/test-festival-002", "2026-05-28T12:29:14.430Z"),
+            (f"{alt}/news/hurricane-2027", "2026-12-01T08:00:00.000Z"))})
+        assert LESER["festivalplaner"].adressen(netz, 2026) == [
+            f"{FP}/hurricane", f"{FP}/primavera-sound-2027"]
+        assert netz.staende == {f"{FP}/hurricane": "2026-10-29T11:27:45.380Z",
+                                f"{FP}/primavera-sound-2027": "2026-10-05T09:12:00.000Z"}
+        assert netz.gefragt == ["https://www.festivalplaner.de/sitemap.xml"]

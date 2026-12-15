@@ -1,4 +1,4 @@
-"""Die zwölf Verzeichnisse — und die Reihenfolge, in der sie zählen.
+"""Die Verzeichnisse — und die Reihenfolge, in der sie zählen.
 
 Die Reihenfolge ist keine Geschmackssache: Sie entscheidet beim Zusammenführen,
 wessen Schreibweise gewinnt. Vorn stehen die gepflegten deutschsprachigen
@@ -17,6 +17,7 @@ from .festivalfinder_eu import FestivalFinderEu
 from .festivalflyer import FestivalFlyer
 from .festivalhopper import FestivalHopper
 from .festivalnetworks import FestivalNetworks
+from .festivalplaner import FestivalPlaner
 from .festivalsunited import FestivalsUnited
 from .festivalticker import Festivalticker
 from .festivism import Festivism
@@ -29,6 +30,7 @@ BAUPLAN = [
     FestivalsUnited,
     FestivalAlarm,
     FestivalHopper,
+    FestivalPlaner,
     Festapp,
     WannaFest,
     FestivalFlyer,

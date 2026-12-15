@@ -1,4 +1,4 @@
-"""Was alle zwölf Verzeichnisse gemeinsam haben.
+"""Was alle Verzeichnisse gemeinsam haben.
 
 Eine Quelle beantwortet zwei Fragen: Wie komme ich an ihre Detailseiten, und
 wie lese ich eine davon? Was sie unterscheidet, steht in ihrer eigenen Datei;

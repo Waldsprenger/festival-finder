@@ -54,6 +54,16 @@
   "quelle": "festivalhopper",
   "url": "https://www.festivalhopper.de/festival/summer-breeze-2026"
  },
+ "festivalplaner_1.html.gz": {
+  "festival": "Hurricane",
+  "quelle": "festivalplaner",
+  "url": "https://www.festivalplaner.de/festivals/hurricane"
+ },
+ "festivalplaner_2.html.gz": {
+  "festival": "Roskilde",
+  "quelle": "festivalplaner",
+  "url": "https://www.festivalplaner.de/festivals/roskilde"
+ },
  "festivalsunited_1.html.gz": {
   "festival": "Reeperbahn Festival",
   "quelle": "festivalsunited",

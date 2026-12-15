@@ -1,6 +1,6 @@
 # Festival-Übersicht weltweit
 
-Zwölf Festivalverzeichnisse, zu einem weltweiten Bestand zusammengeführt, plus
+Dreizehn Festivalverzeichnisse, zu einem weltweiten Bestand zusammengeführt, plus
 eine statische Webseite, die daraus Schritt für Schritt nach Ort, Zeitraum,
 Entfernung, Preis, Bands und Genre filtert. Ein Datenlauf hält beides aktuell,
 ohne dass ein Rechner dafür laufen muss.
@@ -9,7 +9,7 @@ ohne dass ein Rechner dafür laufen muss.
 als einer Quelle · [Änderungshistorie](https://github.com/Waldsprenger/festival-finder/commits/main)
 
 ```
-   zwölf Quellen
+   dreizehn Quellen
         │  quellen/          je Quelle eine Datei: Adressen finden, Seite lesen
         ▼
    24.231 Funde              Fund: eingefrorener Datensatz mit festen Feldern
@@ -44,11 +44,12 @@ nichts voneinander.
 | `festivalfinder/netz/robots.py` | robots.txt lesen, wie RFC 9309 es vorschreibt |
 | `festivalfinder/netz/lesen.py` | Elementbaum, Sitemap, Datenblatt (schema.org) |
 | **`quellen/`** | **eine Datei je Verzeichnis** |
-| `festivalfinder/quellen/basis.py` | was alle zwölf gemeinsam haben |
+| `festivalfinder/quellen/basis.py` | was alle Quellen gemeinsam haben |
 | `festivalfinder/quellen/festivalticker.py` | dichteste Abdeckung für Deutschland |
 | `festivalfinder/quellen/festivalsunited.py` | Lineups, Preise, Datenblatt je Seite |
 | `festivalfinder/quellen/festivalalarm.py` | Spielstätte, Besucherzahl, Preise |
 | `festivalfinder/quellen/festivalhopper.py` | deutschsprachig, Lineups als Verweise |
+| `festivalfinder/quellen/festivalplaner.py` | Deutschland und Nachbarn, mit Preis, Kapazität und Line-up |
 | `festivalfinder/quellen/festapp.py` | Frankreich, Italien, Spanien |
 | `festivalfinder/quellen/wannafest.py` | Elektronisches, Benelux |
 | `festivalfinder/quellen/festivalflyer.py` | Großbritannien und Irland |
@@ -154,7 +155,7 @@ regelmäßigen Lauf, sie liegt fertig im Projekt.
 Die Webseite braucht keinen Server; `site/index.html` lässt sich per
 Doppelklick öffnen.
 
-## Die zwölf Quellen
+## Die Quellen
 
 | Quelle | Weg zu den Adressen | Seiten | Einträge |
 |---|---|---:|---:|
@@ -162,6 +163,7 @@ Doppelklick öffnen.
 | festivalsunited.com | Sitemap je Jahrgang **und** alle Länderseiten | 3.235 | 2.755 |
 | festivalabroad.com | Sitemap; Titel, wo das Datenblatt fehlt | 3.261 | 3.223 |
 | festapp.io | Sitemaps der Festivals und der einzelnen Ausgaben | 2.977 | 1.104 |
+| festivalplaner.de | Sitemap, ohne vergangene Ausgaben und Testeinträge; seit Dezember 2026 | 2.667 | – |
 | jambase.com | 131 Monatssitemaps, Jahrgang steht in der Adresse; ruht seit Dezember 2026 | 2.348 | 1.396 |
 | wannafest.com | `sitemaps/festivals-1.xml` | 2.113 | 1.072 |
 | festivalfinder.eu | Trefferliste der European Festivals Association, geblättert | 2.072 | 413 |
@@ -238,6 +240,13 @@ Abschnitts in [quellen/](festivalfinder/quellen/). Drei Beispiele:
   Ausgabe, und nennt deshalb nie ein Datum. Seine 17 Veranstaltungen im Land
   „XW" sind Konzerte in Minecraft und Roblox — die gibt es wirklich, hinfahren
   kann man nicht.
+- **festivalplaner** stammt zu neun Zehnteln aus einem Massenimport vom Mai
+  2026. Darunter sind vergangene Ausgaben mit eigener Seite („lowlands-2016",
+  348 Seiten, die der Lauf gar nicht erst holt), ein Testeintrag und leere
+  Doppel wie „hurricane-2", das nur Name und Land trägt. Was weder Termin noch
+  Ort nennt, wird übergangen. Die Sitemap nennt die Seiten ohne „www."; der
+  Lauf fragt gleich unter der Adresse, auf die sonst jede Anfrage umgeleitet
+  würde.
 
 **Nicht erfasst** — geprüft wurden neunzehn weitere Adressen, jede mit
 robots.txt und einem Blick auf ihren Aufbau:
@@ -466,7 +475,7 @@ sie wegen eines Server- oder Leitungsfehlers nicht zu bekommen, wird nach RFC
 9309 gar nichts gefragt; gibt es keine, ist alles erlaubt. Gelesen wird sie
 mit einem eigenen Leser (`netz/robots.py`): Pythons `urllib.robotparser` kennt
 weder `*` noch `$` und nimmt die erste passende Regel statt der längsten. Stand
-Dezember 2026 verbietet keine der zwölf Quellen eine Seite, die der Lauf liest.
+Dezember 2026 verbietet keine der Quellen eine Seite, die der Lauf liest.
 Nicht gefragt wird sie für die Datendateien von GeoNames und Natural Earth und
 für Nominatim. Deren robots.txt hält Suchmaschinen fern; wie die Dienste
 genutzt werden dürfen, regeln ihre Nutzungsbedingungen, und an die hält sich
@@ -1034,7 +1043,7 @@ die Frist von vier Stunden sorgt dafür, dass er fertig wird: Danach wird nichts
 mehr abgerufen, und was fehlt, ergänzt der letzte gute Stand jeder Quelle.
 
 Ein Push ändert Code, keine Termine — deshalb wird dabei nicht gesammelt. Das
-erspart den zwölf Quellen einen Abruf je Commit; die Seite ist trotzdem gleich
+erspart den Quellen einen Abruf je Commit; die Seite ist trotzdem gleich
 nach dem Push auf dem neuen Stand. Möglich ist das, weil ein Sammellauf genau
 ein Ergebnis hinterlässt — `data/festivals.json` — und alles Weitere daraus
 abgeleitet wird: `data.js`, `geo.js`, `orte.js`, `plz.js`, die Einzelseite.
@@ -1184,7 +1193,7 @@ Mindestabstand, bevor es so weit kommt.
 pip install pytest pyflakes && python -m pytest tests -q
 ```
 
-981 Tests in rund 15 Sekunden, ohne Netz und ohne Datenbestand. Sie halten
+1.018 Tests in rund 15 Sekunden, ohne Netz und ohne Datenbestand. Sie halten
 fest, warum die Regeln so aussehen, wie sie aussehen — fast jeder Fall stand
 einmal falsch in den Daten:
 
@@ -1208,7 +1217,7 @@ einmal falsch in den Daten:
 | `tests/ausgabe/test_verorten.py` | vier Ränge auf dem Weg zur Koordinate |
 | `tests/seite/test_sprachdatei.py` | Anführungszeichen, dreizehn Sprachen, Platzhalter, Schlüssel |
 | `tests/seite/test_aufbau.py` | Kette, Felder, Sortierung, Karte, Module, Faltung |
-| `tests/seite/test_rechtstexte.py` | Datenschutz und Fußnote gegen die Daten, die es wirklich gibt |
+| `tests/seite/test_rechtstexte.py` | Datenschutz, Fußnote und Impressum gegen die Daten, die es wirklich gibt |
 | `tests/test_sammeln.py` | der Ablauf des Laufs: alle Quellen zugleich, Parsefehler, Schweigen, Zwischenspeicher, letzter guter Stand, Takt |
 | `tests/test_pruefung.py` | Selbstprüfung, Einbruchsmeldung, Schranke vor dem Veröffentlichen |
 | `tests/test_werkzeug.py` | Preisgeschichte und der Stand je Quelle |
@@ -1253,10 +1262,10 @@ und Buenos Aires, ein Jahrgang 2027 mit Termin im August 2026, eine
 Besucherzahl mit 66 Stellen, „Pop Punk" als Preis, eine doppelte Nachtwacht.
 Was die Prüfung findet, steht am Ende des Laufs im Protokoll.
 
-### Die Prüfstelle für alle zwölf
+### Die Prüfstelle für alle Quellen
 
 Jeder Fund geht durch `datensatz()` — und damit durch dieselbe Plausibilitäts-
-prüfung. Das ist Absicht: Was zwölf Leser einzeln beachten müssten, beachtet
+prüfung. Das ist Absicht: Was jeder Leser einzeln beachten müsste, beachtet
 keiner zuverlässig.
 
 | Feld | Regel | Anlass |
@@ -1267,6 +1276,7 @@ keiner zuverlässig.
 | Ort | Postleitzahl gehört ins eigene Feld | „104 45 Athen" fand keine Karte |
 | Spielstätte | keine Knopfbeschriftung | „Tickets Ticket" stand auf acht Karten |
 | Koordinate | auf der Erde, nicht bei null Grad null | Buenos Aires für Lugano; 0/0 heißt „Feld leer" |
+| Webseite | beginnt mit http und nennt einen Rechner | festivalplaner nannte als offizielle Seite nur „https://" |
 
 **Was die Prüfung ans Licht brachte:** `Besucher:[^0-9]*([\d.]+)` sprang über
 ganze Absätze hinweg und holte die nächste Ziffer irgendwo auf der Seite. Auf
@@ -1488,7 +1498,7 @@ Dazu vier Fehler in den Daten:
   Termin findet er über Ort und Namen zu dem, den fünf andere Quellen auf den
   4. bis 6. Juni datieren. Vier weitere Funde hatten denselben Widerspruch,
   nur fiel er unter dem Termin anderer Quellen nicht auf.
-* **festivalflyer** liefert nichts mehr und ruht (siehe „Die zwölf Quellen").
+* **festivalflyer** liefert nichts mehr und ruht (siehe „Die Quellen").
 
 Beim Messen fiel noch Rechenzeit ab: Das Zusammenführen dauerte 15 Sekunden,
 davon zwei Drittel für `fold` — 1,2 Millionen Aufrufe für 126.000 verschiedene
@@ -1544,7 +1554,7 @@ und ohne Befund:
 | Frage | Messung |
 |---|---|
 | Verlieren vier Fäden Meldungen? | 4 × 500 Einträge → genau 2.000 |
-| Merkt der Wächter einen Einbruch? | halbe Ausbeute → alle zwölf Quellen gemeldet |
+| Merkt der Wächter einen Einbruch? | halbe Ausbeute → alle Quellen gemeldet |
 | Übersteht der Lauf eine kaputte Sammeldatei? | keine Antwort und ungültiges JSON → 0 Datensätze, kein Absturz |
 | Verschieben Zeitzonen den Tag? | festapp schreibt UTC-Abendzeiten, der Leser nimmt das Hauptdatenblatt — „ArtikFest 19.–21. Feb" stimmt |
 | Stimmen Entfernungen über die Datumsgrenze? | Suva–Honolulu 5.090 km, Auckland–Santiago 9.670 km |
@@ -1631,5 +1641,5 @@ Ortskoordinaten von [OpenStreetMap](https://www.openstreetmap.org/copyright)
 (ODbL), Orts- und Postleitzahlenverzeichnis von
 [GeoNames](https://www.geonames.org) (CC BY 4.0), Landesgrenzen von
 [Natural Earth](https://www.naturalearthdata.com) (gemeinfrei), Schrift Anton
-(SIL Open Font License 1.1). Festival- und Lineup-Daten stammen von den zwölf
-oben genannten Verzeichnissen.
+(SIL Open Font License 1.1). Festival- und Lineup-Daten stammen von den oben
+genannten Verzeichnissen.
