@@ -1,6 +1,6 @@
 # Festival-Übersicht weltweit
 
-Vierzehn Festivalverzeichnisse, zu einem weltweiten Bestand zusammengeführt, plus
+Fünfzehn Festivalverzeichnisse, zu einem weltweiten Bestand zusammengeführt, plus
 eine statische Webseite, die daraus Schritt für Schritt nach Ort, Zeitraum,
 Entfernung, Preis, Bands und Genre filtert. Ein Datenlauf hält beides aktuell,
 ohne dass ein Rechner dafür laufen muss.
@@ -9,7 +9,7 @@ ohne dass ein Rechner dafür laufen muss.
 als einer Quelle · [Änderungshistorie](https://github.com/Waldsprenger/festival-finder/commits/main)
 
 ```
-   vierzehn Quellen
+   fünfzehn Quellen
         │  quellen/          je Quelle eine Datei: Adressen finden, Seite lesen
         ▼
    24.231 Funde              Fund: eingefrorener Datensatz mit festen Feldern
@@ -56,6 +56,7 @@ nichts voneinander.
 | `festivalfinder/quellen/festivalflyer.py` | Großbritannien und Irland |
 | `festivalfinder/quellen/festivalfinder_eu.py` | Klassik, Theater, Osteuropa |
 | `festivalfinder/quellen/festivalabroad.py` | weltweit, mit Koordinaten und Genres |
+| `festivalfinder/quellen/technoairlines.py` | Techno und Elektro weltweit; ruht bis zur Zustimmung |
 | `festivalfinder/quellen/jambase.py` | Nordamerika, mit vollen Lineups |
 | `festivalfinder/quellen/festivalnetworks.py` | 624 Festivals in einer Datei |
 | `festivalfinder/quellen/festivism.py` | Nachschlagewerk ohne Termine |
@@ -174,6 +175,7 @@ Doppelklick öffnen.
 | festivalnetworks.com | **eine** JSON-Datei hinter ihrer Karte; ruht seit Oktober 2026 | 1 | 616 |
 | festivalflyer.com | die Startseite, mehr ist nicht erreichbar; ruht seit Oktober 2026 | 12 | 1 |
 | festivalinfo.nl | 13 Monatsseiten, je Festival ein Datenblatt; ruht bis zur Zustimmung | 13 | – |
+| technoairlines.com | Festivalkarten der Sitemap, Jahrgang steht in der Adresse; ruht bis zur Zustimmung | 892 | – |
 
 Die zweiten Wege sind nachgemessen, nicht geraten: Über die Länderseiten von
 festivalsunited sind 30 Detailseiten erreichbar, die in der Sitemap fehlen —
@@ -217,13 +219,21 @@ Anfrage, auch keine Prüfung. Was nur jambase kannte, fehlt seither im Bestand,
 vor allem Festivals in den USA. Die Schranke vor dem Veröffentlichen hält das
 nicht für einen Einbruch (siehe „Erst prüfen, dann veröffentlichen").
 
-Von Anfang an ruht **festivalinfo.nl**, die Festivalagenda der Niederlande und
-Belgiens. Ihr Urheberrechtshinweis verlangt für jede Vervielfältigung eine
-vorherige Zustimmung. Der Leser ist trotzdem fertig und geprüft: Er liest die
-Monatsansicht, die jeden Monat ganz zeigt (Juli 2026: 257 Festivals auf einer
-Seite) — 13 Anfragen je Lauf statt rund 2.000. Bis der Betreiber zustimmt,
-bekommt die Quelle keine einzige Anfrage. Stimmt er zu, genügt es, `ruht` zu
-leeren und sie in Fußnote und Impressum aufzunehmen; beides prüfen die Tests.
+Von Anfang an ruhen die Quellen, die im Dezember 2026 dazukamen und deren
+Bedingungen für jede Nutzung eine vorherige Zustimmung verlangen. Ihre Leser
+sind trotzdem fertig und geprüft; bis ein Betreiber zustimmt, bekommt seine
+Quelle keine einzige Anfrage. Stimmt er zu, genügt es, `ruht` zu leeren und
+die Quelle in Fußnote und Impressum aufzunehmen — beides prüfen die Tests.
+
+- **festivalinfo.nl**, die Festivalagenda der Niederlande und Belgiens: Der
+  Urheberrechtshinweis verlangt für jede Vervielfältigung eine vorherige
+  Zustimmung. Gelesen würde die Monatsansicht, die jeden Monat ganz zeigt
+  (Juli 2026: 257 Festivals auf einer Seite) — 13 Anfragen je Lauf statt rund
+  2.000.
+- **technoairlines.com**, rund 900 Techno- und Elektrofestivals weltweit, mit
+  Spielstätte und offizieller Seite: Die Bedingungen verbieten jede Nutzung
+  ohne vorherige schriftliche Erlaubnis. Gelesen würden die Festivalkarten der
+  Sitemap samt `lastmod` — wichtig, weil jede Seite eine halbe Megabyte wiegt.
 
 Was jede Quelle beiträgt und wo ihre Fallen liegen, steht im Kopf ihres
 Abschnitts in [quellen/](festivalfinder/quellen/). Drei Beispiele:
@@ -1203,7 +1213,7 @@ Mindestabstand, bevor es so weit kommt.
 pip install pytest pyflakes && python -m pytest tests -q
 ```
 
-1.030 Tests in rund 15 Sekunden, ohne Netz und ohne Datenbestand. Sie halten
+1.053 Tests in rund 15 Sekunden, ohne Netz und ohne Datenbestand. Sie halten
 fest, warum die Regeln so aussehen, wie sie aussehen — fast jeder Fall stand
 einmal falsch in den Daten:
 

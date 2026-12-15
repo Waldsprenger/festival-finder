@@ -64,6 +64,9 @@ NAMEN_HAND = {
     "bulgaria": "BG", "slovenia": "SI", "albania": "AL", "estonia": "EE",
     "latvia": "LV", "lithuania": "LT", "faroe islands": "FO",
     "north macedonia": "MK", "bosnia and herzegovina": "BA",
+    # … und aus technoairlines: Landesteile, Kurzformen, neue Namen
+    "scotland": "GB", "northern ireland": "GB", "türkiye": "TR", "turkiye": "TR",
+    "uae": "AE", "macedonia": "MK",
     # Die Welt jenseits Europas, soweit die Quellen sie deutsch schreiben
     "usa": "US", "vereinigte staaten": "US", "vereinigte staaten von amerika": "US",
     "kanada": "CA", "mexiko": "MX", "brasilien": "BR", "argentinien": "AR",
