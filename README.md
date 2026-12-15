@@ -1,6 +1,6 @@
 # Festival-Übersicht weltweit
 
-Dreizehn Festivalverzeichnisse, zu einem weltweiten Bestand zusammengeführt, plus
+Vierzehn Festivalverzeichnisse, zu einem weltweiten Bestand zusammengeführt, plus
 eine statische Webseite, die daraus Schritt für Schritt nach Ort, Zeitraum,
 Entfernung, Preis, Bands und Genre filtert. Ein Datenlauf hält beides aktuell,
 ohne dass ein Rechner dafür laufen muss.
@@ -9,7 +9,7 @@ ohne dass ein Rechner dafür laufen muss.
 als einer Quelle · [Änderungshistorie](https://github.com/Waldsprenger/festival-finder/commits/main)
 
 ```
-   dreizehn Quellen
+   vierzehn Quellen
         │  quellen/          je Quelle eine Datei: Adressen finden, Seite lesen
         ▼
    24.231 Funde              Fund: eingefrorener Datensatz mit festen Feldern
@@ -52,6 +52,7 @@ nichts voneinander.
 | `festivalfinder/quellen/festivalplaner.py` | Deutschland und Nachbarn, mit Preis, Kapazität und Line-up |
 | `festivalfinder/quellen/festapp.py` | Frankreich, Italien, Spanien |
 | `festivalfinder/quellen/wannafest.py` | Elektronisches, Benelux |
+| `festivalfinder/quellen/festivalinfo.py` | Niederlande und Belgien, aus der Monatsansicht; ruht bis zur Zustimmung |
 | `festivalfinder/quellen/festivalflyer.py` | Großbritannien und Irland |
 | `festivalfinder/quellen/festivalfinder_eu.py` | Klassik, Theater, Osteuropa |
 | `festivalfinder/quellen/festivalabroad.py` | weltweit, mit Koordinaten und Genres |
@@ -172,6 +173,7 @@ Doppelklick öffnen.
 | festivalhopper.de | `sitemap-festivals.xml`, Jahrgang steht in der Adresse | 746 | 705 |
 | festivalnetworks.com | **eine** JSON-Datei hinter ihrer Karte; ruht seit Oktober 2026 | 1 | 616 |
 | festivalflyer.com | die Startseite, mehr ist nicht erreichbar; ruht seit Oktober 2026 | 12 | 1 |
+| festivalinfo.nl | 13 Monatsseiten, je Festival ein Datenblatt; ruht bis zur Zustimmung | 13 | – |
 
 Die zweiten Wege sind nachgemessen, nicht geraten: Über die Länderseiten von
 festivalsunited sind 30 Detailseiten erreichbar, die in der Sitemap fehlen —
@@ -214,6 +216,14 @@ eigene Schnittstelle. Wie bei festivalnetworks gibt es ohne Erlaubnis keine
 Anfrage, auch keine Prüfung. Was nur jambase kannte, fehlt seither im Bestand,
 vor allem Festivals in den USA. Die Schranke vor dem Veröffentlichen hält das
 nicht für einen Einbruch (siehe „Erst prüfen, dann veröffentlichen").
+
+Von Anfang an ruht **festivalinfo.nl**, die Festivalagenda der Niederlande und
+Belgiens. Ihr Urheberrechtshinweis verlangt für jede Vervielfältigung eine
+vorherige Zustimmung. Der Leser ist trotzdem fertig und geprüft: Er liest die
+Monatsansicht, die jeden Monat ganz zeigt (Juli 2026: 257 Festivals auf einer
+Seite) — 13 Anfragen je Lauf statt rund 2.000. Bis der Betreiber zustimmt,
+bekommt die Quelle keine einzige Anfrage. Stimmt er zu, genügt es, `ruht` zu
+leeren und sie in Fußnote und Impressum aufzunehmen; beides prüfen die Tests.
 
 Was jede Quelle beiträgt und wo ihre Fallen liegen, steht im Kopf ihres
 Abschnitts in [quellen/](festivalfinder/quellen/). Drei Beispiele:
@@ -1193,7 +1203,7 @@ Mindestabstand, bevor es so weit kommt.
 pip install pytest pyflakes && python -m pytest tests -q
 ```
 
-1.018 Tests in rund 15 Sekunden, ohne Netz und ohne Datenbestand. Sie halten
+1.030 Tests in rund 15 Sekunden, ohne Netz und ohne Datenbestand. Sie halten
 fest, warum die Regeln so aussehen, wie sie aussehen — fast jeder Fall stand
 einmal falsch in den Daten:
 

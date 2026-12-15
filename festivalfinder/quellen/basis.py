@@ -8,7 +8,7 @@ was mehrere gleich tun, steht hier.
 import re
 
 from ..kern.fund import Fund
-from ..kern.text import PLZ_VORN, clean
+from ..kern.text import PLZ_VORN, clean, feld, valid_band
 from ..netz import Abrufer
 
 
@@ -133,3 +133,13 @@ def erster_link(s, *, ausser: str = "", text: str = "", titel: str = "",
             continue
         return ziel
     return ""
+
+
+def acts_aus_datenblatt(d: dict) -> list[str]:
+    """performer eines schema.org-Blocks: eine Liste, ein einzelnes Objekt
+    oder Text — festapp und festivalinfo schreiben ihr Line-up dorthin."""
+    vertreter = d.get("performer") or []
+    if not isinstance(vertreter, list):
+        vertreter = [vertreter]
+    namen = (feld(a.get("name") if isinstance(a, dict) else a) for a in vertreter)
+    return [n for n in namen if valid_band(n)]

@@ -10,9 +10,9 @@ from ..kern import zeit
 from ..kern.fund import Fund, fund
 from ..kern.geld import betrag
 from ..kern.orte import ist_land, land_code
-from ..kern.text import feld, fold, valid_band
+from ..kern.text import feld, fold
 from ..netz import Abrufer, erstes_objekt, json_ld_events, sitemap_adressen
-from .basis import Quelle, jahr_aus, ohne_jahr, ort_aus_anschrift
+from .basis import Quelle, acts_aus_datenblatt, jahr_aus, ohne_jahr, ort_aus_anschrift
 
 FP = "https://festapp.io"
 _DETAIL = re.compile(r"https://festapp\.io/festivals/[a-z0-9\-]+(?:/(\d{4}))?")
@@ -36,12 +36,6 @@ def ort_aus(name_im_feld: str, anschrift: str) -> str:
     if name_im_feld and (fold(name_im_feld) in fold(anschrift) or not REGION.search(name_im_feld)):
         return name_im_feld
     return ort_aus_anschrift(anschrift) or name_im_feld
-
-
-def acts_aus_datenblatt(d: dict) -> list[str]:
-    """performer-Liste eines schema.org-Blocks; Einträge sind Text oder Objekt."""
-    namen = (feld(a.get("name") if isinstance(a, dict) else a) for a in d.get("performer") or [])
-    return [n for n in namen if valid_band(n)]
 
 
 class Festapp(Quelle):
