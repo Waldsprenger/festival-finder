@@ -10,9 +10,12 @@ antwortet sie mit 403. Das ist eine Entscheidung des Betreibers und wird wie
 jedes 403 geachtet: Das Zeichen nachzuahmen hieße, genau die Schranke zu
 umgehen, die er eingebaut hat.
 
-Seit Oktober 2026 ruht die Quelle deshalb. Einmal im Monat fragt der Lauf die
-Datei trotzdem ab, genau wie früher und ohne Zeichen: Kommt sie wieder, steht
-das als Warnung im Bericht. Dann genügt es, `ruht` zu leeren.
+Seit Oktober 2026 ruht die Quelle deshalb. Bis Dezember fragte der Lauf die
+Datei trotzdem einmal im Monat ab, genau wie früher und ohne Zeichen, um zu
+merken, wenn sie wieder offen wäre. Seit dem 15. Dezember 2026 unterbleibt
+auch das: Die Nutzungsbedingungen verbieten, die Daten ohne Erlaubnis
+automatisch auszulesen, und eine Prüfung ist nichts anderes. Erlaubt der
+Betreiber es, genügt es, `ruht` zu leeren.
 """
 
 import json
@@ -31,7 +34,9 @@ class FestivalNetworks(Quelle):
     name = "festivalnetworks"
     startseite = FN
     zweck = "624 Festivals in einer Datei"
-    ruht = "gibt ihre Datei seit dem 9. September 2026 nur noch mit Zugangszeichen heraus"
+    ruht = ("gibt ihre Datei seit dem 9. September 2026 nur noch mit Zugangszeichen "
+            "heraus, und ihre Nutzungsbedingungen verlangen fürs automatische "
+            "Abrufen eine Erlaubnis")
 
     def lesen(self, netz: Abrufer, url: str, html: str) -> Fund | None:
         raise NotImplementedError("diese Quelle liefert eine Sammeldatei")
@@ -76,15 +81,3 @@ class FestivalNetworks(Quelle):
                 preis=f"ca. {preis} €" if isinstance(preis, (int, float)) and preis else "",
             ))
         return funde
-
-    def wieder_offen(self, netz: Abrufer, seit: int) -> bool | None:
-        """Eine Anfrage ohne Zeichen — genau die, die seit September abgewiesen wird.
-
-        Eine Datei zählt nur, wenn sie wirklich über das Netz kam: Im
-        Zwischenspeicher kann noch eine von vor der Sperre liegen, und ein Lauf
-        mit `--max-age 0` nähme sie von dort.
-        """
-        funde = self.sammeldatei(netz, seit)
-        if funde and not netz.hat_geholt([FN]):
-            return None
-        return bool(funde)

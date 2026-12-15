@@ -246,7 +246,8 @@ def _kommend(von: date | None, bis: date | None, heute: date) -> bool:
     return von is None or (bis or von) >= heute
 
 
-def schranke(neu: list[Festival], alt: list[dict], heute: date | None = None) -> str:
+def schranke(neu: list[Festival], alt: list[dict], heute: date | None = None,
+             ruhend=()) -> str:
     """Darf der neue Bestand hinaus? Leer heißt ja, sonst steht da, warum nicht.
 
     Gezählt werden nur Festivals, die noch bevorstehen, und solche ohne Termin
@@ -255,12 +256,25 @@ def schranke(neu: list[Festival], alt: list[dict], heute: date | None = None) ->
     als tausend Festivals zu Ende, und im Januar fällt der ganze Vorjahrgang
     heraus. Ein Vergleich aller Einträge hielte beides für einen Einbruch.
 
+    Ebenso zu Recht fehlt, was nur `ruhend`e Quellen kannten: Dass eine Quelle
+    ruht, hat ein Mensch entschieden. Als jambase im Dezember 2026 zu ruhen
+    begann, fiel alles weg, was nur jambase kannte; ohne diese Ausnahme hätte
+    die Schranke den alten Bestand samt jambase womöglich Woche für Woche
+    stehen lassen.
+
     `alt` ist der veröffentlichte Bestand, wie `data/festivals.json` ihn führt.
     """
     heute = heute or date.today()
+    ruhend = set(ruhend)
+
+    def kannten_andere(d: dict) -> bool:
+        quellen = set(d.get("sources") or {})
+        return not quellen or not quellen <= ruhend
+
     vorher = sum(1 for d in alt
-                 if _kommend(aus_deutsch(d.get("date_from")),
-                             aus_deutsch(d.get("date_to")), heute))
+                 if kannten_andere(d)
+                 and _kommend(aus_deutsch(d.get("date_from")),
+                              aus_deutsch(d.get("date_to")), heute))
     jetzt = sum(1 for f in neu if _kommend(f.von, f.bis, heute))
     if not vorher or jetzt >= vorher * (1 - SCHRANKE):
         return ""

@@ -178,7 +178,7 @@ class TestEinrichten:
         return self.aufgabe().find(pfad, NS).text
 
     def test_taeglich_um_achtzehn_uhr(self):
-        assert self.wert("t:Triggers/t:CalendarTrigger/t:StartBoundary") == "2026-12-15T18:00:00"
+        assert self.wert("t:Triggers/t:CalendarTrigger/t:StartBoundary") == "2026-12-15T20:00:00"
         assert self.wert("t:Triggers/t:CalendarTrigger/t:ScheduleByDay/t:DaysInterval") == "1"
 
     def test_verpasste_starts_werden_nachgeholt(self):

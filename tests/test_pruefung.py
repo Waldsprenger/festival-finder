@@ -194,6 +194,23 @@ class TestSchranke:
     def test_ohne_alten_bestand_geht_alles_hinaus(self):
         assert pruefung.schranke([festival()], [], self.HEUTE) == ""
 
+    def test_was_nur_eine_ruhende_quelle_kannte_fehlt_zu_recht(self):
+        """Dass jambase ruht, hat ein Mensch entschieden. Ohne die Ausnahme
+        bliebe der alte Bestand samt jambase Woche für Woche stehen."""
+        kommend = ("01.06.2027", "02.06.2027")
+        alt = [*[{"date_from": kommend[0], "date_to": kommend[1],
+                  "sources": {"jambase": "x"}}] * 30,
+               *[{"date_from": kommend[0], "date_to": kommend[1],
+                  "sources": {"jambase": "x", "festapp": "y"}}] * 10,
+               *bestand(*[kommend] * 60)]
+        neu = [festival(von=date(2027, 6, 1), bis=date(2027, 6, 2))] * 70
+        assert "70 statt 100" in pruefung.schranke(neu, alt, self.HEUTE)
+        assert pruefung.schranke(neu, alt, self.HEUTE, ruhend={"jambase"}) == ""
+        # Was auch eine andere Quelle kannte, zählt weiter: Fehlt es, ist das
+        # ein Einbruch wie jeder andere
+        assert "50 statt 70" in pruefung.schranke(neu[:50], alt, self.HEUTE,
+                                                   ruhend={"jambase": "Grund"})
+
 
 class Ergebnis:
     """So viel von `sammeln.Ergebnis`, wie `rueckgriffe` liest."""

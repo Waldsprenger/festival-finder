@@ -7,10 +7,11 @@ stößt ihn wieder die Windows-Aufgabenplanung an, aber anders als bis August,
 als eine Aufgabe jeden Abend alles holte:
 
 * **Einmal die Woche, vor dem Montagslauf.** Die Aufgabe startet täglich um
-  18 Uhr. Gearbeitet wird erst, wenn der Stand eine Woche alt ist, an einem
-  Samstag oder Sonntag schon ab vier Tagen (`faellig`). So liegt der neue
-  Stand meist am Samstagabend bereit, und der Serverlauf am Montag rechnet
-  ihn ein. War der Rechner aus, holt der nächste Start das nach.
+  20 Uhr; um 18 Uhr, wie anfangs, war der Rechner selten an. Gearbeitet wird
+  erst, wenn der Stand eine Woche alt ist, an einem Samstag oder Sonntag
+  schon ab vier Tagen (`faellig`). So liegt der neue Stand meist am
+  Samstagabend bereit, und der Serverlauf am Montag rechnet ihn ein. War der
+  Rechner aus, holt der nächste Start das nach.
 * **Ein Versuch am Tag**, auch ein abgebrochener. Nach einer Absage (403)
   ruht die Quelle eine Woche: Die Sperre vom August 2026 hob festivalticker
   erst nach sechs Wochen auf, und jeder neue Anlauf hätte sie verlängern
@@ -55,7 +56,7 @@ PAUSE_NACH_ABSAGE_TAGE = 7
 OK, NICHTS, ABGEWIESEN = 0, 1, 2
 
 AUFGABE = "Festival-Finder Heimlauf"
-UHRZEIT = "18:00"
+UHRZEIT = "20:00"
 #: Die eigene Kopie des Projekts, in der die Aufgabe arbeitet
 KOPIE = Path.home() / "festival-finder-heimlauf"
 #: Zustand und Protokoll, je Kopie; nicht in der Versionsverwaltung

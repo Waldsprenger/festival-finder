@@ -99,7 +99,7 @@ def befehl_sammeln(args) -> int:
     # Ein Teillauf misst sich an nichts; er ist zum Ausprobieren da.
     jetzt = datetime.now().astimezone().strftime("%Y-%m-%dT%H:%M%z")
     zurueck = "" if args.limit or args.rueckgang_annehmen else pruefung.schranke(
-        festivals, lies_json(DATA / "festivals.json", []) or [])
+        festivals, lies_json(DATA / "festivals.json", []) or [], ruhend=ergebnis.ruhend)
     preise = neues = None
     if zurueck:
         print(f"  ! Zurückgehalten: {zurueck}", file=sys.stderr)
