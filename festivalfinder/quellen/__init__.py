@@ -24,6 +24,7 @@ from .festivalticker import Festivalticker
 from .festivism import Festivism
 from .jambase import JamBase
 from .technoairlines import TechnoAirlines
+from .thatfestivalsite import ThatFestivalSite
 from .touslesfestivals import TousLesFestivals
 from .wannafest import WannaFest
 
@@ -44,6 +45,7 @@ BAUPLAN = [
     # gewohnte Schreibweise deutscher Festivals führen.
     FestivalAbroad,
     TechnoAirlines,
+    ThatFestivalSite,
     JamBase,
     FestivalNetworks,
     Festivism,
