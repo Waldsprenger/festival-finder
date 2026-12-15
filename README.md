@@ -282,8 +282,8 @@ Abschnitts in [quellen/](festivalfinder/quellen/). Drei Beispiele:
   Lauf fragt gleich unter der Adresse, auf die sonst jede Anfrage umgeleitet
   würde.
 
-**Nicht erfasst** — geprüft wurden neunzehn weitere Adressen, jede mit
-robots.txt und einem Blick auf ihren Aufbau:
+**Nicht erfasst** — geprüft wurden neunzehn weitere Adressen und im Dezember
+2026 noch einmal dreißig, jede mit robots.txt und einem Blick auf ihren Aufbau:
 
 | Quelle | Grund |
 |---|---|
@@ -297,6 +297,14 @@ robots.txt und einem Blick auf ihren Aufbau:
 | tools4music.com | 79 Einträge, alle schon vorhanden |
 | bachtrack.com, de.concerty.com | Liste wird im Browser zusammengesetzt |
 | musicfestadvisor.com, festivalcalendars.com | Listenartikel statt Datenbank |
+| ra.co, openairguide.net, efestivals.co.uk, infoconcert.com, quicket.co.za | Bot-Schutz (Cloudflare, DataDome) oder eine App-Hülle ohne Inhalt |
+| skiddle.com | Seite hinter einer Firewall, Roboter laut Disclaimer verboten; die Schnittstelle nur nichtkommerziell und auf Antrag |
+| edmtrain.com | eine Schnittstelle, deren Bedingungen das Mischen mit anderen Quellen verbieten |
+| howler.co.za | Bedingungen verbieten Roboter |
+| pollstar.com, mixmag.asia, indiehoy.com | Nachrichten und Magazine, kein Verzeichnis |
+| festileaks.com | keine Festival-Sitemap; Festivalseiten antworten 404, die Agenda kommt über eine Schnittstelle, die die robots.txt sperrt |
+| festival-abroad.com, thatfestivalsite.com.au | gibt es nicht; gemeint waren festivalabroad.com und thatfestivalsite.com |
+
 Die Sperren werden nicht umgangen: Ein Cloudflare-Schutz ist eine Entscheidung
 des Betreibers. Dasselbe gilt für **festivalticker** — mit einer Besonderheit,
 die lange niemand sah: Vom eigenen Rechner antwortet die Seite normal (200),
