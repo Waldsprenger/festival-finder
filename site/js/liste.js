@@ -177,6 +177,8 @@
       flagge.title = t('card.cancelledTitle');
       kasten.append(flagge);
     }
+    const neu = FF.neuheit(s.i);
+    if (neu) kasten.append(neuMarke(neu));
     const h3 = element('h3');
     if (row[SPALTE.WEB]) h3.append(link(row, row[SPALTE.NAME]));
     else h3.textContent = row[SPALTE.NAME];
@@ -189,6 +191,25 @@
       head.append(p);
     }
     return head;
+  }
+
+  /** „Neu" oder „Lineup +3": was die letzten beiden Läufe gebracht haben.
+      Der Hinweistext nennt das Datum und bei Bands die Namen. */
+  function neuMarke(neu) {
+    const marke = element('span', 'flag neu');
+    if (neu.fest !== null) {
+      marke.textContent = t('card.new');
+      marke.title = t('card.newTitle', { datum: FF.datum(FF.tagIso(neu.fest)) });
+      return marke;
+    }
+    const ab = Math.min(...neu.bands.map(([, tag]) => tag));
+    const namen = neu.bands.map(([b]) => BANDS[b]).sort(FF.sammler().compare);
+    marke.textContent = t('card.newBands', { n: zahl(namen.length) });
+    marke.title = t('card.newBandsTitle', {
+      datum: FF.datum(FF.tagIso(ab)),
+      bands: namen.slice(0, 12).join(', ') + (namen.length > 12 ? ', …' : ''),
+    });
+    return marke;
   }
 
   function fakten(s) {
@@ -273,6 +294,9 @@
     kopfzeile.title = t('card.lineupTitle');
     const alle = element('div', 'all');
     const gewaehlt = new Set(s.hits.map((h) => h[0]));
+    // Neu bestätigte Bands — bei einem ganz neuen Festival wäre es jede
+    const neu = FF.neuheit(s.i);
+    const neuSeit = new Map(neu && neu.fest === null ? neu.bands : []);
     const ordnung = FF.sammler();
     const namen = [...row[SPALTE.LINEUP]].sort((a, b) => ordnung.compare(BANDS[a], BANDS[b]));
     if (!namen.length) alle.textContent = t('card.noLineup');
@@ -283,6 +307,10 @@
       knopf.dataset.band = b;
       knopf.setAttribute('aria-pressed', String(drin));
       knopf.title = t(drin ? 'card.bandOff' : 'card.bandOn', { band: BANDS[b] });
+      if (neuSeit.has(b)) {
+        knopf.append(' ', element('sup', 'neu', t('card.new')));
+        knopf.title += ' ' + t('card.newBand', { datum: FF.datum(FF.tagIso(neuSeit.get(b))) });
+      }
       alle.append(knopf);
       if (k < namen.length - 1) alle.append(' · ');
     });
