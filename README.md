@@ -1024,7 +1024,11 @@ Stand, statt still leer zu bleiben.
 liest JSON etwa doppelt so schnell wie gleichwertigen Quelltext (gemessen 64
 statt 137 ms für 6 MB — auf dem Telefon entsprechend mehr). Der Service Worker
 gibt dem Netz für `data.js` 2,5 Sekunden; danach zeigt er den gespeicherten
-Stand und lädt im Hintergrund weiter, statt am leeren Bildschirm zu warten.
+Stand und lädt im Hintergrund weiter, bis die neue Fassung im Speicher liegt,
+statt am leeren Bildschirm zu warten. Gefragt wird dabei der Server, nicht der
+Zwischenspeicher des Browsers: Der gab auf GitHub Pages zehn Minuten lang die
+alte Fassung zurück, und bis Dezember 2026 durfte der Browser den Service
+Worker nach der Frist beenden, sodass die neue nie ankam.
 Dateien mit Stand im Namen (`geo.js?v=…`, `orte.js?v=…`) fragt er gar nicht
 erst nach, und beim Wechsel auf einen neuen Stand räumt er den alten weg.
 
@@ -1319,7 +1323,7 @@ Mindestabstand, bevor es so weit kommt.
 pip install -r requirements.txt && python -m pytest tests -q
 ```
 
-1.130 Tests in rund 15 Sekunden, ohne Netz und ohne Datenbestand. Sie halten
+1.132 Tests in rund 15 Sekunden, ohne Netz und ohne Datenbestand. Sie halten
 fest, warum die Regeln so aussehen, wie sie aussehen — fast jeder Fall stand
 einmal falsch in den Daten:
 
