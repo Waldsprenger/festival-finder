@@ -1,0 +1,25 @@
+# Die Fassungen, mit denen der wöchentliche Lauf auf GitHub arbeitet, samt
+# allem, was sie selbst mitbringen. Feste Nummern statt „das Neueste“: Eine
+# neue Fassung kommt erst in den Lauf, wenn sie hier eingetragen ist und die
+# Tests mit ihr bestanden hat. Stand: 16. Dezember 2026.
+
+# Für den Lauf
+requests==2.34.2
+beautifulsoup4==4.15.0
+pillow==13.0.0
+# ... und was die drei mitbringen
+certifi==2026.11.20
+charset-normalizer==3.5.3
+idna==3.22
+soupsieve==4.1.5
+typing_extensions==4.16.0
+urllib3==2.8.1
+
+# Für die Tests
+pytest==9.2.0
+pyflakes==4.1.0
+# ... und was pytest mitbringt
+iniconfig==2.3.1
+packaging==26.4
+pluggy==1.7.0
+Pygments==2.21.0

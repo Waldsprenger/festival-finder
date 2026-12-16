@@ -87,8 +87,10 @@ jobs:
         with:
           python-version: "3.12"
 
+      # Feste Fassungen: Eine neue Fassung von requests, pillow und Co. soll
+      # nicht unbemerkt am Montagmorgen in den Lauf rutschen.
       - name: Abhängigkeiten
-        run: pip install requests beautifulsoup4 pillow pytest pyflakes
+        run: pip install -r requirements.txt
 
       # Erst prüfen, dann sammeln: Ein Fehler in der Logik soll auffallen,
       # bevor er sich in die veröffentlichten Daten schreibt.

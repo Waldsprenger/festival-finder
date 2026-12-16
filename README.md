@@ -123,9 +123,14 @@ Der Service Worker und die gebündelte Einzelseite lesen genau diese Liste.
 ## Selbst bauen
 
 ```bash
-pip install requests beautifulsoup4 pillow
+pip install -r requirements.txt
 python -m festivalfinder alles
 ```
+
+`requirements.txt` nennt jede Fassung fest, auch die der Pakete, die requests,
+beautifulsoup4 und pillow selbst mitbringen. Bis zum 16. Dezember 2026 holte
+der Lauf jeden Montag das jeweils Neueste; eine neue Fassung kommt jetzt erst
+in den Lauf, wenn sie dort eingetragen ist und die Tests bestanden hat.
 
 Ein vollständiger Lauf holt rund 26.000 Detailseiten. Alle Quellen sammeln
 zugleich, jede in dem Abstand, den ihr Rechner verträgt (siehe „Am 22. August
@@ -1232,7 +1237,7 @@ Mindestabstand, bevor es so weit kommt.
 ## Tests
 
 ```bash
-pip install pytest pyflakes && python -m pytest tests -q
+pip install -r requirements.txt && python -m pytest tests -q
 ```
 
 1.100 Tests in rund 15 Sekunden, ohne Netz und ohne Datenbestand. Sie halten
