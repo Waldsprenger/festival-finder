@@ -67,3 +67,15 @@ class TestServiceWorker:
     def test_neu_geladen_wird_am_browserspeicher_vorbei(self):
         """Sonst landete eine minutenalte Fassung im neuen Speicher."""
         assert "cache: 'reload'" in self.text()
+
+    def test_die_festivaldaten_fragen_den_server_wirklich(self):
+        """Ohne `no-cache` gab der Browser zehn Minuten lang die alte data.js
+        zurück, ohne den Server zu fragen."""
+        assert "fetch(anfrage, { cache: 'no-cache' })" in self.text()
+
+    def test_der_abruf_darf_die_frist_ueberdauern(self):
+        """waitUntil muss auf den Abruf warten, nicht nur auf die Antwort: Die
+        kommt nach spätestens 2,5 Sekunden, der Abruf läuft weiter."""
+        text = self.text()
+        assert "nebenher(ausDemNetz" in text
+        assert "e.waitUntil(antwort" not in text

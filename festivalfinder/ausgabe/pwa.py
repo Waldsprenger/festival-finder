@@ -131,15 +131,21 @@ self.addEventListener('activate', (e) => {
   })());
 });
 
-async function ausliefern(anfrage) {
+async function ausliefern(anfrage, nebenher) {
   const speicher = await caches.open(CACHE);
   const abgelegt = await speicher.match(anfrage);
   // Versioniertes ändert sich nie, die Hülle nur mit einem neuen Service Worker
   if (abgelegt && (versioniert(anfrage.url) || HUELLE.has(anfrage.url))) return abgelegt;
-  const ausDemNetz = fetch(anfrage).then((res) => {
-    if (res && res.ok) speicher.put(anfrage, res.clone()).catch(() => {});
+  // Am Zwischenspeicher des Browsers vorbei: GitHub Pages erlaubt ihm zehn
+  // Minuten, und so lange käme sonst die alte data.js zurück. Ist nichts neu,
+  // antwortet der Server knapp mit 304.
+  const ausDemNetz = fetch(anfrage, { cache: 'no-cache' }).then(async (res) => {
+    if (res && res.ok) await speicher.put(anfrage, res.clone()).catch(() => {});
     return res;
   });
+  // Nach der Frist läuft der Abruf weiter und legt ab, was kommt — der
+  // Service Worker bleibt dafür wach, bis er fertig ist.
+  nebenher(ausDemNetz.catch(() => {}));
   if (!abgelegt) return ausDemNetz.catch(() => speicher.match('./index.html'));
   return Promise.race([
     ausDemNetz.catch(() => abgelegt),
@@ -152,8 +158,13 @@ async function ausliefern(anfrage) {
 self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET') return;
   if (new URL(e.request.url).origin !== self.location.origin) return;
-  const antwort = ausliefern(e.request);
-  e.waitUntil(antwort.catch(() => {}));   // Hintergrundabruf zu Ende laufen lassen
+  // Bis Dezember 2026 hielt waitUntil nur bis zur Antwort, also höchstens bis
+  // zur Frist: Danach durfte der Browser den Service Worker beenden, und die
+  // neue data.js kam nie im Speicher an.
+  let nebenher;
+  e.waitUntil(new Promise((fertig) => { nebenher = fertig; }));
+  const antwort = ausliefern(e.request, nebenher);
+  antwort.finally(() => nebenher()).catch(() => {});   // ohne Abruf: nichts abzuwarten
   e.respondWith(antwort);
 });
 """
