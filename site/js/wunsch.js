@@ -97,9 +97,16 @@
       const nr = genreNr.get(key);
       if (nr !== undefined) genres.add(nr);
     }
+    // Eine Suche, die in die Zukunft reicht, beginnt heute. Sonst zeigte sie
+    // Monate nach dem Merken alles, was seither vorbei ist — der Bestand führt
+    // Vergangenes 500 Tage lang. Liegt der ganze Zeitraum zurück, war das
+    // Absicht und bleibt so.
+    const zeit = { von: '', bis: '', ohneTermin: false, abgesagte: false, ...f.zeit };
+    const heute = FF.heute();
+    if (zeit.von && zeit.von < heute && !(zeit.bis && zeit.bis < heute)) zeit.von = heute;
     return {
       home: f.home || null,
-      zeit: { von: '', bis: '', ohneTermin: false, abgesagte: false, ...f.zeit },
+      zeit,
       entfernung: { an: false, bis: null, ohneKoordinate: false,
                     ...f.entfernung },
       preis: { an: false, bis: null, waehrung: 'EUR', ohnePreis: true,
@@ -122,6 +129,10 @@
     state.genre.an = f.genre.an;
     state.genre.auswahl = f.genre.auswahl;
     state.genre.ohneGenre = f.genre.ohneGenre;
+    // Die Datumsfelder zeigen, was jetzt gilt, auch wenn der Beginn auf heute
+    // gerückt ist.
+    if ($('from')) $('from').value = state.zeit.von || '';
+    if ($('to')) $('to').value = state.zeit.bis || '';
     // Alles beantwortet: Wer eine gemerkte Suche öffnet, will das Ergebnis
     // sehen und nicht sechs Fragen noch einmal durchklicken.
     for (const schritt of FF.KETTE) state.antwort[schritt] = true;
@@ -182,9 +193,11 @@
     const nachBands = f.bands.an && f.bands.auswahl.size;
     const raus = new Map();
 
+    // Was vorbei ist, ist keine Neuigkeit mehr — auch dann nicht, wenn eine
+    // Quelle nach dem Fest das ganze Lineup nachträgt.
     const passt = (i) => {
       const row = F[i];
-      return PRUEFUNG.zeit(f, row) && PRUEFUNG.entfernung(f, row)
+      return !FF.vorbei(row) && PRUEFUNG.zeit(f, row) && PRUEFUNG.entfernung(f, row)
           && PRUEFUNG.preis(f, row) && PRUEFUNG.genre(f, row);
     };
 

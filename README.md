@@ -752,6 +752,52 @@ Drei von 13.496 sind die Grenze dessen, was ohne Raten zu holen ist. Jede
 weitere Lockerung träfe auch die 45 Paare, die zwei Jahrgänge oder zwei
 Ausgaben desselben Jahres sind — und die gehören auseinander.
 
+### Vergangenes bleibt 500 Tage
+
+Bis Dezember 2026 schnitt der Lauf am Jahreswechsel: Er behielt nur Ausgaben
+des laufenden Jahres, und am ersten Montag im Januar fiel der ganze
+Vorjahrgang heraus. Seither bleibt eine Ausgabe nach ihrem letzten Tag 500
+Tage im Bestand (`AUFBEWAHREN_TAGE` in `festivalfinder/bund/lauf.py`), auch
+wenn keine Quelle sie mehr führt. Die Quellen räumen ein Fest ab, sobald es
+vorbei ist, jede zu ihrer Zeit; dann übernimmt der Lauf den Eintrag aus dem
+Bestand der Vorwoche. Gefragt werden die Quellen weiter nur nach dem laufenden
+Jahrgang, die 500 Tage kosten also keinen einzigen Abruf. Am Bestand vom
+Oktober durchgespielt, blieben am 4. Januar 2027 rund 5.700 vergangene
+Ausgaben, die sonst herausgefallen wären.
+
+* **Nichts doppelt.** Steht dieselbe Ausgabe noch da, gilt der neue Eintrag —
+  auch unter anderem Namen: Räumt die Quelle ab, die bisher den Namen gab,
+  gibt ihn jetzt eine andere. Verlangt werden derselbe Termin auf zwei Wochen
+  genau, dasselbe Land und ein gleicher oder verwandter Name, bei verwandtem
+  Namen auch derselbe Ort. Zwei Stadtfeste am selben Wochenende sind zwei
+  Feste.
+* **Nichts von ruhenden Quellen.** War an einem Eintrag eine Quelle beteiligt,
+  die ruht oder entfernt ist, bleibt er nicht. Welche Angaben von ihr stammen,
+  weiß der Bestand nicht mehr, und ruht eine Quelle, sollen ihre Daten gehen,
+  auch die alten.
+* **Nur Vergangenes.** Kommende Festivals trägt allein der Stand je Quelle,
+  acht Wochen lang.
+
+Auf der Seite erscheint eine vergangene Ausgabe nur, wenn der Zeitraum so weit
+zurückreicht. Eine Suche nach vorn merkt von ihr nichts, auch an keiner Zahl:
+
+* Wie viele Festivals eine Band oder ein Genre hat, zählt die Seite im
+  gewählten Zeitraum. Über alle gezählt stand bei Powerwolf „7 Festivals",
+  obwohl keines mehr bevorstand, und die Bandliste ordnete danach.
+* „Noch 120 von 5.592 Festivals" zählt nur, was nicht schon vor dem Zeitraum
+  vorbei war; Fußzeile und Hilfetexte zählen, was bevorsteht oder keinen
+  Termin hat.
+* Eine gemerkte Suche, die in die Zukunft reicht, beginnt beim Öffnen heute.
+  Als Neuigkeit meldet sie nie ein Fest, das vorbei ist — auch nicht, wenn eine
+  Quelle nach dem Fest das ganze Lineup nachträgt. Liegt ihr ganzer Zeitraum
+  zurück, war das Absicht und bleibt so.
+* Der Kalender reicht so weit zurück wie das früheste Festivalende, nicht wie
+  der früheste Beginn: Ein Eintrag, der laut Quelle vom Oktober 2022 bis
+  August 2026 dauert, zog ihn sonst um vier Jahre zurück.
+
+Der Preis dafür: `data.js` wird im Januar nicht mehr kleiner, sondern trägt
+die vergangenen Ausgaben weiter mit.
+
 ## Genres
 
 Die Quellen schreiben das Genre als Freitext — 1.544 verschiedene Angaben von
@@ -1146,8 +1192,8 @@ Schlüssel gibt es kein Release.
 ### Erst prüfen, dann veröffentlichen
 
 Kommen in einem Lauf mehr als 15 % weniger Festivals als im veröffentlichten
-Bestand — gezählt werden kommende und solche ohne Termin; vergangene fallen
-ohnehin heraus —, geht der neue Bestand nicht hinaus. Im alten Bestand zählt
+Bestand — gezählt werden kommende und solche ohne Termin; vergangene zählen
+nicht mit —, geht der neue Bestand nicht hinaus. Im alten Bestand zählt
 dabei nicht mit, was allein ruhende Quellen kannten: Dass eine Quelle ruht,
 hat ein Mensch entschieden, und was mit ihr wegfällt, soll nicht vom
 Spielraum für echte Störungen abgehen. Die Seite bleibt beim
@@ -1240,7 +1286,7 @@ Mindestabstand, bevor es so weit kommt.
 pip install -r requirements.txt && python -m pytest tests -q
 ```
 
-1.105 Tests in rund 15 Sekunden, ohne Netz und ohne Datenbestand. Sie halten
+1.121 Tests in rund 15 Sekunden, ohne Netz und ohne Datenbestand. Sie halten
 fest, warum die Regeln so aussehen, wie sie aussehen — fast jeder Fall stand
 einmal falsch in den Daten:
 
@@ -1260,6 +1306,7 @@ einmal falsch in den Daten:
 | `tests/bund/test_stufen.py` | die acht Stufen, jede mit ihrer Sicherung |
 | `tests/bund/test_bandnamen.py` | Kürzel abschalten, ohne dass es abfärbt |
 | `tests/bund/test_verluste.py` | beim Zusammenführen geht keine Quelladresse verloren |
+| `tests/bund/test_vergangen.py` | vergangene Ausgaben 500 Tage behalten: nichts doppelt, nichts von ruhenden Quellen |
 | `tests/ausgabe/test_daten_js.py` | die Prüfung der Zahlenreihen vor dem Ausliefern |
 | `tests/ausgabe/test_verorten.py` | vier Ränge auf dem Weg zur Koordinate |
 | `tests/seite/test_sprachdatei.py` | Anführungszeichen, dreizehn Sprachen, Platzhalter, Schlüssel |

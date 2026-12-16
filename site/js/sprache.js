@@ -46,7 +46,10 @@
       Eine Zahl im Hilfetext veraltet still: „rund 450 Festivals ohne Preis"
       stand in zehn Sprachen da, während es längst dreimal so viele waren. */
   function hilfszahlen() {
-    const { F, SPALTE } = FF;
+    // Nur was noch bevorsteht oder keinen Termin hat: Vergangenes steht nur in
+    // Suchen, deren Zeitraum zurückreicht.
+    const { SPALTE } = FF;
+    const F = FF.F.filter((r) => !FF.vorbei(r));
     return {
       ohnePreis: zahl(F.reduce((n, r) => n + (r[SPALTE.EUR] === null ? 1 : 0), 0)),
       ohneGenre: zahl(F.reduce((n, r) => n + ((r[SPALTE.GENRES] || []).length ? 0 : 1), 0)),

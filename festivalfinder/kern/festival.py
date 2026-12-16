@@ -112,3 +112,18 @@ class Festival:
             "lineup": lineup,
             "lineup_count": len(lineup),
         }
+
+    @classmethod
+    def aus_json(cls, d: dict) -> "Festival":
+        """Zurück aus der ausgelieferten Form: für die Bauschritte und für die
+        vergangenen Ausgaben, die der nächste Lauf aus dem Bestand übernimmt."""
+        f = cls(
+            name=d["name"], jahr=d["year"],
+            von=zeit.aus_deutsch(d["date_from"]), bis=zeit.aus_deutsch(d["date_to"]),
+            stadt=d["city"], land=d["country"], ort=d["venue"], plz=d["plz"],
+            lat=d["lat"], lon=d["lon"], preis=d["price"], webseite=d["website"],
+            genre=d["genre"], besucher=d["visitors"], hinweis=d["note"],
+            abgesagt=d["cancelled"], quellen=dict(d["sources"]),
+            preis_start=d["price_start"], preis_start_seit=d["price_start_seit"])
+        f.bands = {b: b for b in d["lineup"]}
+        return f

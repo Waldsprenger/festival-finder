@@ -147,10 +147,16 @@
   const datenstand = () => FF.stand(FF.D.stand || FF.D.generated, t);
 
   function datenstandZeigen() {
+    // Gezählt wird, was noch bevorsteht oder keinen Termin hat. Vergangene
+    // Ausgaben führt der Bestand 500 Tage lang mit, finden lassen sie sich
+    // aber nur mit einem Zeitraum, der zurückreicht.
+    const kommend = FF.F.filter((r) => !FF.vorbei(r));
+    const acts = new Set();
+    for (const r of kommend) for (const b of r[FF.SPALTE.LINEUP]) acts.add(b);
     $('build-info').textContent = t('footer.build', {
       stand: datenstand(),
-      f: zahl(FF.F.length),
-      a: zahl(FF.BANDS.length),
+      f: zahl(kommend.length),
+      a: zahl(acts.size),
     });
     // Jede Quelle hat ihren eigenen Stand: Was eine Woche nicht zu holen
     // war, kommt aus dem Lauf davor.
