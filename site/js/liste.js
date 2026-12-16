@@ -227,7 +227,28 @@
       li.append(link(row, t('card.website')));
       ul.append(li);
     }
+
+    // Die Entfernung ist Luftlinie; den Weg rechnet ein Routenplaner. Mit geht
+    // nur das Ziel — den Start trägt man dort ein, der Wohnort bleibt hier.
+    const ziel = anreiseziel(row);
+    if (ziel && !row[SPALTE.ABGESAGT] && !FF.vorbei(row)) {
+      const li = element('li');
+      const a = element('a', '', t('card.route'));
+      a.href = 'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(ziel);
+      a.target = '_blank'; a.rel = 'noopener noreferrer';
+      a.title = t('card.routeTitle');
+      li.append(a);
+      ul.append(li);
+    }
     return ul;
+  }
+
+  /** Die Koordinate, sonst Spielort und Stadt als Text — ohne Land: Wo die
+      Koordinate fehlt, passt oft das Land nicht zur Stadt, und gerade daran
+      scheiterte die Verortung („Val Thorens" unter Deutschland). */
+  function anreiseziel(row) {
+    if (row[SPALTE.LAT] != null) return `${row[SPALTE.LAT]},${row[SPALTE.LON]}`;
+    return [row[SPALTE.ORT], row[SPALTE.STADT]].filter(Boolean).join(', ');
   }
 
   function treffernamen(s) {
