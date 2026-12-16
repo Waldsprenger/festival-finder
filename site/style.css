@@ -708,6 +708,12 @@ select:focus, textarea:focus { outline: 2px solid var(--amber); outline-offset: 
   margin-bottom: .35rem;
 }
 
+/* „Neu": hell statt rot, damit es sich von „Abgesagt" unterscheidet */
+.flag.neu { background: var(--amber); color: #111; cursor: help; }
+.flag + .flag { margin-left: .35rem; }
+details.lineup .all sup.neu { color: var(--amber); font-size: .68em; font-weight: 700;
+  text-transform: uppercase; letter-spacing: .06em; }
+
 .fest-head {
   display: flex;
   align-items: flex-start;

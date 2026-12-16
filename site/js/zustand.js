@@ -158,6 +158,31 @@
   /** Wie oft jede Band und jedes Genre im gewählten Zeitraum vorkommt.
       Gezählt wird neu, sobald sich der Zeitraum ändert; die Antwort sagt, ob
       das geschah. */
+  /* „Neu" für alle: was die letzten beiden wöchentlichen Läufe gebracht haben,
+     als Marke an der Karte und für „Neueste zuerst". Sieben Tage verpassten,
+     wer nur alle zwei Wochen vorbeischaut. Vergangenes trägt keine Marke —
+     auch dann nicht, wenn eine Quelle es nach dem Fest erst nachträgt. */
+  //: So viele Tage gilt ein Festival oder eine Band im Lineup als neu
+  const NEU_TAGE = 14;
+  const NEU_AB = Math.max(0, FF.tagNr(HEUTE) - NEU_TAGE);
+
+  /** Was an Festival i neu ist: es selbst ({fest: Tag}) oder Bands im
+      Lineup ({bands: [[Band, Tag], …]}) — sonst null. */
+  function neuheit(i) {
+    if (!FF.NEU.beginn || vorbei(F[i])) return null;
+    const fest = FF.festSeit.get(i);
+    if (fest > NEU_AB) return { fest, bands: [] };
+    const bands = (FF.bandSeit.get(i) || []).filter(([, tag]) => tag > NEU_AB);
+    return bands.length ? { fest: null, bands } : null;
+  }
+
+  /** Der jüngste Zugang eines Festivals: es selbst oder eine Band im Lineup. */
+  function zuletzt(i) {
+    let tag = FF.festSeit.get(i) || 0;
+    for (const [, t] of FF.bandSeit.get(i) || []) if (t > tag) tag = t;
+    return tag;
+  }
+
   const { bandFreq, genreFreq } = FF;
   let gezaehltFuer = null;
 
@@ -237,6 +262,7 @@
     if (gewichtet()) liste.push('match');
     if (state.home) liste.push('distance');
     liste.push('date', 'price');
+    if (FF.NEU.beginn) liste.push('new');
     return liste;
   }
 
@@ -255,6 +281,7 @@
   const eur = (e) => e.row[SPALTE.EUR] ?? Infinity;
   const tag = (e) => e.row[SPALTE.VON] || '9999-99-99';
   const pct = (e) => (e.pct === null ? -1 : e.pct);
+  const seit = (e) => (e.seit ??= zuletzt(e.i));
 
   function vergleicher() {
     const ordnung = FF.sammler();
@@ -267,6 +294,8 @@
         return (a, b) => eur(a) - eur(b) || km(a) - km(b) || datum(a, b) || name(a, b);
       case 'date':
         return (a, b) => datum(a, b) || km(a) - km(b) || eur(a) - eur(b) || name(a, b);
+      case 'new':
+        return (a, b) => seit(b) - seit(a) || datum(a, b) || km(a) - km(b) || name(a, b);
       default:                                   // 'match'
         return (a, b) => pct(b) - pct(a) || km(a) - km(b) || datum(a, b) ||
                          eur(a) - eur(b) || name(a, b);
@@ -274,7 +303,7 @@
   }
 
   Object.assign(FF, {
-    state, KETTE, PRUEFUNG, auswerten, bewerten, vorbei, zaehlen,
+    state, KETTE, PRUEFUNG, auswerten, bewerten, vorbei, zaehlen, neuheit,
     sortierungen, sortierung, vergleicher, gewichtet,
     entfernungVon, nachEuro, waehrungFuerLand, WAEHRUNG_ZEICHEN: ZEICHEN, KURSE,
   });

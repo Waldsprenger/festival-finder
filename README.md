@@ -1013,6 +1013,17 @@ Entfernung rechnet, verlässt das Gerät nicht. Google Maps, weil es auch Bahn
 und Bus rechnet und sich auf dem Telefon in der App öffnet. Bei abgesagten und
 vergangenen Festivals fehlt der Link.
 
+**Neu für alle.** Was die letzten beiden wöchentlichen Läufe gebracht haben,
+trägt eine Marke: „neu" an einem Festival, das es vorher nicht gab, „Lineup +3"
+an einem, bei dem Bands dazukamen. Der Hinweistext nennt Datum und Namen, und
+im Lineup steht hinter jeder dieser Bands ein kleines „neu". „Neueste zuerst"
+sortiert nach dem jüngsten Zugang. Vierzehn Tage, weil sieben verpassten, wer
+nur alle zwei Wochen vorbeischaut; Vergangenes trägt nie eine Marke. Die
+Angaben sind dieselben wie bei den gemerkten Suchen (`D.neu`, gelesen in
+`site/js/daten.js`): Dort zählt, was seit dem letzten Besuch kam, hier, was in
+den letzten vierzehn Tagen kam. Mit den Daten vom 14. Dezember 2026 trugen 723
+kommende Festivals die Marke „neu" und 778 eine für neue Bands.
+
 `festivalfinder/ausgabe/daten_js.py` prüft seine eigene Ausgabe, bevor sie in die Datei geht: 16
 Spalten je Zeile, jede Bandnummer und jeder Genreindex innerhalb der Liste,
 Koordinaten immer paarweise, Preise im plausiblen Bereich. Stimmt etwas nicht,

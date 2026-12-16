@@ -20,7 +20,7 @@
   'use strict';
   if (FF.keineDaten) return;
 
-  const { $, t, zahl, D, F, BANDS, GENRES, SPALTE, sets, state, PRUEFUNG } = FF;
+  const { $, t, zahl, F, BANDS, GENRES, SPALTE, sets, state, PRUEFUNG } = FF;
 
   const SPEICHER = 'ff.listen.v1';
   //: So viele Suchen darf man merken — mehr verwaltet niemand
@@ -167,18 +167,9 @@
 
   /* ---------------- Was ist dazugekommen? ---------------- */
 
-  const NEU = D.neu || { beginn: '', feste: [], bands: [] };
-
-  /** Ein Datum als Tagesnummer seit dem Beginn der Aufzeichnung.
-
-      Vor dem Beginn gibt es nichts zu melden: Was damals schon dastand, ist
-      keine Neuigkeit, sondern der Anfangsbestand. */
-  function tagNr(iso) {
-    if (!NEU.beginn || !iso) return 0;
-    const tag = 86400000;
-    return Math.max(0, Math.round(
-      (Date.parse(iso + 'T00:00:00Z') - Date.parse(NEU.beginn + 'T00:00:00Z')) / tag));
-  }
+  // Seit wann wir was kennen: Register und Tagesrechnung stehen in daten.js,
+  // weil auch die Karten ihre „neu"-Marken daraus lesen.
+  const { NEU, tagNr } = FF;
 
   /** Die Neuzugänge, auf die eine gemerkte Suche zutrifft.
 

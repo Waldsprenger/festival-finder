@@ -57,6 +57,36 @@ window.FF = window.FF || {};
   const bandFreq = new Int32Array(BANDS.length);
   const genreFreq = new Int32Array(GENRES.length);
 
+  /* ---------------- Seit wann wir was kennen ----------------
+     `D.neu` zählt in Tagen ab `beginn`. Tag 0 ist der Anfangsbestand und nie
+     neu; ein Festival, das fehlt, war von Anfang an da. Gemerkte Suchen und
+     die Marken an den Karten lesen dieselben Register. */
+  const NEU = D.neu || { beginn: '', feste: [], bands: [] };
+  const festSeit = new Map(NEU.feste);              // Zeile → Tag
+  const bandSeit = new Map();                       // Zeile → [[Band, Tag], …]
+  for (const [i, b, tag] of NEU.bands) {
+    if (!bandSeit.has(i)) bandSeit.set(i, []);
+    bandSeit.get(i).push([b, tag]);
+  }
+  const TAG_MS = 86400000;
+  const beginnMs = () => Date.parse(NEU.beginn + 'T00:00:00Z');
+
+  /** Ein Datum als Tagesnummer seit dem Beginn der Aufzeichnung. Vor dem
+      Beginn gibt es nichts zu melden: Was damals schon dastand, ist keine
+      Neuigkeit, sondern der Anfangsbestand. */
+  function tagNr(iso) {
+    if (!NEU.beginn || !iso) return 0;
+    return Math.max(0, Math.round((Date.parse(iso + 'T00:00:00Z') - beginnMs()) / TAG_MS));
+  }
+
+  /** Zurück: Tagesnummer → „2026-12-14". Gerechnet wird durchweg in UTC,
+      Hin- und Rückweg, damit kein Tag verrutscht. */
+  function tagIso(nr) {
+    const d = new Date(beginnMs() + nr * TAG_MS);
+    const zwei = (n) => String(n).padStart(2, '0');
+    return `${d.getUTCFullYear()}-${zwei(d.getUTCMonth() + 1)}-${zwei(d.getUTCDate())}`;
+  }
+
   /* ---------------- Geodaten ----------------
      Einmal angefordert, von allen geteilt. Als <script> statt fetch(), damit
      es auch per Doppelklick (file://) geht — dort kennt ein Dateipfad keinen
@@ -85,6 +115,7 @@ window.FF = window.FF || {};
 
   Object.assign(FF, {
     D, F, BANDS, GENRES, SPALTE, sets, bandFreq, genreFreq, geo,
+    NEU, festSeit, bandSeit, tagNr, tagIso,
     $: (id) => document.getElementById(id),
   });
 })();
