@@ -134,17 +134,62 @@
 
   const PRUEFUNGEN = KETTE.map((n) => PRUEFUNG[n]);
 
-  /** Ein Durchgang: wie viele nach jedem Schritt übrig sind, und welche
-      Zeilen alle überstehen. */
+  /* ---------------- Was vorbei ist ----------------
+     Der Bestand führt vergangene Ausgaben 500 Tage lang. Zu sehen sind sie nur,
+     wenn der Zeitraum so weit zurückreicht; eine Suche nach vorn soll von
+     ihnen nichts merken, auch an keiner Zahl. Über alle gezählt, stünde bei
+     einer Band „12 Festivals", von denen acht vorbei sind, und die Bandliste
+     ordnete nach Festen, die keine Suche nach vorn mehr findet. */
+
+  const HEUTE = FF.heute();
+
+  /** Ist das Fest vor `tag` zu Ende gegangen? Ohne Termin nie. */
+  const vorbei = (row, tag = HEUTE) =>
+    !!row[SPALTE.VON] && (row[SPALTE.BIS] || row[SPALTE.VON]) < tag;
+
+  /** Zählt das Fest überhaupt mit? Nicht, wenn es vor dem Beginn des
+      Zeitraums vorbei war — oder vor heute, wenn der Zeitraum erst später
+      beginnt: Ein späterer Beginn ist ein Filter wie jeder andere. */
+  function imBlick(row) {
+    const von = state.zeit.von;
+    return !von || !vorbei(row, von < HEUTE ? von : HEUTE);
+  }
+
+  /** Wie oft jede Band und jedes Genre im gewählten Zeitraum vorkommt.
+      Gezählt wird neu, sobald sich der Zeitraum ändert; die Antwort sagt, ob
+      das geschah. */
+  const { bandFreq, genreFreq } = FF;
+  let gezaehltFuer = null;
+
+  function zaehlen() {
+    const z = state.zeit;
+    const fuer = [z.von, z.bis, z.ohneTermin, z.abgesagte].join('|');
+    if (fuer === gezaehltFuer) return false;
+    gezaehltFuer = fuer;
+    bandFreq.fill(0);
+    genreFreq.fill(0);
+    for (const r of F) {
+      if (!PRUEFUNG.zeit(state, r)) continue;
+      for (const b of r[SPALTE.LINEUP]) bandFreq[b]++;
+      for (const g of (r[SPALTE.GENRES] || [])) genreFreq[g]++;
+    }
+    return true;
+  }
+
+  /** Ein Durchgang: wie viele im Blick sind und nach jedem Schritt übrig
+      bleiben, und welche Zeilen alle überstehen. */
   function auswerten() {
     const rest = new Array(KETTE.length).fill(0);
     const treffer = [];
+    let gesamt = 0;
     for (let i = 0; i < F.length; i++) {
+      if (!imBlick(F[i])) continue;
+      gesamt++;
       let k = 0;
       while (k < PRUEFUNGEN.length && PRUEFUNGEN[k](state, F[i], i)) rest[k++]++;
       if (k === PRUEFUNGEN.length) treffer.push(i);
     }
-    return { rest: Object.fromEntries(KETTE.map((n, k) => [n, rest[k]])), treffer };
+    return { rest: Object.fromEntries(KETTE.map((n, k) => [n, rest[k]])), treffer, gesamt };
   }
 
   /* ---------------- Bewertung ----------------
@@ -229,7 +274,7 @@
   }
 
   Object.assign(FF, {
-    state, KETTE, PRUEFUNG, auswerten, bewerten,
+    state, KETTE, PRUEFUNG, auswerten, bewerten, vorbei, zaehlen,
     sortierungen, sortierung, vergleicher, gewichtet,
     entfernungVon, nachEuro, waehrungFuerLand, WAEHRUNG_ZEICHEN: ZEICHEN, KURSE,
   });

@@ -80,6 +80,7 @@
 
   function bandtrefferZeichnen() {
     platzhalterSetzen();          // auch nach einem Sprachwechsel
+    FF.zaehlen();                 // Zahlen für den gewählten Zeitraum
     const term = fold($('band-search').value.trim());
     const liste = $('band-results');
     const hinweis = $('band-hint');
@@ -199,6 +200,7 @@
     const liste = $('genre-list');
     if (!liste) return;
     liste.innerHTML = '';
+    FF.zaehlen();                 // Zahlen für den gewählten Zeitraum
 
     const reihe = GENRES.map((_, i) => i)
       .sort((a, b) => FF.sammler().compare(genreName(a), genreName(b)));

@@ -28,6 +28,7 @@ from urllib.parse import urlparse
 
 from . import ausgabe, pruefung, sammeln
 from .bund import lauf
+from .kern.festival import Festival
 from .netz import Abrufer
 from .pfade import BASE, DATA, lies_json, schreib_json, schreib_text
 from .quellen import alle
@@ -81,14 +82,24 @@ def befehl_sammeln(args) -> int:
               + ", ".join(x.upper() for x in doppelt))
     festivals = lauf.zusammenfuehren(funde, namen, kuerzel)
 
-    # Vergangene Ausgaben aussortieren. Einträge ohne Termin bleiben — das sind
-    # angekündigte Festivals —, es sei denn, ihr Name nennt ein vergangenes Jahr.
+    # Vergangene Ausgaben bleiben 500 Tage, auch wenn keine Quelle sie mehr
+    # führt; was davor endete, fällt heraus. Einträge ohne Termin bleiben — das
+    # sind angekündigte Festivals —, es sei denn, ihr Name nennt ein
+    # vergangenes Jahr: Ohne Termin stünden sie in jeder Suche nach vorn.
+    heute = date.today()
+    grenze = lauf.untergrenze(heute, args.since)
     vorher = len(festivals)
     festivals = [f for f in festivals
-                 if (not f.von or (f.bis or f.von).year >= args.since)
+                 if (not f.von or (f.bis or f.von) >= grenze)
                  and not pruefung.gewesene_ausgabe(f, args.since)]
     if vorher != len(festivals):
-        print(f"  {vorher - len(festivals)} Einträge älter als {args.since} verworfen")
+        print(f"  {vorher - len(festivals)} Einträge verworfen: vor dem "
+              f"{grenze:%d.%m.%Y} zu Ende oder Jahrgang im Namen vorbei")
+    bisher = lies_json(DATA / "festivals.json", []) or []
+    aktiv = {q.name for q in alle() if not q.ruht}
+    if (behalten := lauf.vergangene_behalten(
+            festivals, [Festival.aus_json(d) for d in bisher], heute, grenze, aktiv)):
+        print(f"  {behalten} vergangene Ausgaben aus dem letzten Bestand behalten")
 
     for widerspruch in pruefung.stimmigkeit(festivals):
         print(f"  ! Widerspruch in den Daten: {widerspruch}", file=sys.stderr)
@@ -99,7 +110,7 @@ def befehl_sammeln(args) -> int:
     # Ein Teillauf misst sich an nichts; er ist zum Ausprobieren da.
     jetzt = datetime.now().astimezone().strftime("%Y-%m-%dT%H:%M%z")
     zurueck = "" if args.limit or args.rueckgang_annehmen else pruefung.schranke(
-        festivals, lies_json(DATA / "festivals.json", []) or [], ruhend=ergebnis.ruhend)
+        festivals, bisher, ruhend=ergebnis.ruhend)
     preise = neues = None
     if zurueck:
         print(f"  ! Zurückgehalten: {zurueck}", file=sys.stderr)
@@ -252,23 +263,7 @@ def befehl_heimlauf(args) -> int:
 
 def _festivals_lesen():
     """Den zuletzt gesammelten Bestand einlesen — für die Bauschritte allein."""
-    from .kern import zeit
-    from .kern.festival import Festival
-    from .pfade import lies_json
-
-    raus = []
-    for d in lies_json(DATA / "festivals.json", []) or []:
-        f = Festival(
-            name=d["name"], jahr=d["year"],
-            von=zeit.aus_deutsch(d["date_from"]), bis=zeit.aus_deutsch(d["date_to"]),
-            stadt=d["city"], land=d["country"], ort=d["venue"], plz=d["plz"],
-            lat=d["lat"], lon=d["lon"], preis=d["price"], webseite=d["website"],
-            genre=d["genre"], besucher=d["visitors"], hinweis=d["note"],
-            abgesagt=d["cancelled"], quellen=dict(d["sources"]),
-            preis_start=d["price_start"], preis_start_seit=d["price_start_seit"])
-        f.bands = {b: b for b in d["lineup"]}
-        raus.append(f)
-    return raus
+    return [Festival.aus_json(d) for d in lies_json(DATA / "festivals.json", []) or []]
 
 
 def befehl_bauen(args) -> int:
@@ -455,7 +450,9 @@ def main(argv=None) -> int:
     ap.add_argument("--offline", action="store_true",
                     help="nur aus dem Zwischenspeicher, keine einzige Anfrage")
     ap.add_argument("--since", type=int, default=date.today().year,
-                    help="frühester Jahrgang; 2006 holt das komplette Archiv")
+                    help="frühester Jahrgang, nach dem die Quellen gefragt werden; "
+                         "2006 holt das komplette Archiv. Vergangenes behält der "
+                         "Bestand ohnehin 500 Tage")
     ap.add_argument("--ohne-sammeln", action="store_true",
                     help="alles außer dem Sammellauf — für einen reinen Bauschritt")
     ap.add_argument("--frist", type=float, default=0,

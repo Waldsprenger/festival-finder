@@ -52,12 +52,10 @@ window.FF = window.FF || {};
   // Lineups als Set: „spielt Band X hier?" fällt beim Filtern ständig an
   const sets = F.map((r) => new Set(r[SPALTE.LINEUP]));
 
+  // Wie oft jede Band und jedes Genre vorkommt — gezählt nur im gewählten
+  // Zeitraum, von `FF.zaehlen()` in zustand.js, sobald er sich ändert.
   const bandFreq = new Int32Array(BANDS.length);
   const genreFreq = new Int32Array(GENRES.length);
-  for (const r of F) {
-    for (const b of r[SPALTE.LINEUP]) bandFreq[b]++;
-    for (const g of (r[SPALTE.GENRES] || [])) genreFreq[g]++;
-  }
 
   /* ---------------- Geodaten ----------------
      Einmal angefordert, von allen geteilt. Als <script> statt fetch(), damit

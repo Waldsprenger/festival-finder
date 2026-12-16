@@ -8,15 +8,22 @@ zwei Läufe über denselben Funden um bis zu 29 Festivals — ohne dass sich an 
 Quellen etwas geändert hätte.
 """
 
-from datetime import date
+from datetime import date, timedelta
 
+from ..kern import zeit
 from ..kern.festival import Festival
 from ..kern.fund import Fund
 from ..kern.orte import land_code, punkt_passt_zum_land
-from ..kern.text import Kuerzel
+from ..kern.text import Kuerzel, city_key, festival_key
 from ..quellen import RANG
 from . import bandnamen
-from .stufen import NACH_STUFE1, stufe1_exakt
+from .regeln import dieselbe_veranstaltung, namen_verwandt, ort_deckt_sich
+from .stufen import NACH_STUFE1, NAHER_TERMIN, stufe1_exakt
+
+#: So lange bleibt eine Ausgabe nach ihrem letzten Tag im Bestand, auch wenn
+#: keine Quelle sie mehr führt. Auf der Seite erscheint sie nur, wenn der
+#: gewählte Zeitraum so weit zurückreicht; Suchen nach vorn sehen sie nicht.
+AUFBEWAHREN_TAGE = 500
 
 
 def zusammenfuehren(funde: list[Fund], namen: dict[str, str],
@@ -41,6 +48,81 @@ def zusammenfuehren(funde: list[Fund], namen: dict[str, str],
     festivals.sort(key=_reihenfolge)
     _kennungen_eindeutig(festivals)
     return festivals
+
+
+def untergrenze(heute: date, seit: int) -> date:
+    """Bis wohin der Bestand zurückreicht, gemessen am letzten Festivaltag.
+
+    Bis Dezember 2026 schnitt der Lauf am Jahreswechsel: Am ersten Montag im
+    Januar fiel der ganze Vorjahrgang heraus, mitten in der Zeit, in der die
+    Seite am meisten gefragt ist. Jetzt sind es `AUFBEWAHREN_TAGE`. Ein
+    Archivlauf (`--since 2006`) reicht weiter zurück; er holt die alten
+    Jahrgänge ja eigens.
+    """
+    return min(heute - timedelta(days=AUFBEWAHREN_TAGE), date(seit, 1, 1))
+
+
+def vergangene_behalten(festivals: list[Festival], alt: list[Festival], heute: date,
+                        grenze: date, aktiv: set[str]) -> int:
+    """Vergangene Ausgaben aus dem letzten Bestand, die keine Quelle mehr führt.
+
+    Die Quellen räumen ein Fest ab, sobald es vorbei ist, jede zu ihrer Zeit.
+    Übernommen wird aus `alt`, was vorbei ist, aber noch nicht vor `grenze`
+    endete, und was nicht ohnehin noch dasteht. Das kann es auch unter neuem
+    Namen: Räumt die Quelle ab, die bisher den Namen gab, gibt ihn jetzt eine
+    andere.
+
+    Nicht übernommen wird, woran eine Quelle beteiligt war, die nicht mehr in
+    `aktiv` steht. Ruht eine Quelle oder ist sie entfernt, sollen ihre Daten
+    gehen, auch die alten; welche Angaben eines Eintrags von ihr stammen, weiß
+    der Bestand nicht mehr.
+
+    Ergänzt `festivals` und ordnet neu; gibt zurück, wie viele dazukamen.
+    """
+    nach_woche: dict[tuple[str, int], list[Festival]] = {}
+    for f in festivals:
+        if f.von:
+            nach_woche.setdefault((f.land, _woche(f.von)), []).append(f)
+
+    def steht_noch_da(a: Festival) -> bool:
+        w = _woche(a.von)
+        return any(_dieselbe_ausgabe(a, b)
+                   for land in {a.land, ""}
+                   for k in range(w - 3, w + 4)
+                   for b in nach_woche.get((land, k), ()))
+
+    dazu = [a for a in alt
+            if a.von and grenze <= (a.bis or a.von) < heute
+            and a.quellen and set(a.quellen) <= aktiv
+            and not steht_noch_da(a)]
+    if dazu:
+        festivals.extend(dazu)
+        festivals.sort(key=_reihenfolge)
+        _kennungen_eindeutig(festivals)
+    return len(dazu)
+
+
+def _woche(tag: date) -> int:
+    return tag.toordinal() // 7
+
+
+def _dieselbe_ausgabe(a: Festival, b: Festival) -> bool:
+    """Steht die alte Ausgabe `a` als `b` noch im Bestand?
+
+    Der Termin muss passen, auf zwei Wochen genau wie beim Zusammenführen. Bei
+    verwandtem statt gleichem Namen muss zusätzlich der Ort passen: Zwei
+    Stadtfeste am selben Wochenende sind zwei Feste. Lieber fehlt einmal eine
+    alte Ausgabe als dass ein Fest doppelt dasteht.
+    """
+    if not (zeit.ueberlappt(a.von, a.bis, b.von, b.bis)
+            or abs((a.von - b.von).days) <= NAHER_TERMIN):
+        return False
+    if festival_key(a.name) == festival_key(b.name):
+        return True
+    ort = (not a.stadt or not b.stadt
+           or ort_deckt_sich(city_key(a.stadt), city_key(b.stadt)))
+    return ort and (namen_verwandt(a.name, b.name)
+                    or dieselbe_veranstaltung(a.name, b.name, a.stadt))
 
 
 def _kennungen_eindeutig(festivals: list[Festival]) -> None:

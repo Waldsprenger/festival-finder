@@ -135,7 +135,16 @@ class TestGrenzen:
 
     def test_kalender_beginnt_am_monatsersten(self):
         """Damit sich nichts einstellen lässt, wofür es keine Daten gibt."""
-        assert frueheste_monatsgrenze([zeile(von="2026-05-16")]) == "2026-05-01"
+        assert frueheste_monatsgrenze([zeile(von="2026-05-16", bis="2026-05-17")]) == "2026-05-01"
+
+    def test_ein_fest_ueber_jahre_zieht_den_kalender_nicht_zurueck(self):
+        """Musica Mirabilis lief laut Quelle vom Oktober 2022 bis August 2026."""
+        zeilen = [zeile(von="2022-10-08", bis="2026-08-15"),
+                  zeile(von="2025-09-05", bis="2025-09-07")]
+        assert frueheste_monatsgrenze(zeilen) == "2025-09-01"
+
+    def test_ohne_ende_zaehlt_der_beginn(self):
+        assert frueheste_monatsgrenze([zeile(von="2026-03-14", bis="")]) == "2026-03-01"
 
     def test_ohne_termine_keine_untergrenze(self):
         assert frueheste_monatsgrenze([zeile(von="")]) == ""

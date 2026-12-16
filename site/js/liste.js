@@ -7,7 +7,7 @@
   'use strict';
   if (FF.keineDaten) return;
 
-  const { $, t, zahl, state, F, BANDS, SPALTE } = FF;
+  const { $, t, zahl, state, BANDS, SPALTE } = FF;
 
   //: So viele Treffer bekommen überhaupt eine Karte
   const HOECHSTENS = 300;
@@ -19,13 +19,18 @@
   /* ---------------- Ein Durchgang ---------------- */
 
   function zeichnen() {
-    const { rest, treffer: pool } = FF.auswerten();
-    FF.ketteZeichnen(rest);
+    // Ein anderer Zeitraum, andere Zahlen bei Bands und Genres
+    if (FF.zaehlen()) {
+      FF.genresZeichnen();
+      FF.bandtrefferZeichnen();
+    }
+    const { rest, treffer: pool, gesamt } = FF.auswerten();
+    FF.ketteZeichnen(rest, gesamt);
     if ($('s-ergebnis').hidden) return;
 
     // Was zu ordnen ist, ändert sich mit der Auswahl — die Liste also auch.
     sortierungZeichnen();
-    statZeichnen(pool.length);
+    statZeichnen(pool.length, gesamt);
 
     const bewertet = pool.map(FF.bewerten).sort(FF.vergleicher());
     $('result-stat').textContent = !bewertet.length ? t('res.none')
@@ -55,14 +60,14 @@
   }
 
   /** „105 von 13.339 Festivals passen — gefiltert wird nach …" */
-  function statZeichnen(n) {
+  function statZeichnen(n, gesamt) {
     const kriterien = [t('filter.critDate')];
     if (state.entfernung.an && state.home) kriterien.push(t('filter.critRadius'));
     if (state.preis.an) kriterien.push(t('filter.critPrice'));
     if (state.bands.an && state.bands.auswahl.size) kriterien.push(t('filter.critBands'));
     if (state.genre.an && state.genre.auswahl.size) kriterien.push(t('filter.critGenre'));
     $('filter-stat').innerHTML = t('filter.stat', {
-      n: zahl(n), gesamt: zahl(F.length),
+      n: zahl(n), gesamt: zahl(gesamt),
       kriterien: FF.aufzaehlen(kriterien, FF.sprache()),
     });
   }

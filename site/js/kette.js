@@ -80,8 +80,10 @@
   }
 
   /** Baut die Kette neu auf: was sichtbar ist, was offen, was zugeklappt.
-      `rest` sagt je Schritt, wie viele Festivals ihn überstehen. */
-  function zeichnen(rest) {
+      `rest` sagt je Schritt, wie viele Festivals ihn überstehen, `gesamt`,
+      wie viele überhaupt im Blick sind — ohne das, was vor dem Zeitraum
+      vorbei war. */
+  function zeichnen(rest, gesamt) {
     let davorBeantwortet = true;
     for (const name of KETTE) {
       const sec = sektion(name);
@@ -98,7 +100,7 @@
       const feld = sec.querySelector('[data-rest]');
       if (feld && !sec.hidden) {
         feld.innerHTML = t('s.rest', { n: '<b>' + zahl(rest[name]) + '</b>',
-                                      gesamt: zahl(FF.F.length) });
+                                      gesamt: zahl(gesamt) });
       }
       davorBeantwortet = davorBeantwortet && beantwortet;
     }

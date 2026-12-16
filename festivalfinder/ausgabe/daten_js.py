@@ -67,9 +67,13 @@ def quellenstand(je_quelle: dict[str, str]) -> list[list[str]]:
 
 
 def frueheste_monatsgrenze(zeilen: list) -> str:
-    """Erster Tag des Monats, in dem das früheste Festival beginnt — die
-    Untergrenze des Kalenders."""
-    termine = [z[VON] for z in zeilen if z[VON]]
+    """Erster Tag des Monats, in dem das früheste Festival endet — die
+    Untergrenze des Kalenders.
+
+    Das Ende, nicht der Beginn: Die Seite zeigt ein Fest, solange es im
+    gewählten Zeitraum noch läuft. Ein einziger Eintrag, der laut Quelle vier
+    Jahre dauert, zog den Kalender sonst bis zu seinem Beginn zurück."""
+    termine = [z[BIS] or z[VON] for z in zeilen if z[VON]]
     return min(termine)[:8] + "01" if termine else ""
 
 
