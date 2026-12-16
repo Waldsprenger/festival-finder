@@ -145,6 +145,20 @@
     return li;
   }
 
+  /** Eine Band aus einem Lineup in die Suche nehmen oder wieder heraus. Wer
+      dort auf einen Namen klickt, will die Band suchen: Steht die Bandfrage
+      auf „Nein", springt sie auf „Ja". Eine Band, die noch aus der Zeit vor
+      dem „Nein" in der Auswahl steht, gilt dann wieder, statt herauszufallen. */
+  function bandUmschalten(i) {
+    const bands = state.bands;
+    if (bands.an && bands.auswahl.has(i)) bands.auswahl.delete(i);
+    else if (!bands.auswahl.has(i)) bands.auswahl.set(i, 1);
+    bandauswahlZeichnen();
+    bandtrefferZeichnen();
+    if (bands.an) FF.zeichnen();
+    else FF.wahlSetzen('bands', true);     // zeichnet ebenfalls neu
+  }
+
   function bandauswahlZeichnen() {
     const liste = $('chosen-list');
     liste.innerHTML = '';
@@ -236,6 +250,6 @@
       : t('genre.chosen', { n: state.genre.auswahl.size });
   }
 
-  Object.assign(FF, { bandtrefferZeichnen, bandauswahlZeichnen, genresZeichnen,
-                      genreName, aliasVonBand, beispiele });
+  Object.assign(FF, { bandtrefferZeichnen, bandauswahlZeichnen, bandUmschalten,
+                      genresZeichnen, genreName, aliasVonBand, beispiele });
 })();

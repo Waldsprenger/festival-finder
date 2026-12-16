@@ -253,15 +253,50 @@
     const alle = element('div', 'all');
     const gewaehlt = new Set(s.hits.map((h) => h[0]));
     const ordnung = FF.sammler();
-    const namen = row[SPALTE.LINEUP].map((b) => [BANDS[b], gewaehlt.has(b)])
-      .sort((a, b) => ordnung.compare(a[0], b[0]));
+    const namen = [...row[SPALTE.LINEUP]].sort((a, b) => ordnung.compare(BANDS[a], BANDS[b]));
     if (!namen.length) alle.textContent = t('card.noLineup');
-    namen.forEach(([n, istTreffer], k) => {
-      alle.append(element(istTreffer ? 'mark' : 'span', '', n));
+    namen.forEach((b, k) => {
+      const drin = gewaehlt.has(b);
+      const knopf = element('button', 'band' + (drin ? ' on' : ''), BANDS[b]);
+      knopf.type = 'button';
+      knopf.dataset.band = b;
+      knopf.setAttribute('aria-pressed', String(drin));
+      knopf.title = t(drin ? 'card.bandOff' : 'card.bandOn', { band: BANDS[b] });
+      alle.append(knopf);
       if (k < namen.length - 1) alle.append(' · ');
+    });
+    // Ein Lauscher je Lineup statt einer je Name: Große Festivals nennen
+    // mehrere hundert Acts.
+    alle.addEventListener('click', (ev) => {
+      const knopf = ev.target.closest('button[data-band]');
+      if (knopf) bandGeklickt(s, Number(knopf.dataset.band));
     });
     det.append(kopfzeile, alle);
     return det;
+  }
+
+  /** Ein Name im Lineup: Die Band kommt in die Suche oder wieder heraus.
+      Dieselbe Karte steht danach an derselben Stelle, ihr Lineup offen — so
+      lassen sich mehrere Bands nacheinander anklicken, während sich die Liste
+      darum herum neu ordnet. */
+  function bandGeklickt(s, b) {
+    const vorher = $(s.eintragId);
+    const oben = vorher ? vorher.getBoundingClientRect().top : null;
+    FF.bandUmschalten(b);
+
+    const neu = treffer.find((e) => e.i === s.i);
+    const karteNeu = neu && eintragZeigen(neu.eintragId);
+    if (!karteNeu) {
+      // Ohne die Band passt das Festival nicht mehr: zum Anfang der Liste.
+      $('s-ergebnis').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      return;
+    }
+    karteNeu.querySelector('details.lineup').open = true;
+    // Ohne Gleiten: Die Karte soll stehen bleiben, nicht hinfahren.
+    if (oben !== null) {
+      window.scrollBy({ top: karteNeu.getBoundingClientRect().top - oben, behavior: 'instant' });
+    }
+    karteNeu.querySelector(`button[data-band="${b}"]`)?.focus({ preventScroll: true });
   }
 
   Object.assign(FF, { zeichnen, eintragZeigen, sortierungZeichnen, termin });

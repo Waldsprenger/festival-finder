@@ -762,7 +762,13 @@ details.lineup summary { cursor: pointer; color: var(--mut); font-size: .85rem;
   text-transform: uppercase; letter-spacing: .1em; }
 details.lineup summary:hover { color: var(--amber); }
 details.lineup .all { margin-top: .6rem; font-size: .88rem; color: var(--mut); line-height: 1.9; }
-details.lineup .all mark { background: transparent; color: var(--ok); font-weight: 700; }
+/* Jeder Name ist ein Schalter, sieht aber aus wie Text im Fluss */
+details.lineup .all button.band { background: none; border: 0; border-radius: 0; padding: 0;
+  color: inherit; font-weight: inherit; text-align: inherit; }
+details.lineup .all button.band:hover,
+details.lineup .all button.band:focus-visible { background: none; color: var(--amber);
+  text-decoration: underline; }
+details.lineup .all button.band.on { color: var(--ok); font-weight: 700; }
 
 .empty { color: var(--mut); padding: 1.5rem 0; }
 
@@ -892,6 +898,9 @@ details.lineup .all mark { background: transparent; color: var(--ok); font-weigh
   .pct small { display: inline; margin-left: .4rem; }
   .facts { gap: .3rem .8rem; }
   .lineup .all { max-height: 40vh; overflow-y: auto; }
+  /* Die Zeilenhöhe von 1,9 gibt jedem Namen rund 28 Pixel Trefferfläche;
+     2,75rem je Name machten aus einem Lineup eine Knopfsäule. */
+  .lineup .all button.band { min-height: 0; }
 
   .feedback-actions { flex-direction: column; align-items: stretch; }
   .feedback-actions .btn-link, .feedback-actions button { text-align: center; }
