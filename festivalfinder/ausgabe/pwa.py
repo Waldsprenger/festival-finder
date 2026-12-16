@@ -10,7 +10,9 @@ Die Symbole liegen versioniert in `site/icons/`; gezeichnet werden sie nur,
 wenn eines fehlt. Pillow braucht deshalb nur, wer sie neu zeichnen will.
 """
 
+import hashlib
 import json
+from pathlib import Path
 
 from ..pfade import SITE, schreib_text
 from .seitenteile import vorrat
@@ -55,32 +57,63 @@ def symbole(neu: bool = False) -> list[dict]:
     return eintraege
 
 
-# Zwei Arten von Dateien, zwei Wege:
+#: Die Festivaldaten: als einzige Datei der Seite erst übers Netz
+DATEN = ["./data.js"]
+
+# Drei Arten von Dateien, drei Wege:
 #
 # * Mit Kennung (`geo.js?v=…`): Der Inhalt ändert sich nie, nur die Kennung.
 #   Also aus dem Speicher, ohne Netz. Das sind die Geodaten — vorher lud jeder
 #   Besucher sie nach jedem täglichen Lauf neu, weil der ganze Speicher am
 #   Datenstand hing.
-# * Ohne Kennung: erst das Netz, damit neue Festivaldaten ankommen, aber mit
-#   Frist. Im schlechten Mobilfunknetz erscheint nach 2,5 Sekunden der
-#   gespeicherte Stand, während der Abruf im Hintergrund weiterläuft.
+# * Die Festivaldaten (`data.js`): erst das Netz, damit neue Festivals
+#   ankommen, aber mit Frist. Im schlechten Mobilfunknetz erscheint nach 2,5
+#   Sekunden der gespeicherte Stand, während der Abruf im Hintergrund
+#   weiterläuft.
+# * Die Hülle — Seite, Stile, Skripte, Rechtstexte: nur als Ganzes. Bis
+#   Dezember 2026 lief sie den Weg der Festivaldaten, Datei für Datei. Nach
+#   einer Änderung am Code kam dann, was das Netz binnen 2,5 Sekunden schaffte,
+#   neu und der Rest alt aus dem Speicher; der Browser selbst hielt Dateien
+#   außerdem bis zu zehn Minuten in alter Fassung vor. Rief ein neues Skript
+#   eine Funktion, die es im alten noch nicht gab, brach die Seite ab. Jetzt
+#   steht im Namen des Speichers eine Prüfsumme über die ganze Hülle: Ändert
+#   sich ein Byte, kommt ein neuer Service Worker, lädt sie vollständig in
+#   einen eigenen Speicher und übernimmt erst dann. Bis dahin gilt die alte,
+#   auch sie vollständig.
 #
-# Der Service Worker selbst ändert sich nur, wenn sich die Dateiliste ändert —
-# nicht mehr bei jedem Datenstand.
+# Der Service Worker selbst ändert sich also mit der Dateiliste und mit dem
+# Code — nicht mit dem Datenstand.
 SW = """/* erzeugt von festivalfinder/ausgabe/pwa.py */
-const CACHE = 'festival-finder';
+const CACHE = 'festival-finder-__HUELLE__';
 const VORRAT = __VORRAT__;
 // Nur bei Bedarf geholt (Ortsverzeichnis, Postleitzahlen der Welt) — aber
 // beim Aufräumen behalten, solange ihr Stand gilt.
 const NACHLADEN = __NACHLADEN__;
+const DATEN = __DATEN__;
 const FRIST = 2500;
+const adresse = (url) => new URL(url, self.location).href;
 const versioniert = (url) => new URL(url, self.location).searchParams.has('v');
+const IST_DATEN = new Set(DATEN.map(adresse));
+// Seite, Stile, Skripte: kommen nur zusammen, aus diesem einen Speicher
+const HUELLE = new Set(VORRAT.filter((u) => !versioniert(u)).map(adresse)
+  .filter((u) => !IST_DATEN.has(u)));
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then(async (c) => {
-    for (const url of VORRAT) {
-      if (versioniert(url) && await c.match(url)) continue;
-      try { await c.add(url); } catch (_) { /* beim nächsten Besuch */ }
+    for (const url of [...VORRAT, ...NACHLADEN]) {
+      // Was sich unter seiner Adresse nie ändert, und die Festivaldaten, die
+      // ohnehin zuerst übers Netz gehen, kommen aus dem bisherigen Speicher
+      // mit, statt Megabytes neu zu laden.
+      if (versioniert(url) || IST_DATEN.has(adresse(url))) {
+        const bisher = await caches.match(url);
+        if (bisher) { await c.put(url, bisher); continue; }
+        if (NACHLADEN.includes(url)) continue;     // erst, wenn jemand sie braucht
+      }
+      // Am Zwischenspeicher des Browsers vorbei: Er hielte eine geänderte
+      // Datei noch minutenlang in alter Fassung bereit.
+      try { await c.add(new Request(url, { cache: 'reload' })); } catch (_) {
+        /* fehlt im Speicher und kommt dann übers Netz */
+      }
     }
   }).then(() => self.skipWaiting()));
 });
@@ -101,7 +134,8 @@ self.addEventListener('activate', (e) => {
 async function ausliefern(anfrage) {
   const speicher = await caches.open(CACHE);
   const abgelegt = await speicher.match(anfrage);
-  if (abgelegt && versioniert(anfrage.url)) return abgelegt;
+  // Versioniertes ändert sich nie, die Hülle nur mit einem neuen Service Worker
+  if (abgelegt && (versioniert(anfrage.url) || HUELLE.has(anfrage.url))) return abgelegt;
   const ausDemNetz = fetch(anfrage).then((res) => {
     if (res && res.ok) speicher.put(anfrage, res.clone()).catch(() => {});
     return res;
@@ -150,6 +184,31 @@ def bauen(versionen: dict[str, str] | None = None) -> dict:
         liste.append(f"./geo.js?v={versionen['geo']}")
     nachladen = [f"./{name}.js?v={versionen[name]}" for name in ("orte", "plz")
                  if versionen.get(name)]
-    schreib_text(SITE / "sw.js", SW.replace("__VORRAT__", json.dumps(liste, indent=1))
-                                   .replace("__NACHLADEN__", json.dumps(nachladen, indent=1)))
-    return {"vorrat": liste, "nachladen": nachladen}
+    huelle = kennung([SITE / d for d in huellendateien(liste)])
+    schreib_text(SITE / "sw.js", service_worker(liste, nachladen, huelle))
+    return {"vorrat": liste, "nachladen": nachladen, "huelle": huelle}
+
+
+def huellendateien(liste: list[str]) -> list[str]:
+    """Die Dateien der Hülle: alles im Vorrat außer den Festivaldaten und den
+    Dateien mit Stand im Namen. `./` ist `index.html` und zählt einmal."""
+    return [u[2:] for u in liste
+            if u.startswith("./") and u != "./" and "?" not in u and u not in DATEN]
+
+
+def kennung(dateien: list[Path]) -> str:
+    """Prüfsumme über Namen und Inhalt der Dateien, in ihrer Reihenfolge.
+    Eine fehlende Datei zählt als leer — der Bau soll an ihr nicht scheitern,
+    die Seite merkt es ohnehin."""
+    summe = hashlib.sha1()
+    for datei in dateien:
+        summe.update(datei.name.encode() + b"\0")
+        summe.update((datei.read_bytes() if datei.exists() else b"") + b"\0")
+    return summe.hexdigest()[:12]
+
+
+def service_worker(liste: list[str], nachladen: list[str], huelle: str) -> str:
+    return (SW.replace("__HUELLE__", huelle)
+              .replace("__VORRAT__", json.dumps(liste, indent=1))
+              .replace("__NACHLADEN__", json.dumps(nachladen, indent=1))
+              .replace("__DATEN__", json.dumps(DATEN)))

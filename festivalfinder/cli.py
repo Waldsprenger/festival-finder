@@ -294,7 +294,8 @@ def befehl_bauen(args) -> int:
           f"{z['neue_bands']} bestätigte Bands")
 
     z2 = ausgabe.pwa.bauen(z["versionen"])
-    print(f"manifest.webmanifest, sw.js ({len(z2['vorrat'])} Dateien im Vorrat)")
+    print(f"manifest.webmanifest, sw.js ({len(z2['vorrat'])} Dateien im Vorrat, "
+          f"Hülle {z2['huelle']})")
     z2 = ausgabe.artefakt.bauen()
     print(f"artifact.html  ({z2['mb']:.2f} MB, {len(z2['skripte'])} Skripte)")
     return 0
