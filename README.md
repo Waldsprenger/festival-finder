@@ -1240,7 +1240,7 @@ Mindestabstand, bevor es so weit kommt.
 pip install -r requirements.txt && python -m pytest tests -q
 ```
 
-1.100 Tests in rund 15 Sekunden, ohne Netz und ohne Datenbestand. Sie halten
+1.105 Tests in rund 15 Sekunden, ohne Netz und ohne Datenbestand. Sie halten
 fest, warum die Regeln so aussehen, wie sie aussehen — fast jeder Fall stand
 einmal falsch in den Daten:
 

@@ -95,7 +95,11 @@ def faellig(stand: str, zustand: dict, heute: date) -> str:
         return ""                                       # noch nie geholt
     tage = (heute - alt).days
     grenze = WOCHENENDE_TAGE if heute.weekday() >= 5 else TAKT_TAGE
-    return "" if tage >= grenze else f"Stand vom {alt} ist erst {tage} Tage alt"
+    if tage >= grenze:
+        return ""
+    if tage < 1:
+        return f"Stand vom {alt} ist von heute"
+    return f"Stand vom {alt} ist erst {'einen Tag' if tage == 1 else f'{tage} Tage'} alt"
 
 
 def zustand_lesen(pfad: Path) -> dict:

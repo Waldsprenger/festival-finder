@@ -900,6 +900,54 @@ def trefferkarte(pfad: str, name: str, ort: str, termin: str = "") -> str:
             f"  {ort}\n</strong></span></div>{naechste}</div></div>\n</a>\n</div>")
 
 
+def ff_liste(seite: int) -> str:
+    """Seite `seite` der Trefferliste; die erste trägt keine Nummer im Pfad."""
+    return FF_LISTE if seite == 1 else FF_LISTE.replace(
+        "organisations?", f"organisations/p{seite}?")
+
+
+def ff_treffer(*pfade: str) -> str:
+    return ("<html><body>" + "".join(trefferkarte(p, p.upper(), "Ghent, Belgium")
+                                     for p in pfade) + "</body></html>")
+
+
+class TestFestivalfinderBlaettern:
+    """Die Trefferliste von festivalfinder.eu hat rund 200 Seiten; hinter der
+    letzten zeigt sie wieder die letzte. Bis Dezember 2026 endete das Blättern
+    an der ersten Seite, die nicht kam."""
+
+    FF = "https://www.festivalfinder.eu/find-festival-organisations"
+
+    def test_bis_nichts_neues_mehr_kommt(self):
+        netz = StillerAbrufer({ff_liste(1): ff_treffer("a", "b"),
+                               ff_liste(2): ff_treffer("c"), ff_liste(3): ff_treffer("c")})
+        assert sorted(LESER["festivalfinder"].adressen(netz, 2026)) == [
+            f"{self.FF}/a", f"{self.FF}/b", f"{self.FF}/c"]
+        assert netz.gefragt == [ff_liste(1), ff_liste(2), ff_liste(3)]
+        assert netz.meldungen == []
+
+    def test_eine_fehlende_seite_kostet_nur_ihre_eintraege(self):
+        """Ihre Festivals bleiben mit dem Stand des letzten Laufs im Bestand."""
+        netz = StillerAbrufer({ff_liste(1): ff_treffer("a"),
+                               ff_liste(3): ff_treffer("c"), ff_liste(4): ff_treffer("c")})
+        assert sorted(LESER["festivalfinder"].adressen(netz, 2026)) == [
+            f"{self.FF}/a", f"{self.FF}/c"]
+        assert netz.meldungen == [f"Trefferliste nicht ladbar: {ff_liste(2)}"]
+
+    def test_nach_drei_fehlenden_seiten_in_folge_ist_schluss(self):
+        netz = StillerAbrufer({ff_liste(1): ff_treffer("a"), ff_liste(5): ff_treffer("e")})
+        assert LESER["festivalfinder"].adressen(netz, 2026) == [f"{self.FF}/a"]
+        assert netz.gefragt == [ff_liste(s) for s in range(1, 5)]
+        assert len(netz.meldungen) == 3
+
+    def test_eine_seite_die_es_nicht_gibt_ist_das_ende(self):
+        netz = StillerAbrufer({ff_liste(1): ff_treffer("a")})
+        netz.verschwunden.add(ff_liste(2))
+        assert LESER["festivalfinder"].adressen(netz, 2026) == [f"{self.FF}/a"]
+        assert netz.gefragt == [ff_liste(1), ff_liste(2)]
+        assert netz.meldungen == []
+
+
 class TestStandDerQuellen:
     """Wo eine Quelle den Stand ihrer Seiten verrät, reicht sie ihn an den
     Abrufer weiter; gleicht er dem beim letzten Abruf, wird die Seite nicht

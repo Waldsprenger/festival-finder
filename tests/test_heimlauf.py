@@ -66,6 +66,13 @@ class TestFaellig:
         assert heimlauf.faellig("2026-12-09", {}, MITTWOCH) == ""
         assert "6 Tage" in heimlauf.faellig("2026-12-10", {}, MITTWOCH)
 
+    def test_ein_tag_heisst_ein_tag(self):
+        """Am 15. Dezember 2026 stand im Protokoll „ist erst 1 Tage alt"."""
+        assert heimlauf.faellig("2026-12-15", {}, MITTWOCH) == (
+            "Stand vom 2026-12-15 ist erst einen Tag alt")
+        assert heimlauf.faellig("2026-12-16", {}, MITTWOCH) == (
+            "Stand vom 2026-12-16 ist von heute")
+
     def test_am_wochenende_schon_nach_vier_tagen(self):
         """Damit der Stand vor dem Montagslauf bereitliegt."""
         assert heimlauf.faellig("2026-12-15", {}, SAMSTAG) == ""

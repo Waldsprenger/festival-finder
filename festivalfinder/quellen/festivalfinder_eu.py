@@ -21,6 +21,11 @@ KARTE = re.compile(r'<a href="(/find-festival-organisations/[a-z0-9\-]+)"[^>]*>(
 #: „05 Sep 2027"; mehrtägig „07 Oct 2026 - 11 Oct 2026". Seit Dezember 2026
 #: steht der September als „Sept" da, deshalb jede Länge, die zeit kennt.
 DATUM = re.compile(r"\d{1,2} [A-Za-z]{3,9}\.? \d{4}")
+#: So viele Seiten der Trefferliste dürfen hintereinander ausfallen, bevor das
+#: Blättern aufgibt. Bis Dezember 2026 endete es an der ersten, die nicht kam:
+#: Eine einzige Seite, die nach vier Bitten um Ruhe (429) fehlte, kostete alle
+#: Einträge dahinter ihren neuen Stand.
+AUSFAELLE_IN_FOLGE = 3
 
 
 class FestivalFinderEu(Quelle):
@@ -38,11 +43,26 @@ class FestivalFinderEu(Quelle):
         2 Stunden 34 Minuten, weil es immer wieder um Ruhe bat (429).
         """
         links: dict[str, None] = {}
+        ausfaelle = 0
         for seite in range(1, 260):
             pfad = f"{FF}/find-festival-organisations" + ("" if seite == 1 else f"/p{seite}")
-            if not (html := netz.fetch(f"{pfad}?query&country&daterange"
-                                       f"&artDisciplines%5B0%5D=music")):
-                break
+            listenseite = f"{pfad}?query&country&daterange&artDisciplines%5B0%5D=music"
+            if not (html := netz.fetch(listenseite)):
+                # Hinter der letzten Seite zeigt die Liste wieder die letzte
+                # (unten: nichts Neues). Gibt es eine Seite nicht, weist der
+                # Rechner ab oder ist der Lauf um, ist das Blättern zu Ende;
+                # die Gründe nennt der Abrufer selbst.
+                if (listenseite in netz.verschwunden or netz.weist_ab(listenseite)
+                        or netz.unerreichbar(listenseite) or netz.frist_um()):
+                    break
+                # Sonst fehlt nur diese Seite. Ihre Festivals bleiben mit dem
+                # Stand des letzten Laufs im Bestand.
+                netz.melde(f"Trefferliste nicht ladbar: {listenseite}")
+                ausfaelle += 1
+                if ausfaelle >= AUSFAELLE_IN_FOLGE:
+                    break
+                continue
+            ausfaelle = 0
             netz.staende_merken({FF + adresse: clean(re.sub(r"<[^>]+>", " ", eintrag))
                                  for adresse, eintrag in KARTE.findall(html)})
             neu = {FF + t for t in LISTE.findall(html)
