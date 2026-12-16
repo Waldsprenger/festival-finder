@@ -997,6 +997,13 @@ fehlende Angaben immer am Ende. Gezeichnet wird in Stapeln — 25 Karten am
 Telefon, 50 am Rechner; alle 300 auf einmal ergaben eine Seite von 109.000
 Pixeln Höhe.
 
+**Auf der Karte.** Jeder Name im Lineup ist ein Schalter: Ein Klick nimmt die
+Band in die Suche auf, ein zweiter nimmt sie wieder heraus. Steht die
+Bandfrage auf „Nein", springt sie auf „Ja"; die Liste zeigt dann, wo die Band
+sonst noch spielt. Die angeklickte Karte bleibt dabei, wo sie auf dem
+Bildschirm stand, ihr Lineup offen — so lassen sich mehrere Bands nacheinander
+übernehmen, während sich die Liste darum herum neu ordnet.
+
 `festivalfinder/ausgabe/daten_js.py` prüft seine eigene Ausgabe, bevor sie in die Datei geht: 16
 Spalten je Zeile, jede Bandnummer und jeder Genreindex innerhalb der Liste,
 Koordinaten immer paarweise, Preise im plausiblen Bereich. Stimmt etwas nicht,
