@@ -1007,10 +1007,27 @@ Stand, statt still leer zu bleiben.
 `window.DATA = JSON.parse('…')` in der Datei statt als JS-Objekt: Der Browser
 liest JSON etwa doppelt so schnell wie gleichwertigen Quelltext (gemessen 64
 statt 137 ms für 6 MB — auf dem Telefon entsprechend mehr). Der Service Worker
-gibt dem Netz 2,5 Sekunden; danach zeigt er den gespeicherten Stand und lädt im
-Hintergrund weiter, statt am leeren Bildschirm zu warten. Dateien mit Stand im
-Namen (`geo.js?v=…`, `orte.js?v=…`) fragt er gar nicht erst nach, und beim
-Wechsel auf einen neuen Stand räumt er den alten weg. Ortsverzeichnis und
+gibt dem Netz für `data.js` 2,5 Sekunden; danach zeigt er den gespeicherten
+Stand und lädt im Hintergrund weiter, statt am leeren Bildschirm zu warten.
+Dateien mit Stand im Namen (`geo.js?v=…`, `orte.js?v=…`) fragt er gar nicht
+erst nach, und beim Wechsel auf einen neuen Stand räumt er den alten weg.
+
+Seite, Stile und Skripte kommen nur als Ganzes. Bis Dezember 2026 liefen sie
+denselben Weg wie die Festivaldaten, Datei für Datei: Nach einer Änderung am
+Code kam neu, was das Netz binnen 2,5 Sekunden schaffte, der Rest alt aus dem
+Speicher — und der Browser hielt Dateien zusätzlich bis zu zehn Minuten in alter
+Fassung vor. Rief ein neues Skript eine Funktion, die das alte noch nicht
+kannte, brach die Seite ab. Jetzt trägt der Speicher des Service Workers eine
+Prüfsumme über alle diese Dateien im Namen (`festivalfinder/ausgabe/pwa.py`).
+Ändert sich ein Byte, ändert sich `sw.js`; der Browser holt den neuen Service
+Worker, der lädt die ganze Hülle am Zwischenspeicher vorbei in einen eigenen
+Speicher und übernimmt erst dann. Bis dahin liefert der alte die alte Hülle,
+ebenfalls vollständig. Neuer Code erscheint so beim zweiten Aufruf nach der
+Änderung statt beim ersten. Weil `data.js` weiter mit Frist kommt, kann neuer
+Code auf Daten vom letzten Lauf treffen und alter Code auf neue Daten: Spalten
+kommen deshalb nur hinten dazu, und eine fehlende Spalte heißt „keine Angabe".
+
+Ortsverzeichnis und
 Postleitzahlen werden auf drei Nachkommastellen gekürzt — 110 Meter genügen für
 einen Wohnort, den ein Umkreisfilter in Kilometern auswertet.
 
@@ -1286,7 +1303,7 @@ Mindestabstand, bevor es so weit kommt.
 pip install -r requirements.txt && python -m pytest tests -q
 ```
 
-1.121 Tests in rund 15 Sekunden, ohne Netz und ohne Datenbestand. Sie halten
+1.130 Tests in rund 15 Sekunden, ohne Netz und ohne Datenbestand. Sie halten
 fest, warum die Regeln so aussehen, wie sie aussehen — fast jeder Fall stand
 einmal falsch in den Daten:
 
@@ -1308,6 +1325,7 @@ einmal falsch in den Daten:
 | `tests/bund/test_verluste.py` | beim Zusammenführen geht keine Quelladresse verloren |
 | `tests/bund/test_vergangen.py` | vergangene Ausgaben 500 Tage behalten: nichts doppelt, nichts von ruhenden Quellen |
 | `tests/ausgabe/test_daten_js.py` | die Prüfung der Zahlenreihen vor dem Ausliefern |
+| `tests/ausgabe/test_pwa.py` | der Service Worker: die Hülle nur als Ganzes, Prüfsumme über jedes Byte |
 | `tests/ausgabe/test_verorten.py` | vier Ränge auf dem Weg zur Koordinate |
 | `tests/seite/test_sprachdatei.py` | Anführungszeichen, dreizehn Sprachen, Platzhalter, Schlüssel |
 | `tests/seite/test_aufbau.py` | Kette, Felder, Sortierung, Karte, Module, Faltung |
