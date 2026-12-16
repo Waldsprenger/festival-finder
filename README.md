@@ -1004,6 +1004,15 @@ sonst noch spielt. Die angeklickte Karte bleibt dabei, wo sie auf dem
 Bildschirm stand, ihr Lineup offen — so lassen sich mehrere Bands nacheinander
 übernehmen, während sich die Liste darum herum neu ordnet.
 
+Die Entfernung auf der Karte ist Luftlinie. „Anreise planen" öffnet Google Maps
+mit dem Festival als Ziel: mit seiner Koordinate, sonst mit Spielort und Stadt.
+Das Land bleibt dann weg, weil es dort oft nicht zur Stadt passt — gerade daran
+scheiterte die Verortung („Val Thorens" unter Deutschland). Den Start trägt man
+dort selbst ein; der Wohnort, aus dem die Seite die
+Entfernung rechnet, verlässt das Gerät nicht. Google Maps, weil es auch Bahn
+und Bus rechnet und sich auf dem Telefon in der App öffnet. Bei abgesagten und
+vergangenen Festivals fehlt der Link.
+
 `festivalfinder/ausgabe/daten_js.py` prüft seine eigene Ausgabe, bevor sie in die Datei geht: 16
 Spalten je Zeile, jede Bandnummer und jeder Genreindex innerhalb der Liste,
 Koordinaten immer paarweise, Preise im plausiblen Bereich. Stimmt etwas nicht,
