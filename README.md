@@ -707,9 +707,9 @@ aufs Exempel für die Stufen. Nachgezählt:
 | nur aus alten Quellen | 4.736 |
 | verdächtige Paare, die noch getrennt stehen | 13 |
 
-Die häufigsten Begegnungen sind festivalsunited + jambase (474),
-festivalsunited + festivalabroad (470) und festapp + jambase (415) — die neuen
-Quellen bestätigen also massenhaft Bestehendes, statt danebenzustehen.
+Die häufigsten Begegnungen waren festivalsunited + festivalabroad (470) und
+zwei Paare mit Quellen, die im Dezember 2026 herausfielen — die neuen Quellen
+bestätigen also massenhaft Bestehendes, statt danebenzustehen.
 
 **Die 13 Übriggebliebenen waren ein Fund.** Von 54 Paaren mit gleichem Namen
 und deckungsgleichem Ort liegen 45 über neunzig Tage auseinander: verschiedene
@@ -1654,7 +1654,7 @@ Fehler erklären lassen. Gefunden hat das:
   festival-alarm, eine Jahreszahl oder Wikidata-Kennung als Ort, 85
   festivalabroad-Einträge, deren „offizielle Seite" die eigene war, 1.054
   Adressen mit Zählparametern (`utm_…`), die Spielstätte als Wiederholung des
-  Orts, festapp-Regionen („QC H2X") statt Städten, „- 2026" im Namen.
+  Orts, Regionen mit Postleitzahl („QC H2X") statt Städten, „- 2026" im Namen.
 * **Die Zusammenführung** — siehe „Wo der genaue Schlüssel zu viel verbindet".
 
 Und schneller wurde, was nicht jeden Tag neu sein muss:
@@ -1688,8 +1688,6 @@ und ohne Befund:
 |---|---|
 | Verlieren vier Fäden Meldungen? | 4 × 500 Einträge → genau 2.000 |
 | Merkt der Wächter einen Einbruch? | halbe Ausbeute → alle Quellen gemeldet |
-| Übersteht der Lauf eine kaputte Sammeldatei? | keine Antwort und ungültiges JSON → 0 Datensätze, kein Absturz |
-| Verschieben Zeitzonen den Tag? | festapp schreibt UTC-Abendzeiten, der Leser nimmt das Hauptdatenblatt — „ArtikFest 19.–21. Feb" stimmt |
 | Stimmen Entfernungen über die Datumsgrenze? | Suva–Honolulu 5.090 km, Auckland–Santiago 9.670 km |
 | Hält die Seite 13.500 Festivals aus? | 568 ms Laden, 646 ms für 8.375 Treffer, 63 MB Speicher |
 | Passt die Preisvorgabe von 150 € noch? | Median 62,50 €, 82 % der Festivals mit Preis bleiben sichtbar |
