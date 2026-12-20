@@ -42,6 +42,9 @@ class Festapp(Quelle):
     name = "festapp"
     startseite = FP
     zweck = "Frankreich, Italien, Spanien"
+    # Der Betreiber hat am 20. Dezember 2026 widersprochen: kein Abruf mehr,
+    # auch keine Prüfung im Monat.
+    ruht = "der Betreiber möchte nicht aufgenommen werden"
 
     def adressen(self, netz: Abrufer, seit: int) -> list[str]:
         links: dict[str, None] = {}
