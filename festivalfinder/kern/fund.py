@@ -67,8 +67,8 @@ def fund(quelle: str, url: str, name: str, *,
     * Die Postleitzahl gehört ins Postleitzahlfeld, nicht vor den Ortsnamen;
       eine Jahreszahl oder Wikidata-Kennung ist kein Ort.
     * Eine Spielstätte, die nur den Ort wiederholt, sagt nichts — auf der
-      Karte stand sonst „Winnipeg, Winnipeg, CA", bei allen 2.960 Funden von
-      festapp.
+      Karte stand sonst „Winnipeg, Winnipeg, CA", bei allen 2.960 Funden
+      einer Quelle.
     * Eine Koordinate muss auf der Erde liegen, nicht bei null Grad null — und
       in dem Land, das die Quelle nennt.
     * Preis, Besucherzahl und Webseite müssen sein, was sie behaupten; aus der

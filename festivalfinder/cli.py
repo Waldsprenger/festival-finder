@@ -110,7 +110,7 @@ def befehl_sammeln(args) -> int:
     # Ein Teillauf misst sich an nichts; er ist zum Ausprobieren da.
     jetzt = datetime.now().astimezone().strftime("%Y-%m-%dT%H:%M%z")
     zurueck = "" if args.limit or args.rueckgang_annehmen else pruefung.schranke(
-        festivals, bisher, ruhend=ergebnis.ruhend)
+        festivals, bisher, aktiv=aktiv)
     preise = neues = None
     if zurueck:
         print(f"  ! Zurückgehalten: {zurueck}", file=sys.stderr)
@@ -262,8 +262,22 @@ def befehl_heimlauf(args) -> int:
 # --------------------------------------------------------------------------
 
 def _festivals_lesen():
-    """Den zuletzt gesammelten Bestand einlesen — für die Bauschritte allein."""
-    return [Festival.aus_json(d) for d in lies_json(DATA / "festivals.json", []) or []]
+    """Den zuletzt gesammelten Bestand einlesen — für die Bauschritte allein.
+
+    Was nur Quellen kannten, die ruhen oder entfernt sind, bleibt draußen, und
+    Verweise auf sie fallen weg. Das greift, bis der nächste Lauf den Bestand
+    ohne sie neu zusammenführt: Ein Push baut aus dem Bestand des letzten
+    Laufs, und der stammt womöglich von vor dem Abschalten.
+    """
+    aktiv = {q.name for q in alle() if not q.ruht}
+    festivals = []
+    for d in lies_json(DATA / "festivals.json", []) or []:
+        f = Festival.aus_json(d)
+        if f.quellen and not f.quellen.keys() & aktiv:
+            continue
+        f.quellen = {q: u for q, u in f.quellen.items() if q in aktiv}
+        festivals.append(f)
+    return festivals
 
 
 def befehl_bauen(args) -> int:

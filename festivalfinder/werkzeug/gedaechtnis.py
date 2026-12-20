@@ -17,6 +17,9 @@ auch über neuere. Jetzt reisen sie gepackt, und beim Auspacken gilt:
 * Der **Stand einer Quelle** gewinnt, wenn sein Datum neuer ist. So schlägt der
   Stand, den ein Lauf von zu Hause ins Projekt schreibt, den älteren aus dem
   Zwischenspeicher.
+* Den Stand einer Quelle, die **ruht oder entfernt** ist, nimmt das Gedächtnis
+  weder auf noch gibt es ihn heraus: Ihre Daten sollen gehen, auch die alten.
+  Im Dezember 2026 baten drei Betreiber darum.
 
 Ausgepackt wird nur, was hierher gehört, nur, was sich lesen lässt, und nie
 über einen Pfad aus dem Archiv: Ein Eintrag „../.github/workflows/x.yml" bliebe
@@ -60,11 +63,27 @@ def _eintrag(tar: tarfile.TarFile, name: str, roh: bytes) -> None:
     tar.addfile(info, io.BytesIO(roh))
 
 
-def packen(ziel: Path, daten: Path = DATA) -> dict:
-    """Das Gedächtnis in eine Datei packen; gibt das Inhaltsverzeichnis zurück."""
+def laufende_quellen() -> set[str]:
+    """Die Namen der Quellen, die mitlaufen — nur deren Stand reist mit."""
+    from ..quellen import BAUPLAN
+    return {bauart.name for bauart in BAUPLAN if not bauart.ruht}
+
+
+def _quelle_des_standes(name: str) -> str:
+    """„schnappschuss/wannafest.json.gz" → „wannafest"."""
+    return name.rsplit("/", 1)[-1].split(".", 1)[0]
+
+
+def packen(ziel: Path, daten: Path = DATA, quellen: set[str] | None = None) -> dict:
+    """Das Gedächtnis in eine Datei packen; gibt das Inhaltsverzeichnis zurück.
+
+    `quellen`: deren Stand mitkommt; ohne Angabe die, die mitlaufen.
+    """
+    quellen = laufende_quellen() if quellen is None else quellen
     namen = [n for n in DATEIEN if (daten / n).is_file()]
     namen += [f"schnappschuss/{p.name}"
-              for p in sorted((daten / "schnappschuss").glob("*.json.gz"))]
+              for p in sorted((daten / "schnappschuss").glob("*.json.gz"))
+              if _quelle_des_standes(p.name) in quellen]
     verzeichnis = {"stand": _jetzt(), "dateien": namen}
     ziel.parent.mkdir(parents=True, exist_ok=True)
     with tarfile.open(ziel, "w:gz") as tar:
@@ -117,8 +136,13 @@ def _orte_zusammenlegen(ziel: Path, roh: bytes, neuer: bool) -> str:
     return f"zusammengelegt (+{len(zusammen) - len(eigen)})"
 
 
-def auspacken(datei: Path, daten: Path = DATA) -> dict[str, str]:
-    """Ein Gedächtnis zurückholen; gibt je Datei an, was mit ihr geschah."""
+def auspacken(datei: Path, daten: Path = DATA,
+              quellen: set[str] | None = None) -> dict[str, str]:
+    """Ein Gedächtnis zurückholen; gibt je Datei an, was mit ihr geschah.
+
+    `quellen`: deren Stand zurückkommt; ohne Angabe die, die mitlaufen.
+    """
+    quellen = laufende_quellen() if quellen is None else quellen
     inhalt = _inhalt(datei)
     try:
         verzeichnis = json.loads(inhalt.pop(VERZEICHNIS, b"{}"))
@@ -131,7 +155,9 @@ def auspacken(datei: Path, daten: Path = DATA) -> dict[str, str]:
     for name, roh in sorted(inhalt.items()):
         ziel = daten / name
         ziel.parent.mkdir(parents=True, exist_ok=True)
-        if not _lesbar(name, roh):
+        if SCHNAPPSCHUSS.match(name) and _quelle_des_standes(name) not in quellen:
+            was[name] = "verworfen"
+        elif not _lesbar(name, roh):
             was[name] = "unlesbar"
         elif name == "geo.json":
             was[name] = _orte_zusammenlegen(ziel, roh, neuer)

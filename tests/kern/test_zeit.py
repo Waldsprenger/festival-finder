@@ -28,15 +28,11 @@ class TestLesen:
         assert zeit.aus_englisch("19 Aug 2026") == date(2026, 8, 19)
         assert zeit.aus_englisch("Aug. 19 2026") == date(2026, 8, 19)
 
-    def test_kurzform_von_festivalnetworks(self):
-        assert zeit.aus_kurz("27-Aug-26") == date(2026, 8, 27)
-
     @pytest.mark.parametrize("wert", ["", None, "demnächst", "Sommer 2026"])
     def test_was_kein_datum_ist_gibt_none(self, wert):
         assert zeit.aus_iso(wert) is None
         assert zeit.aus_deutsch(wert) is None
         assert zeit.aus_englisch(wert) is None
-        assert zeit.aus_kurz(wert) is None
 
     def test_den_31_februar_gibt_es_nicht(self):
         """Vorher entstand daraus die Zeichenkette „31.02.2026"."""

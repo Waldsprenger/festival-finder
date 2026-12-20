@@ -8,7 +8,7 @@ was mehrere gleich tun, steht hier.
 import re
 
 from ..kern.fund import Fund
-from ..kern.text import PLZ_VORN, clean, feld, valid_band
+from ..kern.text import clean, feld, valid_band
 from ..netz import Abrufer
 
 
@@ -84,32 +84,6 @@ def felder(flach: str, muster: dict[str, str],
     return raus
 
 
-#: Plus-Code vor dem Ort („9CMG+84 Warrington"), Postleitzahl oder
-#: Provinzkürzel dahinter („Clitheroe BB7 4LH", „Jakarta 14430", „Segrate MI")
-_PLUSCODE = re.compile(r"^[23456789CFGHJMPQRVWX]{4,8}\+[23456789CFGHJMPQRVWX]{2,3}\s+")
-_PLZ_HINTEN = re.compile(r"\s+(?:[A-Z]{1,2}\d[A-Z\d]?\s*\d[A-Z]{2}|\d{4,6}|[A-Z]{2})$")
-#: Was nur Kürzel und Ziffern ist, ist kein Ort: „QC H2X 2S6", „NJ", „B.C.S.",
-#: „74080-330"
-_KUERZEL = re.compile(r"^[A-Z.\d\s-]+$")
-
-
-def ort_aus_anschrift(anschrift: str) -> str:
-    """Der Ort aus einer einzeiligen Anschrift: „Straße 5, 2000 Maribor, Slovenia".
-
-    Er steht vor dem Land, mit der Postleitzahl davor oder dahinter. Steht
-    dort nur ein Kürzel („Montréal, QC H2X 2S6, Canada", „Frankford, NJ
-    07826, USA"), ist es der Teil davor.
-    """
-    teile = [t.strip() for t in (anschrift or "").split(",") if t.strip()]
-    for teil in reversed(teile[-3:-1]):
-        ort = _PLUSCODE.sub("", teil)
-        if (m := PLZ_VORN.match(ort)):
-            ort = ort[m.end():]
-        if (ort := _PLZ_HINTEN.sub("", ort).strip()) and not _KUERZEL.match(ort):
-            return ort
-    return ""
-
-
 def erster_link(s, *, ausser: str = "", text: str = "", titel: str = "",
                 ziel_im_text: bool = False, weg: str = "") -> str:
     """Der erste externe Verweis einer Seite, der zu den Bedingungen passt.
@@ -137,7 +111,7 @@ def erster_link(s, *, ausser: str = "", text: str = "", titel: str = "",
 
 def acts_aus_datenblatt(d: dict) -> list[str]:
     """performer eines schema.org-Blocks: eine Liste, ein einzelnes Objekt
-    oder Text — festapp und festivalinfo schreiben ihr Line-up dorthin,
+    oder Text — festivalinfo schreibt sein Line-up dorthin,
     touslesfestivals unter dem älteren Namen performers."""
     vertreter = d.get("performer") or d.get("performers") or []
     if not isinstance(vertreter, list):

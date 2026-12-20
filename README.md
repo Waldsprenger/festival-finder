@@ -1,6 +1,6 @@
 # Festival-Übersicht weltweit
 
-Siebzehn Festivalverzeichnisse, zu einem weltweiten Bestand zusammengeführt, plus
+Vierzehn Festivalverzeichnisse, zu einem weltweiten Bestand zusammengeführt, plus
 eine statische Webseite, die daraus Schritt für Schritt nach Ort, Zeitraum,
 Entfernung, Preis, Bands und Genre filtert. Ein Datenlauf hält beides aktuell,
 ohne dass ein Rechner dafür laufen muss.
@@ -9,7 +9,7 @@ ohne dass ein Rechner dafür laufen muss.
 als einer Quelle · [Änderungshistorie](https://github.com/Waldsprenger/festival-finder/commits/main)
 
 ```
-   siebzehn Quellen
+   vierzehn Quellen
         │  quellen/          je Quelle eine Datei: Adressen finden, Seite lesen
         ▼
    24.231 Funde              Fund: eingefrorener Datensatz mit festen Feldern
@@ -50,7 +50,6 @@ nichts voneinander.
 | `festivalfinder/quellen/festivalalarm.py` | Spielstätte, Besucherzahl, Preise |
 | `festivalfinder/quellen/festivalhopper.py` | deutschsprachig, Lineups als Verweise |
 | `festivalfinder/quellen/festivalplaner.py` | Deutschland und Nachbarn, mit Preis, Kapazität und Line-up |
-| `festivalfinder/quellen/festapp.py` | Frankreich, Italien, Spanien |
 | `festivalfinder/quellen/wannafest.py` | Elektronisches, Benelux |
 | `festivalfinder/quellen/festivalinfo.py` | Niederlande und Belgien, aus der Monatsansicht; ruht bis zur Zustimmung |
 | `festivalfinder/quellen/touslesfestivals.py` | Frankreich, mit Anschrift und Koordinaten; ruht bis zur Zustimmung |
@@ -59,8 +58,6 @@ nichts voneinander.
 | `festivalfinder/quellen/festivalabroad.py` | weltweit, mit Koordinaten und Genres |
 | `festivalfinder/quellen/technoairlines.py` | Techno und Elektro weltweit; ruht bis zur Zustimmung |
 | `festivalfinder/quellen/thatfestivalsite.py` | Australien und die großen Festivals weltweit; ruht bis zur Zustimmung |
-| `festivalfinder/quellen/jambase.py` | Nordamerika, mit vollen Lineups |
-| `festivalfinder/quellen/festivalnetworks.py` | 624 Festivals in einer Datei |
 | `festivalfinder/quellen/festivism.py` | Nachschlagewerk ohne Termine |
 | **`bund/`** | **zusammenführen** |
 | `festivalfinder/bund/bandnamen.py` | verbindliche Schreibweisen, Kürzelkollisionen |
@@ -171,15 +168,12 @@ Doppelklick öffnen.
 | festivism.com | Sitemap; ein Nachschlagewerk ohne Termine | 5.206 | 4.847 |
 | festivalsunited.com | Sitemap je Jahrgang **und** alle Länderseiten | 3.235 | 2.755 |
 | festivalabroad.com | Sitemap; Titel, wo das Datenblatt fehlt | 3.261 | 3.223 |
-| festapp.io | Sitemaps der Festivals und der einzelnen Ausgaben | 2.977 | 1.104 |
 | festivalplaner.de | Sitemap, ohne vergangene Ausgaben und Testeinträge; seit Dezember 2026 | 2.667 | – |
-| jambase.com | 131 Monatssitemaps, Jahrgang steht in der Adresse; ruht seit Dezember 2026 | 2.348 | 1.396 |
 | wannafest.com | `sitemaps/festivals-1.xml` | 2.113 | 1.072 |
 | festivalfinder.eu | Trefferliste der European Festivals Association, geblättert | 2.072 | 413 |
 | festivalticker.de | alle Listenseiten: Jahres-, Monats-, Länder- und Statusarchive | 1.971 | 1.966 |
 | festival-alarm.com | Jahresseiten **und** die Regionsseiten je Land | 935 | 930 |
 | festivalhopper.de | `sitemap-festivals.xml`, Jahrgang steht in der Adresse | 746 | 705 |
-| festivalnetworks.com | **eine** JSON-Datei hinter ihrer Karte; ruht seit Oktober 2026 | 1 | 616 |
 | festivalflyer.com | die Startseite, mehr ist nicht erreichbar; ruht seit Oktober 2026 | 12 | 1 |
 | festivalinfo.nl | 13 Monatsseiten, je Festival ein Datenblatt; ruht bis zur Zustimmung | 13 | – |
 | technoairlines.com | Festivalkarten der Sitemap, Jahrgang steht in der Adresse; ruht bis zur Zustimmung | 892 | – |
@@ -188,17 +182,17 @@ Doppelklick öffnen.
 
 Die zweiten Wege sind nachgemessen, nicht geraten: Über die Länderseiten von
 festivalsunited sind 30 Detailseiten erreichbar, die in der Sitemap fehlen —
-darunter das Exit Festival in Novi Sad. Und festivalnetworks liefert alles in
-einer einzigen Datei; die zu lesen ist genauer und rücksichtsvoller, als 624
-Seiten einzeln abzurufen. Dafür hat `Quelle` ein zweites Standbein bekommen:
-`sammeldatei` gibt alle Datensätze auf einmal zurück.
+darunter das Exit Festival in Novi Sad. Eine Quelle, die alles auf einer
+Seite oder in einer Datei führt, liest `sammeldatei` auf einmal, statt jede
+Seite einzeln abzurufen (festivalinfo, aus der Monatsansicht).
 
-Seit dem 9. September 2026 gibt festivalnetworks diese Datei nur noch gegen
-ein kurzlebiges Zugangszeichen heraus, das sich ihre Karte vorher holt; ohne
-antwortet sie mit 403. Das Zeichen nachzuahmen hieße, die Schranke zu umgehen,
-die der Betreiber gerade eingebaut hat. Die Quelle **ruht** deshalb: `ruht`
-in ihrer Datei nennt den Grund, der Lauf fragt sie nicht mehr, zählt ihre Null
-nicht als Einbruch und vermerkt sie in Bericht und Chronik unter `ruhend`.
+Eine Quelle kann **ruhen**: `ruht` in ihrer Datei nennt den Grund, der Lauf
+fragt sie nicht mehr, zählt ihre Null nicht als Einbruch und vermerkt sie in
+Bericht und Chronik unter `ruhend`. Ihre Daten gehen mit, auch die alten:
+Vergangene Ausgaben, an denen sie beteiligt war, behält der Bestand nicht, ihr
+letzter Stand reist nicht im Gedächtnis des Laufs mit, und schon der nächste
+Bau der Seite lässt weg, was nur sie kannte — auch wenn er, wie nach einem
+Push, aus einem Bestand von vor dem Abschalten baut.
 
 Eine ruhende Quelle kann sich einmal im Monat prüfen lassen: Der erste Lauf
 eines Monats, der also die Chronikzeile anlegt, fragt bei ihr nach
@@ -208,12 +202,6 @@ Bestand fließt das trotzdem nicht, sonst hätte er an einem Tag im Monat ein
 paar hundert Festivals mehr und am nächsten wieder nicht. Ob die Quelle wieder
 mitläuft, entscheidet ein Mensch: Dafür genügt es, `ruht` zu leeren.
 
-festivalnetworks wurde so bis Dezember 2026 geprüft, mit einem Abruf der Datei
-wie früher, ohne Zeichen. Seit dem 15. Dezember unterbleibt auch das: Die
-Nutzungsbedingungen verbieten, die Daten ohne Erlaubnis automatisch
-auszulesen, und eine Prüfung ist nichts anderes. Bis der Betreiber es erlaubt,
-bekommt die Quelle keine einzige Anfrage.
-
 Seit Oktober 2026 ruht auch **festivalflyer**, aus einem anderen Grund: Die
 Startseite nennt nur noch zwei Festivals, ihr Datenblatt trägt kein Land mehr
 und bei einem nicht einmal einen Ort; die Detailseiten stehen sogar noch auf
@@ -221,12 +209,13 @@ und bei einem nicht einmal einen Ort; die Detailseiten stehen sogar noch auf
 monatliche Prüfung sieht auf der Startseite nach, ob sie wieder ein kommendes
 Festival mit Land nennt — eine Anfrage.
 
-Seit dem 15. Dezember 2026 ruht **jambase**. Ihre Nutzungsbedingungen
-verbieten Roboter, Spider und Scraper; die Daten verkauft jambase über eine
-eigene Schnittstelle. Wie bei festivalnetworks gibt es ohne Erlaubnis keine
-Anfrage, auch keine Prüfung. Was nur jambase kannte, fehlt seither im Bestand,
-vor allem Festivals in den USA. Die Schranke vor dem Veröffentlichen hält das
-nicht für einen Einbruch (siehe „Erst prüfen, dann veröffentlichen").
+Im Dezember 2026 fielen drei Quellen ganz heraus, mit Leser, Testseiten und
+Nennung in Fußnote und Impressum: Die Betreiber von **festapp.io** und
+**festivalnetworks.com** haben widersprochen, und **jambase.com** gibt seine
+Daten nur über eine eigene Schnittstelle her. Was nur sie kannten, fehlt
+seither im Bestand, vor allem Festivals in Frankreich, Spanien und den USA.
+Die Schranke vor dem Veröffentlichen hält das nicht für einen Einbruch (siehe
+„Erst prüfen, dann veröffentlichen").
 
 Von Anfang an ruhen die Quellen, die im Dezember 2026 dazukamen und deren
 Bedingungen für jede Nutzung eine vorherige Zustimmung verlangen. Ihre Leser
@@ -268,8 +257,6 @@ Abschnitts in [quellen/](festivalfinder/quellen/). Drei Beispiele:
 - **festivalhopper** nennt die Bands als einzelne Verweise. Die echten
   Bandkarten liegen unter `/bands/karten/`; die kürzeren `/bands/`-Adressen
   sind Menüpunkte, die sonst als Acts in 683 Lineups standen.
-- **jambase** bringt Nordamerika mit vollständigen Lineups — und nennt Acts
-  zweimal, die an zwei Tagen spielen. Entdoppelt wird zentral, in `datensatz()`.
 - **festivalabroad** hat für 2.334 seiner 3.261 Feste kein Datenblatt: nämlich
   für die, deren nächster Termin noch aussteht („TBA — last edition: 8 Jul
   2026"). Name, Ort und Land stehen dort im Seitentitel; sie kommen terminlos
@@ -309,6 +296,8 @@ Abschnitts in [quellen/](festivalfinder/quellen/). Drei Beispiele:
 | pollstar.com, mixmag.asia, indiehoy.com | Nachrichten und Magazine, kein Verzeichnis |
 | festileaks.com | keine Festival-Sitemap; Festivalseiten antworten 404, die Agenda kommt über eine Schnittstelle, die die robots.txt sperrt |
 | festival-abroad.com, thatfestivalsite.com.au | gibt es nicht; gemeint waren festivalabroad.com und thatfestivalsite.com |
+| festapp.io, festivalnetworks.com | die Betreiber haben im Dezember 2026 widersprochen; nicht wieder aufnehmen |
+| jambase.com | Seiten laut Bedingungen nicht automatisch lesbar; die Schnittstelle nur, wenn ihre Daten nicht öffentlich herunterzuladen sind — bei einer Seite ohne Server ist jede Angabe in `data.js` herunterladbar. Geklärt wird das mit dem Betreiber |
 
 Die Sperren werden nicht umgangen: Ein Cloudflare-Schutz ist eine Entscheidung
 des Betreibers. Dasselbe gilt für **festivalticker** — mit einer Besonderheit,
@@ -540,17 +529,16 @@ blieb — auf zwei Wegen:
   Einträgen noch dasselbe, bei wannafest 2.708 von 2.893. Von 24 Stichproben
   mit gleichem `lastmod` lasen sich 22 gleich; bei den beiden anderen hatte
   sich nur das Preisfeld bzw. der Seitentitel geändert. festivalhopper,
-  wannafest, jambase und festivalabroad reichen ihr `lastmod` an den Abrufer
+  wannafest und festivalabroad reichen ihr `lastmod` an den Abrufer
   weiter, festivalfinder.eu den Eintrag seiner Trefferliste mit Name, Ort und
   nächstem Termin — eine Sitemap der Festivals hat es nicht. Gleicht der
   Stand dem beim letzten Abruf, kommt die Seite ohne Anfrage aus dem
-  Speicher. Nicht dabei sind festapp (im Oktober 256 von 7.886 Einträgen mit
-  `lastmod`), festivalsunited (552 von 31.125) und festivism (alle mit
-  demselben Tag).
-* **Die bedingte Anfrage.** festapp, festivalabroad und jambase schicken ein
-  `ETag` oder `Last-Modified` mit und antworteten in einer Stichprobe auf
-  `If-None-Match` bzw. `If-Modified-Since` mit „304 unverändert", ohne die
-  Seite noch einmal zu schicken. Eine Seite von festapp wog dabei 946 KB.
+  Speicher. Nicht dabei sind festivalsunited (im Oktober 552 von 31.125 Einträgen
+  mit `lastmod`) und festivism (alle mit demselben Tag).
+* **Die bedingte Anfrage.** festivalabroad schickt ein `ETag` oder
+  `Last-Modified` mit und antwortete in einer Stichprobe auf `If-None-Match`
+  bzw. `If-Modified-Since` mit „304 unverändert", ohne die Seite noch einmal
+  zu schicken.
 
 Ein `lastmod` übersieht, was eine Quelle am ganzen Auftritt ändert: wannafest
 stellte bis Dezember 2026 seine Seitentitel um, und auf sechs geprüften Seiten
@@ -1242,9 +1230,9 @@ Schlüssel gibt es kein Release.
 Kommen in einem Lauf mehr als 15 % weniger Festivals als im veröffentlichten
 Bestand — gezählt werden kommende und solche ohne Termin; vergangene zählen
 nicht mit —, geht der neue Bestand nicht hinaus. Im alten Bestand zählt
-dabei nicht mit, was allein ruhende Quellen kannten: Dass eine Quelle ruht,
-hat ein Mensch entschieden, und was mit ihr wegfällt, soll nicht vom
-Spielraum für echte Störungen abgehen. Die Seite bleibt beim
+dabei nicht mit, was allein Quellen kannten, die ruhen oder entfernt sind:
+Dass eine Quelle ruht oder herausfällt, hat ein Mensch entschieden, und was
+mit ihr wegfällt, soll nicht vom Spielraum für echte Störungen abgehen. Die Seite bleibt beim
 letzten guten Stand, der Laufbericht nennt den Grund, und der Lauf meldet sich
 (siehe unten). Ist der Rückgang echt, startet man den Lauf von Hand mit *Auch
 veröffentlichen, wenn deutlich weniger Festivals kommen*. Mit dem Bestand
@@ -1264,7 +1252,7 @@ an, wenn in den GitHub-Einstellungen unter *Notifications* bei *Participating,
 es offen und still; ändert sich die Lage, folgt ein Kommentar; ist alles
 behoben, schließt es der Lauf selbst. Was „dieselben Probleme" sind, steht
 unsichtbar am Ende jeder Meldung — die Art jedes Problems, nicht seine Zahlen:
-Ob jambase 700 oder 690 statt 1.000 Funde liefert, ist dieselbe Lage.
+Ob wannafest 700 oder 690 statt 1.000 Funde liefert, ist dieselbe Lage.
 
 ### Was den Zeitplan am Leben hält
 
@@ -1334,7 +1322,7 @@ Mindestabstand, bevor es so weit kommt.
 pip install -r requirements.txt && python -m pytest tests -q
 ```
 
-1.132 Tests in rund 15 Sekunden, ohne Netz und ohne Datenbestand. Sie halten
+1.081 Tests in rund 15 Sekunden, ohne Netz und ohne Datenbestand. Sie halten
 fest, warum die Regeln so aussehen, wie sie aussehen — fast jeder Fall stand
 einmal falsch in den Daten:
 
@@ -1349,7 +1337,7 @@ einmal falsch in den Daten:
 | `tests/netz/test_abrufer.py` | Abstand je Rechner; 403, 429 und Netzfehler: was der Lauf daraus macht; Frist, robots.txt |
 | `tests/netz/test_robots.py` | robots.txt nach RFC 9309: Sterne, Dollar, längste Regel, eigene Gruppe |
 | `tests/netz/test_unveraendert.py` | was gleich blieb, bleibt liegen: Stand der Quelle, bedingte Anfrage (304), Frist von vier bis sechs Wochen, Aufräumen |
-| `tests/quellen/test_korpus.py` | alle Leser an 21 echten, eingefrorenen Seiten |
+| `tests/quellen/test_korpus.py` | alle Leser an 22 echten, eingefrorenen Seiten |
 | `tests/quellen/test_eigenheiten.py` | was einzelne Quellen anders machen als alle anderen |
 | `tests/bund/test_stufen.py` | die acht Stufen, jede mit ihrer Sicherung |
 | `tests/bund/test_bandnamen.py` | Kürzel abschalten, ohne dass es abfärbt |
@@ -1618,7 +1606,7 @@ Abrufer nahm die genannte Wartezeit als Takt für den Rest des Laufs — die
 Einzelanfrage beantwortete jambase danach in 0,6 Sekunden. Seither ist ein
 `Retry-After` eine Pause für den ganzen Rechner, einmal; der Abstand wächst je
 Bitte um eine Sekunde, und vier zugleich abgewiesene Fäden zählen als eine
-Bitte. jambase bekommt von vornherein eine Sekunde Abstand.
+Bitte.
 
 Und die Quellen warten nicht mehr aufeinander. Nacheinander hatten die übrigen
 zehn Rechner während der 110 Minuten bei festivalticker nichts zu tun; jetzt

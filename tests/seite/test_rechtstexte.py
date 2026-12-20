@@ -102,7 +102,7 @@ def laufende_quellen() -> list[str]:
 
 
 def fehlende_quellen(text: str) -> list[str]:
-    # "festivalalarm" heisst im Netz "festival-alarm.com", "festapp" "festapp.io"
+    # "festivalalarm" heisst im Netz "festival-alarm.com"
     ohne_striche = text.replace("-", "")
     return [n for n in laufende_quellen() if n not in ohne_striche]
 

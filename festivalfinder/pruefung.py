@@ -48,7 +48,7 @@ ARTEN = {
 
 
 def schluessel(warnung: str) -> str:
-    """„jambase: 700 statt 1000 Funde" → „jambase:einbruch"."""
+    """„wannafest: 700 statt 1000 Funde" → „wannafest:einbruch"."""
     wer = warnung.split(":", 1)[0].strip()
     art = next((a for a, wendung in ARTEN.items() if wendung in warnung), "sonst")
     return f"{wer}:{art}"
@@ -247,7 +247,7 @@ def _kommend(von: date | None, bis: date | None, heute: date) -> bool:
 
 
 def schranke(neu: list[Festival], alt: list[dict], heute: date | None = None,
-             ruhend=()) -> str:
+             aktiv=None) -> str:
     """Darf der neue Bestand hinaus? Leer heißt ja, sonst steht da, warum nicht.
 
     Gezählt werden nur Festivals, die noch bevorstehen, und solche ohne Termin
@@ -256,20 +256,20 @@ def schranke(neu: list[Festival], alt: list[dict], heute: date | None = None,
     als tausend Festivals zu Ende, und im Januar fällt der ganze Vorjahrgang
     heraus. Ein Vergleich aller Einträge hielte beides für einen Einbruch.
 
-    Ebenso zu Recht fehlt, was nur `ruhend`e Quellen kannten: Dass eine Quelle
-    ruht, hat ein Mensch entschieden. Als jambase im Dezember 2026 zu ruhen
-    begann, fiel alles weg, was nur jambase kannte; ohne diese Ausnahme hätte
-    die Schranke den alten Bestand samt jambase womöglich Woche für Woche
-    stehen lassen.
+    Ebenso zu Recht fehlt, was nur Quellen kannten, die nicht mehr in `aktiv`
+    stehen: Dass eine Quelle ruht oder ganz herausfällt, hat ein Mensch
+    entschieden. Im Dezember 2026 begann jambase zu ruhen, und festapp und
+    festivalnetworks fielen auf Wunsch ihrer Betreiber heraus. Ohne diese
+    Ausnahme hätte die Schranke den alten Bestand samt ihren Festivals
+    womöglich Woche für Woche stehen lassen. Ohne `aktiv` zählt alles.
 
     `alt` ist der veröffentlichte Bestand, wie `data/festivals.json` ihn führt.
     """
     heute = heute or date.today()
-    ruhend = set(ruhend)
 
     def kannten_andere(d: dict) -> bool:
         quellen = set(d.get("sources") or {})
-        return not quellen or not quellen <= ruhend
+        return not quellen or aktiv is None or bool(quellen & set(aktiv))
 
     vorher = sum(1 for d in alt
                  if kannten_andere(d)

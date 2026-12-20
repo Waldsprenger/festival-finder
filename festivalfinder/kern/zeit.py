@@ -2,12 +2,11 @@
 
 Einmal gelesen, ist ein Termin ein `date` und verhält sich wie eines: `a < b`
 stimmt, `a.year` ist das Jahr, kein Termin ist `None`. Die Quellen schreiben
-Termine in vier Formen:
+Termine in drei Formen:
 
     2026-08-19, 2026-08-19T18:00      Datenblätter (schema.org)
     19.08.2026                        deutschsprachige Quellen
     August 19, 2026 / 19 Aug 2026     englischsprachige Quellen
-    19-Aug-26                         festivalnetworks
 """
 
 import re
@@ -33,7 +32,6 @@ _ISO = re.compile(r"(\d{4})-(\d{1,2})-(\d{1,2})")
 _DEUTSCH = re.compile(r"(\d{1,2})\.\s?(\d{1,2})\.(\d{4})")
 _MONAT_ZUERST = re.compile(r"([A-Za-z]{3,9})\.?\s+(\d{1,2}),?\s*(\d{4})")   # Aug 19, 2026
 _TAG_ZUERST = re.compile(r"(\d{1,2})\.?\s+([A-Za-z]{3,9})\.?\s+(\d{4})")    # 19 Aug 2026
-_KURZ = re.compile(r"^(\d{1,2})-([A-Za-z]{3})-(\d{2})$")                   # 27-Aug-26
 
 
 def monat_nummer(name: str) -> int:
@@ -70,13 +68,6 @@ def aus_englisch(wert) -> date | None:
             nr = monat_nummer(m[monat])
             return _bauen(int(m[jahr]), nr, int(m[tag])) if nr else None
     return None
-
-
-def aus_kurz(wert) -> date | None:
-    """„27-Aug-26" — zweistelliges Jahr, wie festivalnetworks es liefert."""
-    m = _KURZ.match(str(wert or "").strip())
-    nr = monat_nummer(m[2]) if m else 0
-    return _bauen(2000 + int(m[3]), nr, int(m[1])) if nr else None
 
 
 def deutsch(tag: date | None) -> str:

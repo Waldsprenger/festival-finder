@@ -4,8 +4,9 @@ from datetime import date
 
 import pytest
 
-from festivalfinder import pruefung
+from festivalfinder import cli, pruefung
 from festivalfinder.kern.festival import Festival
+from festivalfinder.pfade import schreib_json
 
 
 def festival(**rest):
@@ -194,22 +195,41 @@ class TestSchranke:
     def test_ohne_alten_bestand_geht_alles_hinaus(self):
         assert pruefung.schranke([festival()], [], self.HEUTE) == ""
 
-    def test_was_nur_eine_ruhende_quelle_kannte_fehlt_zu_recht(self):
-        """Dass jambase ruht, hat ein Mensch entschieden. Ohne die Ausnahme
-        bliebe der alte Bestand samt jambase Woche für Woche stehen."""
+    def test_was_nur_abgeschaltete_quellen_kannten_fehlt_zu_recht(self):
+        """Dass eine Quelle ruht oder ganz herausfällt, hat ein Mensch
+        entschieden. Ohne die Ausnahme bliebe der alte Bestand samt ihren
+        Festivals Woche für Woche stehen."""
         kommend = ("01.06.2027", "02.06.2027")
         alt = [*[{"date_from": kommend[0], "date_to": kommend[1],
-                  "sources": {"jambase": "x"}}] * 30,
+                  "sources": {"abgeschaltet": "x"}}] * 30,
                *[{"date_from": kommend[0], "date_to": kommend[1],
-                  "sources": {"jambase": "x", "festapp": "y"}}] * 10,
+                  "sources": {"abgeschaltet": "x", "wannafest": "y"}}] * 10,
                *bestand(*[kommend] * 60)]
         neu = [festival(von=date(2027, 6, 1), bis=date(2027, 6, 2))] * 70
         assert "70 statt 100" in pruefung.schranke(neu, alt, self.HEUTE)
-        assert pruefung.schranke(neu, alt, self.HEUTE, ruhend={"jambase"}) == ""
-        # Was auch eine andere Quelle kannte, zählt weiter: Fehlt es, ist das
+        assert pruefung.schranke(neu, alt, self.HEUTE, aktiv={"wannafest"}) == ""
+        # Was auch eine laufende Quelle kannte, zählt weiter: Fehlt es, ist das
         # ein Einbruch wie jeder andere
         assert "50 statt 70" in pruefung.schranke(neu[:50], alt, self.HEUTE,
-                                                   ruhend={"jambase": "Grund"})
+                                                   aktiv={"wannafest"})
+
+
+class TestBauenOhneAbgeschalteteQuellen:
+    """Ein Push baut aus dem Bestand des letzten Laufs. Stammt der von vor dem
+    Abschalten einer Quelle, soll die Seite trotzdem nichts mehr zeigen, was
+    nur sie kannte, und nicht mehr auf sie verweisen."""
+
+    def test_nur_was_eine_laufende_quelle_kennt(self, tmp_path, monkeypatch):
+        monkeypatch.setattr(cli, "DATA", tmp_path)
+        schreib_json(tmp_path / "festivals.json", [
+            festival(name="Nur entfernt", quellen={"entfernt": "https://e/1"}).als_json(),
+            festival(name="Nur ruhend", quellen={"festivalflyer": "https://f/1"}).als_json(),
+            festival(name="Gemischt", quellen={"entfernt": "https://e/2",
+                                               "wannafest": "https://w/2"}).als_json(),
+            festival(name="Ohne Quelle", quellen={}).als_json()])
+        gelesen = {f.name: f for f in cli._festivals_lesen()}
+        assert set(gelesen) == {"Gemischt", "Ohne Quelle"}
+        assert gelesen["Gemischt"].quellen == {"wannafest": "https://w/2"}
 
 
 class Ergebnis:

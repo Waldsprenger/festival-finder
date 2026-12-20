@@ -7,22 +7,23 @@ die weltweiten Ergänzungen folgen dahinter.
 
 Eine Quelle hinzuzufügen heißt: eine Datei danebenlegen und hier eine Zeile
 eintragen. Nichts anderes im Programm muss davon wissen.
+
+Nicht wieder aufnehmen: festapp.io und festivalnetworks.com, deren Betreiber im
+Dezember 2026 widersprochen haben, und jambase.com, das seine Daten nur über
+eine eigene Schnittstelle hergibt (README, „Nicht erfasst").
 """
 
 from .basis import Quelle
-from .festapp import Festapp
 from .festivalabroad import FestivalAbroad
 from .festivalalarm import FestivalAlarm
 from .festivalfinder_eu import FestivalFinderEu
 from .festivalflyer import FestivalFlyer
 from .festivalhopper import FestivalHopper
 from .festivalinfo import FestivalInfo
-from .festivalnetworks import FestivalNetworks
 from .festivalplaner import FestivalPlaner
 from .festivalsunited import FestivalsUnited
 from .festivalticker import Festivalticker
 from .festivism import Festivism
-from .jambase import JamBase
 from .technoairlines import TechnoAirlines
 from .thatfestivalsite import ThatFestivalSite
 from .touslesfestivals import TousLesFestivals
@@ -35,7 +36,6 @@ BAUPLAN = [
     FestivalAlarm,
     FestivalHopper,
     FestivalPlaner,
-    Festapp,
     WannaFest,
     FestivalInfo,
     TousLesFestivals,
@@ -46,8 +46,6 @@ BAUPLAN = [
     FestivalAbroad,
     TechnoAirlines,
     ThatFestivalSite,
-    JamBase,
-    FestivalNetworks,
     Festivism,
 ]
 

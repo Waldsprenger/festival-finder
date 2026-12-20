@@ -101,14 +101,13 @@ RUHIG_SCHRITT = 0.5
 ABSTAND = 0.25
 #: Rechner, die mehr Abstand brauchen, als ihre Antworten verraten.
 #: festivalticker sperrt bei zu dichter Folge die Adresse, statt um Ruhe zu
-#: bitten; jambase bat im Lauf vom 4. Oktober 2026 nach hundert Seiten in
-#: 0,4 Sekunden Abstand um Ruhe. Beides kostet nichts, weil alle Quellen
-#: zugleich sammeln und festivalticker ohnehin am längsten braucht.
+#: bitten. Das kostet nichts, weil alle Quellen zugleich sammeln und
+#: festivalticker ohnehin am längsten braucht.
 #: festivalplaner ist das Verzeichnis eines kleinen Verlags; sein erster Lauf
 #: holt 2.700 Seiten am Stück — mit einer Sekunde Abstand eine Dreiviertelstunde.
 #: thatfestivalsite (ruht noch) liefert Seiten zu je anderthalb Megabyte.
-ABSTAND_JE_HAUS = {"www.festivalticker.de": 3.0, "www.jambase.com": 1.0,
-                   "www.festivalplaner.de": 1.0, "www.thatfestivalsite.com": 1.0}
+ABSTAND_JE_HAUS = {"www.festivalticker.de": 3.0, "www.festivalplaner.de": 1.0,
+                   "www.thatfestivalsite.com": 1.0}
 #: Sekunden bis zum Verbindungsaufbau: Wer in zehn Sekunden keine Verbindung
 #: annimmt, nimmt sie auch in 45 nicht an.
 WARTEN_VERBINDUNG = 10

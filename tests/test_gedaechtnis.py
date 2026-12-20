@@ -45,7 +45,7 @@ def server(tmp_path):
     schreib(daten / "festivals.json", [{"name": "Testival"}])
     schreib(daten / "preis_verlauf.json", {"a": {"erst": "20 €"}})
     schreib(daten / "geo.json", {"kiel|DE": {"lat": 54.3}, "ulm|DE": {"lat": 48.4}})
-    stand_ablegen(daten, "jambase", "2026-12-07")
+    stand_ablegen(daten, "wannafest", "2026-12-07")
     stand_ablegen(daten, "festivalticker", "2026-10-04")
     datei = tmp_path / "gedaechtnis.tar.gz"
     gedaechtnis.packen(datei, daten)
@@ -57,7 +57,7 @@ class TestPackenUndAuspacken:
         daten = tmp_path / "frisch"
         was = gedaechtnis.auspacken(server, daten)
         assert lies(daten / "festivals.json") == [{"name": "Testival"}]
-        assert stand_von(daten, "jambase") == "2026-12-07"
+        assert stand_von(daten, "wannafest") == "2026-12-07"
         assert was["festivals.json"] == "übernommen"
         # Das Inhaltsverzeichnis bleibt liegen: Es sagt, wie alt der Stand ist
         assert lies(daten / gedaechtnis.VERZEICHNIS)["stand"]
@@ -86,10 +86,40 @@ class TestPackenUndAuspacken:
         Projekt — der ältere aus dem Zwischenspeicher darf ihn nicht schlagen."""
         daten = tmp_path / "hier"
         stand_ablegen(daten, "festivalticker", "2026-12-14")
-        stand_ablegen(daten, "jambase", "2026-11-30")
+        stand_ablegen(daten, "wannafest", "2026-11-30")
         gedaechtnis.auspacken(server, daten)
         assert stand_von(daten, "festivalticker") == "2026-12-14"
-        assert stand_von(daten, "jambase") == "2026-12-07"
+        assert stand_von(daten, "wannafest") == "2026-12-07"
+
+
+class TestAbgeschalteteQuellen:
+    """Im Dezember 2026 baten drei Betreiber, ihre Daten zu löschen. Der Stand
+    einer Quelle, die ruht oder entfernt ist, reist deshalb nicht mehr mit."""
+
+    def test_ihr_stand_wird_nicht_gepackt(self, tmp_path):
+        daten = tmp_path / "server"
+        stand_ablegen(daten, "wannafest", "2026-12-07")
+        stand_ablegen(daten, "entfernt", "2026-12-07")
+        stand_ablegen(daten, "festivalflyer", "2026-12-07")    # ruht
+        verzeichnis = gedaechtnis.packen(tmp_path / "g.tar.gz", daten)
+        assert verzeichnis["dateien"] == ["schnappschuss/wannafest.json.gz"]
+
+    def test_ein_altes_archiv_gibt_ihn_nicht_heraus(self, tmp_path):
+        daten = tmp_path / "server"
+        stand_ablegen(daten, "wannafest", "2026-12-07")
+        stand_ablegen(daten, "entfernt", "2026-12-07")
+        datei = tmp_path / "g.tar.gz"
+        gedaechtnis.packen(datei, daten, quellen={"wannafest", "entfernt"})
+        hier = tmp_path / "hier"
+        was = gedaechtnis.auspacken(datei, hier)
+        assert was["schnappschuss/entfernt.json.gz"] == "verworfen"
+        assert not (hier / "schnappschuss" / "entfernt.json.gz").exists()
+        assert stand_von(hier, "wannafest") == "2026-12-07"
+
+    def test_laufende_quellen(self):
+        laufend = gedaechtnis.laufende_quellen()
+        assert "festivalticker" in laufend
+        assert not laufend & {"festivalflyer", "festapp", "jambase", "festivalnetworks"}
 
 
 def archiv(pfad, eintraege: dict[str, bytes]):

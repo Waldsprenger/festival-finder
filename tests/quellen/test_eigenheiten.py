@@ -1,11 +1,10 @@
 """Die Eigenheiten einzelner Quellen.
 
 festivalabroad führt Feste, deren nächster Termin noch aussteht, ohne
-Datenblatt; jambase nennt Acts doppelt, die an zwei Tagen spielen; festivism
-kennt Konzerte in Minecraft; wannafest listet überwiegend Clubabende;
-festivalticker reiht Bandnamen ohne Trennzeichen; festivalhopper stellt einen
-Ticketkasten hinter den Preis; festivalfinder.eu nennt mehrere Spielorte und
-bei eintägigen Festivals nur einen Tag. Jede dieser Eigenheiten stand einmal
+Datenblatt; festivism kennt Konzerte in Minecraft; wannafest listet
+überwiegend Clubabende; festivalticker reiht Bandnamen ohne Trennzeichen;
+festivalhopper stellt einen Ticketkasten hinter den Preis; festivalfinder.eu
+nennt mehrere Spielorte und bei eintägigen Festivals nur einen Tag. Jede dieser Eigenheiten stand einmal
 falsch in den Daten.
 
 festivalplaner kam im Dezember 2026 dazu, mit vergangenen Ausgaben unter
@@ -171,22 +170,6 @@ class TestFestivalAlarm:
         assert f"{FA}/Festivals-2026/b" in self.adressen(netz)
 
 
-class TestJambase:
-    def test_acts_stehen_einmal(self, netz):
-        """jambase nennt einzelne Acts zweimal, wenn sie an mehreren Tagen
-        spielen — der Trichter räumt das weg."""
-        f = LESER["jambase"].lesen(netz, "https://www.jambase.com/festival/x",
-                                   seite("jambase_1.html.gz"))
-        assert len(set(f.lineup)) == len(f.lineup)
-        assert f.lineup
-
-    def test_keine_ticketseite_als_offizielle_adresse(self, netz):
-        f = LESER["jambase"].lesen(netz, "https://www.jambase.com/festival/x",
-                                   seite("jambase_1.html.gz"))
-        assert "ticketmaster" not in f.webseite
-        assert "jambase" not in f.webseite
-
-
 class TestFestivism:
     def test_die_spielwelt_zaehlt_nicht(self, netz):
         """„XW" steht bei dieser Quelle für Konzerte in Minecraft und Roblox.
@@ -209,22 +192,6 @@ class TestFestivism:
         f = LESER["festivism"].lesen(netz, "https://www.festivism.com/festivals/x",
                                      seite("festivism_1.html.gz"))
         assert f is not None and f.name and f.von is None
-
-
-class TestFestivalnetworks:
-    def test_die_sammeldatei(self, netz):
-        roh = seite("festivalnetworks_feed.json.gz")
-        netz.seiten["https://festivalnetworks.com/data-api.php?r=festivals"] = roh
-        funde = LESER["festivalnetworks"].sammeldatei(netz, 2000)
-        assert len(funde) > 100
-        mit_termin = [f for f in funde if f.von]
-        assert mit_termin, "kein einziger Termin gelesen"
-
-    def test_alte_jahrgaenge_fallen_weg(self, netz):
-        roh = seite("festivalnetworks_feed.json.gz")
-        netz.seiten["https://festivalnetworks.com/data-api.php?r=festivals"] = roh
-        spaet = LESER["festivalnetworks"].sammeldatei(netz, 2099)
-        assert all(f.von is None for f in spaet)
 
 
 FI_HEUTE = date(2026, 12, 15)
@@ -969,21 +936,6 @@ class TestStandDerQuellen:
             "https://wannafest.com/festivals/awakenings"]
         assert netz.staende == {
             "https://wannafest.com/festivals/awakenings": "2026-10-24T06:01:20+02:00"}
-
-    def test_jambase_karten_und_seiten(self):
-        jb = "https://www.jambase.com"
-        monat = f"{jb}/sitemap-pt-festival-2026-10.xml"
-        netz = StillerAbrufer({
-            f"{jb}/sitemap.xml": verzeichnis_(
-                (monat, "2026-12-14T20:23:26+00:00"),
-                (f"{jb}/sitemap-pt-article-2026-10.xml", "2026-12-14T20:23:26+00:00")),
-            monat: karte((f"{jb}/festival/the-yarnival-2026", "2026-10-03T19:06:48+00:00"),
-                         (f"{jb}/festival/the-yarnival-2025", "2025-10-01T10:00:00+00:00"))})
-        assert LESER["jambase"].adressen(netz, 2026) == [f"{jb}/festival/the-yarnival-2026"]
-        assert netz.staende[monat] == "2026-12-14T20:23:26+00:00"
-        assert netz.staende[f"{jb}/festival/the-yarnival-2026"] == "2026-10-03T19:06:48+00:00"
-        # Die Artikelkarte wird nicht geholt
-        assert netz.gefragt == [f"{jb}/sitemap.xml", monat]
 
     def test_festivalabroad(self):
         fb = "https://www.festivalabroad.com"

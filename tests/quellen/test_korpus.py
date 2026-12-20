@@ -51,7 +51,6 @@ def test_jede_quelle_hat_eine_echte_probe():
                  if type(q).sammeldatei is not Quelle.sammeldatei}
     assert abgedeckt | mit_datei == set(LESER), \
         f"ohne echte Probe: {set(LESER) - abgedeckt - mit_datei}"
-    assert (SEITEN / "festivalnetworks_feed.json.gz").exists()
 
 
 class TestJederFund:
@@ -98,44 +97,6 @@ class TestJederFund:
 
     def test_webseite_ist_eine_adresse(self, gelesen):
         assert not gelesen.webseite or gelesen.webseite.startswith("http")
-
-
-class TestSammeldatei:
-    def test_festivalnetworks_liest_seine_datei(self):
-        roh = gzip.decompress(
-            (SEITEN / "festivalnetworks_feed.json.gz").read_bytes()).decode("utf-8")
-        netz = StillerAbrufer({"https://festivalnetworks.com/data-api.php?r=festivals": roh})
-        funde = LESER["festivalnetworks"].sammeldatei(netz, 2000)
-        assert len(funde) > 100
-        assert all(f.quelle == "festivalnetworks" and f.name for f in funde)
-        assert any(f.von for f in funde)
-
-    def test_eine_kaputte_datei_bringt_den_lauf_nicht_um(self):
-        netz = StillerAbrufer({"https://festivalnetworks.com/data-api.php?r=festivals":
-                               "kein JSON"})
-        assert LESER["festivalnetworks"].sammeldatei(netz, 2000) == []
-
-    def test_eine_abgewiesene_datei_wird_gemeldet(self):
-        """Seit September 2026 antwortet die Schnittstelle ohne Zugangszeichen
-        mit 403. Der Bericht sagte dazu nur „kein einziger Fund"."""
-        netz = StillerAbrufer()
-        assert LESER["festivalnetworks"].sammeldatei(netz, 2000) == []
-        assert any("nicht ladbar" in m for m in netz.meldungen)
-
-    def test_ohne_erlaubnis_auch_keine_pruefung(self):
-        """Bis Dezember 2026 fragte der Lauf die Datei einmal im Monat ab. Die
-        Nutzungsbedingungen verbieten das automatische Auslesen ohne
-        Erlaubnis, und eine Prüfung ist nichts anderes."""
-        netz = StillerAbrufer()
-        assert LESER["festivalnetworks"].ruht
-        assert LESER["festivalnetworks"].wieder_offen(netz, 2000) is None
-        assert not netz.gefragt
-
-    def test_eine_absage_ist_keine_festivalliste(self):
-        netz = StillerAbrufer({"https://festivalnetworks.com/data-api.php?r=festivals":
-                               '{"error":"Forbidden"}'})
-        assert LESER["festivalnetworks"].sammeldatei(netz, 2000) == []
-        assert netz.meldungen
 
 
 def test_preise_der_echten_seiten_sind_lesbar():

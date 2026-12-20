@@ -334,17 +334,18 @@ class TestRuhendeQuelle:
                                             pruefen=True)
         assert ergebnis.geprueft == {"festivalticker": False}
 
-    def test_jambase_und_festivalnetworks_bleiben_auch_bei_der_pruefung_still(self, ordner):
-        """Ihre Nutzungsbedingungen verbieten das automatische Abrufen ohne
-        Erlaubnis. Seit dem 15. Dezember 2026 bekommen sie keine Anfrage mehr,
-        auch nicht im ersten Lauf eines Monats."""
+    def test_ohne_erlaubnis_auch_bei_der_pruefung_still(self, ordner):
+        """Quellen, deren Betreiber noch nicht zugestimmt haben, bekommen keine
+        Anfrage, auch nicht im ersten Lauf eines Monats: Ihre Bedingungen
+        verbieten das Abrufen ohne Erlaubnis, und eine Prüfung ist nichts
+        anderes."""
         leser = {q.name: q for q in alle()}
         netz = StillerAbrufer()
         funde, ergebnis = sammeln.funde_sammeln(
-            netz, 2026, quellen=[leser["jambase"], leser["festivalnetworks"]],
+            netz, 2026, quellen=[leser["technoairlines"], leser["thatfestivalsite"]],
             pruefen=True)
         assert funde == [] and netz.gefragt == []
-        assert set(ergebnis.ruhend) == {"jambase", "festivalnetworks"}
+        assert set(ergebnis.ruhend) == {"technoairlines", "thatfestivalsite"}
         assert ergebnis.geprueft == {}
 
     def test_eine_gescheiterte_pruefung_heisst_nicht_gesperrt(self, ordner):
