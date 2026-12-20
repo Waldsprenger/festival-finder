@@ -232,6 +232,12 @@ class TestBauenOhneAbgeschalteteQuellen:
         assert gelesen["Gemischt"].quellen == {"wannafest": "https://w/2"}
 
 
+def test_die_adressen_abgeschalteter_quellen():
+    bestand = [{"sources": {"entfernt": "https://e/1", "wannafest": "https://w/1"}},
+               {"sources": {"wannafest": "https://w/2"}}, {"sources": {}}, {}]
+    assert cli.adressen_abgeschalteter(bestand, {"wannafest"}) == ["https://e/1"]
+
+
 class Ergebnis:
     """So viel von `sammeln.Ergebnis`, wie `rueckgriffe` liest."""
 

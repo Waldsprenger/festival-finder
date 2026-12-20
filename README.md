@@ -192,7 +192,9 @@ Bericht und Chronik unter `ruhend`. Ihre Daten gehen mit, auch die alten:
 Vergangene Ausgaben, an denen sie beteiligt war, behält der Bestand nicht, ihr
 letzter Stand reist nicht im Gedächtnis des Laufs mit, und schon der nächste
 Bau der Seite lässt weg, was nur sie kannte — auch wenn er, wie nach einem
-Push, aus einem Bestand von vor dem Abschalten baut.
+Push, aus einem Bestand von vor dem Abschalten baut. Die gespeicherten Seiten
+ihrer Festivals löscht der nächste Lauf sofort, nicht erst nach der Woche, die
+das Aufräumen sonst wartet.
 
 Eine ruhende Quelle kann sich einmal im Monat prüfen lassen: Der erste Lauf
 eines Monats, der also die Chronikzeile anlegt, fragt bei ihr nach
@@ -1322,7 +1324,7 @@ Mindestabstand, bevor es so weit kommt.
 pip install -r requirements.txt && python -m pytest tests -q
 ```
 
-1.081 Tests in rund 15 Sekunden, ohne Netz und ohne Datenbestand. Sie halten
+1.083 Tests in rund 15 Sekunden, ohne Netz und ohne Datenbestand. Sie halten
 fest, warum die Regeln so aussehen, wie sie aussehen — fast jeder Fall stand
 einmal falsch in den Daten:
 

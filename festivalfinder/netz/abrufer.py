@@ -741,6 +741,20 @@ class Abrufer:
         schreib_bytes(ziel, r.content)
         return r.content
 
+    def vergessen(self, urls) -> int:
+        """Gespeicherte Seiten samt Vermerk löschen; gibt zurück, wie viele es gab.
+
+        Für die Seiten einer Quelle, die ruht oder entfernt ist: Ihre Daten
+        sollen gehen, nicht erst, wenn die Frist von `aufraeumen` sie erreicht.
+        """
+        weg = 0
+        for url in urls:
+            seite, zettel = self._datei(url), self._zettel(url)
+            weg += seite.exists()
+            seite.unlink(missing_ok=True)
+            zettel.unlink(missing_ok=True)
+        return weg
+
     def aufraeumen(self, seit: float) -> tuple[int, float]:
         """Cachedateien löschen, die seit „seit" niemand angefasst hat.
 

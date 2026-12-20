@@ -317,6 +317,14 @@ class TestAufraeumen:
         abrufer.aufraeumen(time.time() - 7 * TAG)
         assert not verwaist.exists()
 
+    def test_seiten_einer_abgeschalteten_quelle_gehen_sofort(self, lauf):
+        """Im Dezember 2026 baten drei Betreiber, ihre Daten zu löschen. Die
+        Frist von `aufraeumen` hätte ihre Seiten noch eine Woche behalten."""
+        erst, _ = lauf(Antwort(200, "<p>v1</p>"), stand="2026-04-17")
+        erst.fetch(URL)
+        assert erst.vergessen([URL, "https://nie.test/gespeichert"]) == 1
+        assert not erst._datei(URL).exists() and not erst._zettel(URL).exists()
+
     def test_ein_kaputter_vermerk_zaehlt_als_keiner(self, lauf):
         erst, _ = lauf(Antwort(200, "<p>v1</p>"), stand="2026-04-17")
         erst.fetch(URL)

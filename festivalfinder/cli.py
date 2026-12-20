@@ -58,6 +58,13 @@ def _zaehlen(fehlgeschlagen: list[str], mit_grund: bool) -> dict[str, int]:
     return dict(sorted(zaehler.items(), key=lambda p: -p[1]))
 
 
+def adressen_abgeschalteter(bestand: list[dict], aktiv: set[str]) -> list[str]:
+    """Die Seiten im Bestand, die von Quellen stammen, die nicht mehr laufen."""
+    return [url for d in bestand
+            for quelle, url in (d.get("sources") or {}).items()
+            if quelle not in aktiv and url]
+
+
 def _netz(args) -> Abrufer:
     return Abrufer(max_age_h=args.max_age, frisch=args.frisch, offline=args.offline,
                    frist_min=getattr(args, "frist", 0) or 0)
@@ -97,6 +104,10 @@ def befehl_sammeln(args) -> int:
               f"{grenze:%d.%m.%Y} zu Ende oder Jahrgang im Namen vorbei")
     bisher = lies_json(DATA / "festivals.json", []) or []
     aktiv = {q.name for q in alle() if not q.ruht}
+    # Seiten von Quellen, die ruhen oder entfernt sind, bleiben nicht im
+    # Zwischenspeicher, bis seine Frist sie erreicht: Ihre Daten sollen gehen.
+    if not args.limit and (weg := netz.vergessen(adressen_abgeschalteter(bisher, aktiv))):
+        print(f"  {weg} gespeicherte Seiten abgeschalteter Quellen gelöscht")
     if (behalten := lauf.vergangene_behalten(
             festivals, [Festival.aus_json(d) for d in bisher], heute, grenze, aktiv)):
         print(f"  {behalten} vergangene Ausgaben aus dem letzten Bestand behalten")
