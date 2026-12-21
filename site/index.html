@@ -52,6 +52,27 @@
     </div>
   </section>
 
+  <!-- ============ Merkliste ============
+       Einzelne Festivals, gemerkt mit dem Stern an der Karte. Bleibt auf dem
+       Gerät; der Link trägt sie weiter, die Kalenderdatei entsteht hier.
+       Ohne gemerktes Festival ist der Abschnitt nicht da. -->
+  <section class="panel" id="s-merkliste" hidden>
+    <h2><span class="num">★</span> <span data-i18n="fav.title">Merkliste</span>
+      <button type="button" class="help" aria-label="Hilfe" data-i18n-aria="help.aria" data-i18n-title="fav.help">?</button>
+    </h2>
+    <div class="koerper">
+      <p class="stat" id="merkliste-stat"></p>
+      <ul class="merkliste" id="merkliste-eintraege"></ul>
+      <div class="merkliste-knoepfe">
+        <button type="button" id="merkliste-kalender" class="ghost small"
+                data-i18n="fav.calendarAll" data-i18n-title="fav.calendarAllTitle">Alle in den Kalender</button>
+        <button type="button" id="merkliste-teilen" class="ghost small"
+                data-i18n="lists.share" data-i18n-title="fav.shareTitle">Link kopieren</button>
+      </div>
+      <p class="hint" id="merkliste-hinweis"></p>
+    </div>
+  </section>
+
   <!-- ============ Schritt 1: Wohnort ============
        Die Kette baut sich Frage für Frage auf. Jede beantwortete Frage klappt
        zu einer Zeile zusammen; erst danach erscheint die nächste. -->
@@ -402,6 +423,7 @@
 <script src="js/auswahl.js"></script>
 <script src="js/liste.js"></script>
 <script src="js/wunsch.js"></script>
+<script src="js/merkliste.js"></script>
 <script src="js/oberflaeche.js"></script>
 <script src="js/start.js"></script>
 </body>

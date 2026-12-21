@@ -322,6 +322,7 @@
       datumsHinweis(false);
       FF.zeichnen();
       FF.wunsch.zeichnen();
+      FF.merkliste.zeichnen();
     });
 
     datenstandZeigen();
@@ -334,6 +335,8 @@
     FF.bandtrefferZeichnen();
     FF.bandauswahlZeichnen();
     FF.genresZeichnen();
+    // Vor der ersten Liste, damit die Sterne gleich stimmen
+    FF.merkliste.start();
     FF.zeichnen();
     FF.wunsch.start();
 

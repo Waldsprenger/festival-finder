@@ -141,14 +141,9 @@
 
   /* ---------------- Teilen ---------------- */
 
-  const nachText = (s) => btoa(unescape(encodeURIComponent(s)))
-    .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-  const ausText = (s) => decodeURIComponent(escape(
-    atob(s.replace(/-/g, '+').replace(/_/g, '/'))));
-
   function alsLink(eintrag) {
     return location.origin + location.pathname + '#l='
-      + nachText(JSON.stringify({ n: eintrag.name, f: eintrag.filter }));
+      + FF.packen({ n: eintrag.name, f: eintrag.filter });
   }
 
   /** Eine geteilte Suche aus dem Adressfeld — oder nichts. */
@@ -156,7 +151,7 @@
     const treffer = (location.hash || '').match(/[#&]l=([A-Za-z0-9_-]+)/);
     if (!treffer) return null;
     try {
-      const kern = JSON.parse(ausText(treffer[1]));
+      const kern = FF.auspacken(treffer[1]);
       if (!kern || !kern.f) return null;
       return { name: String(kern.n || '').slice(0, 60) || t('lists.shared'),
                filter: kern.f, gesehen: FF.heute() };

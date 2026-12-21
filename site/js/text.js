@@ -108,6 +108,16 @@
     return ordnung;
   }
 
+  /* ---------------- Für einen Link ----------------
+     Gemerkte Suchen und Merkliste reisen im Adressfeld: als JSON, base64 in
+     der Form, die eine Adresse unverändert durchlässt (- und _ statt + und /,
+     ohne =). Auspacken wirft bei beschädigten Links — wer es ruft, fängt. */
+
+  const packen = (wert) => btoa(unescape(encodeURIComponent(JSON.stringify(wert))))
+    .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const auspacken = (s) => JSON.parse(decodeURIComponent(escape(
+    atob(s.replace(/-/g, '+').replace(/_/g, '/')))));
+
   Object.assign(FF, { fold, heute, datum, stand, preisZusatz, aufzaehlen,
-                    FREMDWAEHRUNG, sammler });
+                    FREMDWAEHRUNG, sammler, packen, auspacken });
 })();

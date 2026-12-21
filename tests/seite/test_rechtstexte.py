@@ -128,18 +128,51 @@ def test_das_impressum_nennt_dieselben_quellen():
     assert not (fehlen := fehlende_quellen(abschnitt)), f"im Impressum fehlen: {fehlen}"
 
 
-def test_der_lokale_speicher_steht_im_text():
-    """Die Seite schreibt zweierlei in den Gerätespeicher: die Spracheinstellung
-    und die gemerkten Suchen. Beides gehört genannt — der Text sagte lange, mit
-    dem Schließen des Tabs sei alles verworfen, und das stimmte dann nicht mehr.
-    """
-    for schluessel in re.findall(r"localStorage\.setItem\('([\w.]+)'",
-                                 (SITE / "js" / "wunsch.js").read_text(encoding="utf-8")):
-        if schluessel.endswith(".probe"):
-            continue
-        assert "Gemerkte Suchen" in DATENSCHUTZ, \
-            f"{schluessel} wird gespeichert, steht aber nicht im Datenschutztext"
+#: Was die Seite im Gerätespeicher ablegt: Schlüssel → Abschnitt im
+#: Datenschutztext und das Wort, mit dem die Speicherdauer es nennt
+GERAETESPEICHER = {
+    "ff.sprache": ("Gespeicherte Spracheinstellung", "Spracheinstellung"),
+    "ff.listen.v1": ("Gemerkte Suchen", "gemerkten Suchen"),
+    "ff.merkliste.v1": ("Merkliste und Kalenderdatei", "Merkliste"),
+}
 
+
+def speicherschluessel() -> set[str]:
+    """Jeder Schlüssel, den ein Skript der Seite in den Gerätespeicher legt.
+
+    Gesucht wird in allen Skripten, die `localStorage` anfassen, nach den
+    Namen mit „ff."-Vorsatz — sie stehen als Konstante (`const SPEICHER =
+    'ff.listen.v1'`), nicht im Aufruf selbst. Die frühere Suche nach
+    `localStorage.setItem('…'` fand deshalb nie etwas und prüfte nichts.
+    """
+    gefunden = set()
+    for datei in (SITE / "js").glob("*.js"):
+        text = datei.read_text(encoding="utf-8")
+        if "localStorage" in text:
+            gefunden |= set(re.findall(r"'(ff\.[\w.]+)'", text))
+    return gefunden
+
+
+def test_der_lokale_speicher_steht_im_text():
+    """Die Seite schreibt dreierlei in den Gerätespeicher: die Spracheinstellung,
+    die gemerkten Suchen und die Merkliste. Alles gehört genannt — der Text
+    sagte lange, mit dem Schließen des Tabs sei alles verworfen, und das
+    stimmte dann nicht mehr. Ein neuer Schlüssel fällt hier auf, bis er im
+    Text und in der Tabelle oben steht.
+    """
+    gefunden = speicherschluessel()
+    assert gefunden, "kein Speicherschlüssel gefunden — Schreibweise geändert?"
     dauer = DATENSCHUTZ.split("<h2>Speicherdauer</h2>", 1)[1].split("<h2>", 1)[0]
-    assert "gemerkten Suchen" in dauer, \
-        "die Speicherdauer verschweigt, dass gemerkte Suchen den Tab überleben"
+    for schluessel in sorted(gefunden):
+        assert schluessel in GERAETESPEICHER, \
+            f"{schluessel} wird gespeichert, ist aber nicht beschrieben"
+        abschnitt, wort = GERAETESPEICHER[schluessel]
+        assert f"<h2>{abschnitt}</h2>" in DATENSCHUTZ, \
+            f"{schluessel}: Abschnitt „{abschnitt}“ fehlt im Datenschutztext"
+        assert wort in dauer, \
+            f"die Speicherdauer verschweigt, dass {wort} den Tab überlebt"
+
+
+def test_die_suche_nach_speicherschluesseln_findet_alle():
+    """Die Prüfung oben taugt nur, wenn sie die Schlüssel auch findet."""
+    assert speicherschluessel() == set(GERAETESPEICHER)

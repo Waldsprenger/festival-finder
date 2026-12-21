@@ -179,10 +179,13 @@
     }
     const neu = FF.neuheit(s.i);
     if (neu) kasten.append(neuMarke(neu));
+    // Der Stern vor dem Namen: auf die Merkliste und wieder herunter
+    const zeile = element('div', 'titelzeile');
     const h3 = element('h3');
     if (row[SPALTE.WEB]) h3.append(link(row, row[SPALTE.NAME]));
     else h3.textContent = row[SPALTE.NAME];
-    kasten.append(h3);
+    zeile.append(FF.merkliste.stern(s.i), h3);
+    kasten.append(zeile);
     head.append(kasten);
 
     if (s.pct !== null) {
@@ -259,6 +262,12 @@
       a.target = '_blank'; a.rel = 'noopener noreferrer';
       a.title = t('card.routeTitle');
       li.append(a);
+      ul.append(li);
+    }
+
+    if (FF.merkliste.kalenderfaehig(row)) {
+      const li = element('li');
+      li.append(FF.merkliste.kalenderknopf(s.i, 'linkartig'));
       ul.append(li);
     }
     return ul;
@@ -348,5 +357,5 @@
     karteNeu.querySelector(`button[data-band="${b}"]`)?.focus({ preventScroll: true });
   }
 
-  Object.assign(FF, { zeichnen, eintragZeigen, sortierungZeichnen, termin });
+  Object.assign(FF, { zeichnen, eintragZeigen, sortierungZeichnen, termin, neuMarke });
 })();

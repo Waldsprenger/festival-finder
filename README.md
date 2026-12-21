@@ -110,6 +110,7 @@ Der Service Worker und die gebündelte Einzelseite lesen genau diese Liste.
 | `site/js/auswahl.js` | Bandsuche und Genreauswahl |
 | `site/js/liste.js` | Treffer: Satz, Sortierung, Karten |
 | `site/js/wunsch.js` | gemerkte Suchen und was seit dem letzten Besuch dazukam |
+| `site/js/merkliste.js` | einzelne Festivals merken, wiederfinden, teilen, als Kalenderdatei |
 | `site/js/oberflaeche.js` | Hilfetexte, Installation, Zählung, Rückmeldung, Rechtstexte |
 | `site/js/start.js` | die Verdrahtung |
 | `site/data.js` | die Festivals, von `ausgabe/daten_js.py` bei jedem Lauf erzeugt |
@@ -1145,9 +1146,32 @@ steht als `beginn` in der Datei, und was dieses Datum trägt, gilt dauerhaft als
 verschwunden: An dem Tag, an dem festivalticker den Serverlauf abwies, fehlten
 1.900 auf einmal; ohne Geduld wären sie am Tag darauf allesamt „neu" gewesen.
 
+**Die Merkliste.** Der Stern vor dem Namen einer Karte setzt ein einzelnes
+Festival auf eine Liste über den Schritten; ohne gemerktes Festival ist sie
+nicht da. Gemerkt wird es mit Name, Termin, Stadt und Land, nicht mit seiner
+Zeile — die vergibt der Bau bei jedem Lauf neu. Beim Laden sucht die Seite die
+Zeile wieder heraus: derselbe Name, auch ohne Jahreszahl, dieselbe Stadt, der
+nächstliegende Termin innerhalb eines halben Jahres. Eine anders geschriebene
+Stadt gilt nur, wenn der Termin auf drei Tage genau stimmt; ein gleichnamiges
+Festival anderswo wird so nicht verwechselt. Verschiebt ein Festival seinen
+Termin, findet sie es trotzdem und merkt sich den neuen. Was kein Lauf mehr
+kennt, bleibt mit „nicht mehr im Bestand" stehen, bis man es herausnimmt;
+Vergangenes rückt ans Ende.
+
+Auch sie bleibt auf dem Gerät (`ff.merkliste.v1` im lokalen Speicher,
+höchstens 100 Festivals). Aufs zweite Gerät kommt sie über einen Link: hinter
+`#m=` je Festival Name, Beginn und Stadt, und was er bringt, kommt zur Liste
+dort dazu, statt sie zu ersetzen. In den Kalender kommt ein Festival über eine
+Datei, die der Browser selbst zusammensetzt — einzeln an jeder Karte oder alle
+gemerkten auf einmal: iCalendar nach RFC 5545, ganztägig, das Ende einen Tag
+nach dem letzten Festivaltag, Zeilen nach 75 Bytes umbrochen. Die Kennung
+jedes Termins entsteht aus Name, Stadt und Jahr, damit ein zweites Einlesen
+ersetzt statt verdoppelt, auch nach einer Terminverschiebung. Abgesagtes und
+Vergangenes kommt nicht in die Datei.
+
 **Die App bekommt dasselbe.** „App installieren" ist der übliche
 PWA-Weg — dieselbe Seite, derselbe Anwendungsspeicher, derselbe Service
-Worker. Gemerkte Suchen und Neuigkeiten funktionieren dort genauso, auch
+Worker. Gemerkte Suchen, Merkliste und Neuigkeiten funktionieren dort genauso, auch
 offline: `data.js` liegt mitsamt `D.neu` im Vorrat des Service Workers.
 
 **Was es (noch) nicht gibt: Push und E-Mail.** Beides ginge, kostet aber sehr
@@ -1330,7 +1354,7 @@ Mindestabstand, bevor es so weit kommt.
 pip install -r requirements.txt && python -m pytest tests -q
 ```
 
-1.084 Tests in rund 15 Sekunden, ohne Netz und ohne Datenbestand. Sie halten
+1.085 Tests in rund 15 Sekunden, ohne Netz und ohne Datenbestand. Sie halten
 fest, warum die Regeln so aussehen, wie sie aussehen — fast jeder Fall stand
 einmal falsch in den Daten:
 
