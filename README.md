@@ -5,17 +5,17 @@ eine statische Webseite, die daraus Schritt für Schritt nach Ort, Zeitraum,
 Entfernung, Preis, Bands und Genre filtert. Ein Datenlauf hält beides aktuell,
 ohne dass ein Rechner dafür laufen muss.
 
-**Stand:** 13.563 Festivals in 136 Ländern, 92.187 Acts, 3.422 Festivals aus mehr
-als einer Quelle · [Änderungshistorie](https://github.com/Waldsprenger/festival-finder/commits/main)
+**Stand** nach dem Lauf vom 21. Dezember 2026: 13.950 Festivals in 132 Ländern,
+50.810 Acts · [Änderungshistorie](https://github.com/Waldsprenger/festival-finder/commits/main)
 
 ```
-   vierzehn Quellen
+   vierzehn Quellen, davon neun im Lauf
         │  quellen/          je Quelle eine Datei: Adressen finden, Seite lesen
         ▼
-   24.231 Funde              Fund: eingefrorener Datensatz mit festen Feldern
+   23.635 Funde              Fund: eingefrorener Datensatz mit festen Feldern
         │  bund/             acht Stufen gegen Dubletten
         ▼
-   13.563 Festivals   →   data/festivals.json
+   13.950 Festivals   →   data/festivals.json
         │  ausgabe/          Koordinaten, Preise, Genres, Zahlenreihen
         ▼
    site/data.js + geo.js  →  die Webseite
@@ -340,6 +340,11 @@ Zeitüberschreitung, 429, Frist des Laufs —, behält den Datensatz vom letzten
 Mal. Keine Sperre wird dabei umgangen; die Daten stammen aus Abrufen, die die
 Seite selbst beantwortet hat.
 
+Am 21. Dezember 2026 bat festivalfinder.eu so beharrlich um Ruhe, dass 40
+Trefferlisten liegen blieben; ihre 400 Festivals kamen aus dem Lauf vom
+14. Dezember, und der Lauf meldete das im Issue. Seither fragt er dort
+höchstens einmal je Sekunde.
+
 Fünf Regeln halten das ehrlich, alle durch Tests festgehalten:
 
 * **Geschrieben** wird nur, was auch gefunden wurde. Ein Lauf mit null Funden
@@ -400,8 +405,9 @@ warten, wie es bei jambase hilft, konnte hier also nichts ausrichten.
 
 Seither hält der Abrufer zu jedem Rechner einen **Mindestabstand** ein,
 gezählt von Beginn zu Beginn und gleich, wie viele Fäden gerade fragen:
-höchstens vier Anfragen je Sekunde im Allgemeinen, bei festivalticker eine
-alle drei Sekunden (`ABSTAND_JE_HAUS` in `netz/abrufer.py`). Die Abfragen der
+höchstens vier Anfragen je Sekunde im Allgemeinen, bei festivalplaner und
+festivalfinder.eu eine je Sekunde, bei festivalticker eine alle drei Sekunden
+(`ABSTAND_JE_HAUS` in `netz/abrufer.py`). Die Abfragen der
 Weiterleitungen zu den Festivalseiten zählen mit, denn sie stehen ebenfalls
 bei festivalticker. Ein voller Durchgang dort dauert damit gut 100 Minuten
 statt einiger Minuten — das ist der Preis dafür, nicht wieder gesperrt zu
@@ -898,7 +904,7 @@ verschwinden, fallen aus der Datei — sonst wüchse sie mit jedem Jahrgang.
 
 Reines HTML und JavaScript, kein Server, keine Cookies, keine fremden Dateien.
 Die Festivals stehen in `site/data.js` als Zahlenreihen: Bands und Genres nur
-als Index, das drückt 13.563 Festivals mit 92.187 Acts auf 4,6 MB (1,9 MB über
+als Index, das drückt 13.950 Festivals mit 50.810 Acts auf 3,7 MB (1,4 MB über
 die Leitung, weil GitHub Pages komprimiert).
 
 **Was sich mit jedem Lauf ändert, und was nicht.** Bis Oktober 2026 standen auch
@@ -1324,7 +1330,7 @@ Mindestabstand, bevor es so weit kommt.
 pip install -r requirements.txt && python -m pytest tests -q
 ```
 
-1.083 Tests in rund 15 Sekunden, ohne Netz und ohne Datenbestand. Sie halten
+1.084 Tests in rund 15 Sekunden, ohne Netz und ohne Datenbestand. Sie halten
 fest, warum die Regeln so aussehen, wie sie aussehen — fast jeder Fall stand
 einmal falsch in den Daten:
 
@@ -1726,10 +1732,10 @@ Ausfall wird morgen erneut gefragt.
 
 ## Bekannte Grenzen
 
-- **Die Seite wiegt beim ersten Besuch 3,8 MB** (gepackt; 10,3 MB roh): 1,9 MB
+- **Die Seite wiegt beim ersten Besuch 3,3 MB** (gepackt; 9,4 MB roh): 1,4 MB
   Festivals, die mit jedem Lauf neu kommen, und 1,9 MB Orte und Karte, die bleiben.
-  Das ist der Preis dafür, dass alles ohne Server läuft: 13.563 Festivals,
-  92.187 Acts, 116.653 Orte. Danach lädt ein Besuch nur noch die
+  Das ist der Preis dafür, dass alles ohne Server läuft: 13.950 Festivals,
+  50.810 Acts, 116.653 Orte. Danach lädt ein Besuch nur noch die
   Festivaldatei; unterwegs beim ersten Mal ist es trotzdem viel.
 - **Postleitzahlen kennt die Seite aus 120 Ländern**, so viele führt GeoNames.
   Für China, Nigeria, Ägypten, Saudi-Arabien und die übrigen gilt der

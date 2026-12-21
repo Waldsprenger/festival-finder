@@ -216,6 +216,14 @@ class TestAbstand:
         assert abrufer.endziel(f"{FT}/link/1", "festivalticker.de") == "https://festival.test/"
         assert uhr.gewartet == [ABSTAND_JE_HAUS["www.festivalticker.de"]]
 
+    def test_kleine_verzeichnisse_hoechstens_einmal_je_sekunde(self, abrufer):
+        """festivalplaner ist das Verzeichnis eines kleinen Verlags, und
+        festivalfinder.eu bat am 21. Dezember 2026 so beharrlich um Ruhe, dass
+        40 Trefferlisten liegen blieben."""
+        for seite in ("https://www.festivalplaner.de/festival/1",
+                      "https://www.festivalfinder.eu/find-festival-organisations/p2"):
+            assert abrufer.abstand(seite) >= 1.0
+
     def test_eine_bitte_um_ruhe_zaehlt_vom_festen_abstand_aus(self, abrufer):
         """jambase bat bei einer Sekunde um Ruhe. „Eine Sekunde Wartezeit"
         änderte dort nichts — so viel Abstand hatte es schon."""
