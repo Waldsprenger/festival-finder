@@ -993,8 +993,9 @@ einschließlich, denn die Quellen nennen runde Zahlen, und sie stehen einmal in
 `site/js/zustand.js`; die Beschriftungen in allen Sprachen lesen sie von dort.
 Gezählt wird, wie eine Quelle es nennt — manche Veranstalter zählen einen Tag,
 manche alle zusammen —, also genügt die Zahl für eine Einordnung, nicht für
-mehr. In den Daten vom Oktober 2026 nannte eine Quelle sie für 59 % der
-kommenden Festivals; davon waren 55 % klein, 29 % mittel und 16 % groß.
+mehr. Im Lauf vom 21. Dezember 2026 nannte eine Quelle sie für 78 % der
+kommenden Festivals mit Termin, aber nur für 17 der 3.938 ohne Termin; von
+denen mit Zahl waren 48 % klein, 34 % mittel und 18 % groß.
 Mehrere Stufen dürfen zugleich gelten („klein oder mittel"). Festivals ohne
 Zahl bleiben, solange man sie mitzeigen lässt, stehen dann aber hinter denen
 mit passender Größe, in derselben Ordnung: Sonst sähe man vor lauter
