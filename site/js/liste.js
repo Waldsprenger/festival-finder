@@ -165,6 +165,8 @@
                              (s.row[SPALTE.ABGESAGT] ? ' cancelled' : ''));
     li.id = s.eintragId;
     li.append(kopf(s), fakten(s), treffernamen(s), lineup(s));
+    const aehnlich = FF.aehnlich.abschnitt(s.i);
+    if (aehnlich) li.append(aehnlich);
     return li;
   }
 

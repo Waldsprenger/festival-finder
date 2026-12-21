@@ -305,6 +305,6 @@
   Object.assign(FF, {
     state, KETTE, PRUEFUNG, auswerten, bewerten, vorbei, zaehlen, neuheit,
     sortierungen, sortierung, vergleicher, gewichtet,
-    entfernungVon, nachEuro, waehrungFuerLand, WAEHRUNG_ZEICHEN: ZEICHEN, KURSE,
+    entfernungVon, luftlinie, nachEuro, waehrungFuerLand, WAEHRUNG_ZEICHEN: ZEICHEN, KURSE,
   });
 })();

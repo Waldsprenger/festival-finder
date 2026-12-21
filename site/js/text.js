@@ -118,6 +118,11 @@
   const auspacken = (s) => JSON.parse(decodeURIComponent(escape(
     atob(s.replace(/-/g, '+').replace(/_/g, '/')))));
 
+  /** Ein Festivalname ohne Jahreszahl: „Rockharz 2027" und „Rockharz" sind
+      dasselbe. Für die Merkliste und die ähnlichen Festivals. */
+  const namensschluessel = (name) => fold(name || '')
+    .replace(/\b(?:19|20)\d\d\b/g, ' ').replace(/\s+/g, ' ').trim();
+
   Object.assign(FF, { fold, heute, datum, stand, preisZusatz, aufzaehlen,
-                    FREMDWAEHRUNG, sammler, packen, auspacken });
+                    FREMDWAEHRUNG, sammler, packen, auspacken, namensschluessel });
 })();

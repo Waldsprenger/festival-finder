@@ -826,10 +826,20 @@ details.lineup .all sup.neu { color: var(--amber); font-size: .68em; font-weight
 /* doppelt gewichtete Bands heben sich durch Farbe ab, nicht durch Zusatztext */
 .hits .hit.dbl { color: var(--amber); font-weight: 800; }
 
-details.lineup { margin-top: .75rem; border-top: 1px dashed var(--line); padding-top: .6rem; }
-details.lineup summary { cursor: pointer; color: var(--mut); font-size: .85rem;
-  text-transform: uppercase; letter-spacing: .1em; }
-details.lineup summary:hover { color: var(--amber); }
+details.lineup, details.aehnlich { margin-top: .75rem; border-top: 1px dashed var(--line);
+  padding-top: .6rem; }
+details.lineup summary, details.aehnlich summary { cursor: pointer; color: var(--mut);
+  font-size: .85rem; text-transform: uppercase; letter-spacing: .1em; }
+details.lineup summary:hover, details.aehnlich summary:hover { color: var(--amber); }
+
+/* Ähnliche Festivals: wie die Merkliste, Stern vor dem Namen */
+details.aehnlich ul { list-style: none; margin: .4rem 0 0; padding: 0; }
+details.aehnlich li { display: flex; align-items: flex-start; gap: .5rem; padding: .5rem 0; }
+details.aehnlich li + li { border-top: 1px solid var(--line); }
+.aehnlich-text { flex: 1; min-width: 0; font-size: .9rem; }
+.aehnlich-text b a { color: var(--fg); text-decoration: none; }
+.aehnlich-text b a:hover { color: var(--amber); }
+.aehnlich-text .hint { margin-top: .15rem; }
 details.lineup .all { margin-top: .6rem; font-size: .88rem; color: var(--mut); line-height: 1.9; }
 /* Jeder Name ist ein Schalter, sieht aber aus wie Text im Fluss */
 details.lineup .all button.band { background: none; border: 0; border-radius: 0; padding: 0;

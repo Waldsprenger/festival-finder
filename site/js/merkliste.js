@@ -74,9 +74,7 @@
 
   /* ---------------- Wiederfinden ---------------- */
 
-  /** Der Name ohne Jahreszahl: „Rockharz 2027" und „Rockharz" sind dasselbe. */
-  const schluessel = (name) => FF.fold(name || '')
-    .replace(/\b(?:19|20)\d\d\b/g, ' ').replace(/\s+/g, ' ').trim();
+  const schluessel = FF.namensschluessel;
 
   const tage = (iso) => Date.parse(iso) / 864e5;
 

@@ -111,6 +111,7 @@ Der Service Worker und die gebündelte Einzelseite lesen genau diese Liste.
 | `site/js/liste.js` | Treffer: Satz, Sortierung, Karten |
 | `site/js/wunsch.js` | gemerkte Suchen und was seit dem letzten Besuch dazukam |
 | `site/js/merkliste.js` | einzelne Festivals merken, wiederfinden, teilen, als Kalenderdatei |
+| `site/js/aehnlich.js` | ähnliche Festivals: kommende mit vielen derselben Bands |
 | `site/js/oberflaeche.js` | Hilfetexte, Installation, Zählung, Rückmeldung, Rechtstexte |
 | `site/js/start.js` | die Verdrahtung |
 | `site/data.js` | die Festivals, von `ausgabe/daten_js.py` bei jedem Lauf erzeugt |
@@ -1168,6 +1169,28 @@ nach dem letzten Festivaltag, Zeilen nach 75 Bytes umbrochen. Die Kennung
 jedes Termins entsteht aus Name, Stadt und Jahr, damit ein zweites Einlesen
 ersetzt statt verdoppelt, auch nach einer Terminverschiebung. Abgesagtes und
 Vergangenes kommt nicht in die Datei.
+
+**Ähnliche Festivals.** Unter dem Lineup einer Karte stehen, zugeklappt, bis
+zu fünf Festivals, bei denen viele derselben Bands spielen — mit Termin, Ort,
+Entfernung, den gemeinsamen Bands und dem Stern für die Merkliste. Der Browser
+rechnet das selbst aus den Lineups in `data.js`, nachgeladen wird nichts.
+Ähnlich heißt: mindestens drei gemeinsame Bands, und die machen mindestens ein
+Zehntel des kleineren Lineups aus; sonst teilten zwei große Festivals über
+ihre Headliner mit fast jedem anderen großen etwas. Gereiht wird nach dem
+Kosinusmaß, den gemeinsamen Bands geteilt durch die Wurzel aus dem Produkt
+beider Lineuplängen — ein kleines Festival findet so zuerst seinesgleichen,
+nicht das größte, das zufällig vier seiner Bands bucht.
+
+Verglichen wird nur unter kommenden Festivals mit Termin. Vergangene Ausgaben
+bleiben 500 Tage im Bestand, lenken aber keine Suche nach vorn: Was vorbei
+ist, bekommt keine Vorschläge und ist keiner. Abgesagtes wird nicht
+vorgeschlagen, bekommt aber welche — gerade dort sucht man Ersatz. Eine
+andere Zeile desselben Festivals ist kein Vorschlag: nicht bei gleichem Namen
+ohne Jahreszahl, und nicht bei gleichem Beginn auf einen Tag, fast gleichem
+Lineup und keinen 50 km Abstand („2000 Trees" und „2000trees" im Lauf vom
+21. Dezember 2026). Rock am Ring und Rock im Park dagegen teilen alles außer
+dem Ort und schlagen einander vor. Im Lauf vom 21. Dezember 2026 bekamen 425
+der 1.135 kommenden Festivals mit Lineup mindestens einen Vorschlag.
 
 **Die App bekommt dasselbe.** „App installieren" ist der übliche
 PWA-Weg — dieselbe Seite, derselbe Anwendungsspeicher, derselbe Service
