@@ -15,7 +15,7 @@
 
   const { D, F, SPALTE, sets } = FF;
 
-  const KETTE = ['ort', 'zeit', 'entfernung', 'preis', 'bands', 'genre'];
+  const KETTE = ['ort', 'zeit', 'entfernung', 'preis', 'groesse', 'bands', 'genre'];
 
   const state = {
     antwort: {},                 // schritt -> true, sobald beantwortet
@@ -26,6 +26,7 @@
     // Nur eine Obergrenze, kein Bereich: „ab 300 km" sucht niemand.
     entfernung: { an: false, bis: null, ohneKoordinate: false },
     preis: { an: false, bis: null, waehrung: 'EUR', gewaehlt: false, ohnePreis: true },
+    groesse: { an: false, stufen: [], ohneAngabe: true },     // stufen: 'klein' …
     bands: { an: false, auswahl: new Map() },   // bandIndex -> Gewicht (1 oder 2)
     genre: { an: false, auswahl: new Set(), ohneGenre: false },
 
@@ -48,6 +49,28 @@
     const gefunden = (D.waehrungLand || {})[land];
     return gefunden && KURSE[gefunden] ? gefunden : 'EUR';
   }
+
+  /* ---------------- Größe ----------------
+     Drei Stufen nach der Besucherzahl, die eine Quelle nennt — „gemütlich
+     oder riesig", nicht mehr: Manche Veranstalter zählen einen Tag, manche
+     alle zusammen. Die Grenzen gelten einschließlich, denn die Quellen nennen
+     runde Zahlen: 5.000 Besucher sind klein, 20.000 mittel. */
+
+  //: Höchstens so viele Besucher hat ein kleines, ein mittleres Festival
+  const GROESSE = { klein: 5000, mittel: 20000 };
+  const GROESSEN = ['klein', 'mittel', 'gross'];
+
+  /** 'klein', 'mittel', 'gross' — oder null ohne Besucherzahl. Daten vom
+      letzten Lauf kennen die Spalte noch nicht; dann steht dort nichts. */
+  function groessenstufe(besucher) {
+    if (besucher == null) return null;
+    if (besucher <= GROESSE.klein) return 'klein';
+    return besucher <= GROESSE.mittel ? 'mittel' : 'gross';
+  }
+
+  /** Filtert die Größe überhaupt? Ohne gewählte Stufe nicht — dann wirkt
+      höchstens der Haken für Festivals ohne Angabe. */
+  const nachGroesse = (s) => !!(s.groesse && s.groesse.an && s.groesse.stufen.length);
 
   /* ---------------- Entfernung ----------------
      Für den eingestellten Wohnort einmal je Festival gerechnet und gemerkt:
@@ -113,6 +136,16 @@
       const wert = row[SPALTE.EUR];
       if (wert === null) return p.ohnePreis;
       return p.bis === null || wert <= nachEuro(p.bis, p.waehrung);
+    },
+
+    // Wie beim Preis: Ohne Besucherzahl bleibt ein Festival, wenn man es
+    // mitzeigen lässt — in der Liste steht es dann hinter denen mit Zahl.
+    groesse(s, row) {
+      const g = s.groesse;
+      if (!g || !g.an) return true;
+      const stufe = groessenstufe(row[SPALTE.BESUCHER]);
+      if (stufe === null) return g.ohneAngabe;
+      return !g.stufen.length || g.stufen.includes(stufe);
     },
 
     // Eine ausgewählte Band genügt: Wer fünf nennt, sucht jedes Festival, auf
@@ -283,7 +316,20 @@
   const pct = (e) => (e.pct === null ? -1 : e.pct);
   const seit = (e) => (e.seit ??= zuletzt(e.i));
 
+  const ohneGroesse = (e) => (e.row[SPALTE.BESUCHER] == null ? 1 : 0);
+
+  /** Nach Größe gefiltert, steht vorn, was die gewählte Größe sicher hat;
+      Festivals ohne Besucherzahl folgen in derselben Ordnung. Sonst sähe
+      man vor lauter „vielleicht" nicht, dass der Filter wirkt — mehr als
+      jedes dritte Festival nennt keine Zahl. */
   function vergleicher() {
+    const ordnung = grundordnung();
+    return nachGroesse(state)
+      ? (a, b) => ohneGroesse(a) - ohneGroesse(b) || ordnung(a, b)
+      : ordnung;
+  }
+
+  function grundordnung() {
     const ordnung = FF.sammler();
     const name = (a, b) => ordnung.compare(a.row[SPALTE.NAME], b.row[SPALTE.NAME]);
     const datum = (a, b) => (tag(a) < tag(b) ? -1 : tag(a) > tag(b) ? 1 : 0);
@@ -306,5 +352,6 @@
     state, KETTE, PRUEFUNG, auswerten, bewerten, vorbei, zaehlen, neuheit,
     sortierungen, sortierung, vergleicher, gewichtet,
     entfernungVon, luftlinie, nachEuro, waehrungFuerLand, WAEHRUNG_ZEICHEN: ZEICHEN, KURSE,
+    groessenstufe, nachGroesse, GROESSE, GROESSEN,
   });
 })();

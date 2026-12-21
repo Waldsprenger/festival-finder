@@ -64,6 +64,9 @@
     const kriterien = [t('filter.critDate')];
     if (state.entfernung.an && state.home) kriterien.push(t('filter.critRadius'));
     if (state.preis.an) kriterien.push(t('filter.critPrice'));
+    if (FF.nachGroesse(state) || (state.groesse.an && !state.groesse.ohneAngabe)) {
+      kriterien.push(t('filter.critSize'));
+    }
     if (state.bands.an && state.bands.auswahl.size) kriterien.push(t('filter.critBands'));
     if (state.genre.an && state.genre.auswahl.size) kriterien.push(t('filter.critGenre'));
     $('filter-stat').innerHTML = t('filter.stat', {
@@ -232,6 +235,18 @@
     for (const [k, v] of zeilen) {
       const li = element('li');
       li.append(`${k}: `, element('b', '', v));
+      ul.append(li);
+    }
+
+    // Die Größe nur, wo eine Quelle Besucher nennt — „unbekannt" stünde
+    // sonst an mehr als jeder dritten Karte.
+    const besucher = row[SPALTE.BESUCHER];
+    if (besucher != null) {
+      const li = element('li');
+      li.title = t('card.sizeTitle');
+      li.append(`${t('card.size')}: `, element('b', '', t('card.sizeValue', {
+        stufe: FF.groessenname(FF.groessenstufe(besucher)), n: zahl(besucher),
+      })));
       ul.append(li);
     }
 

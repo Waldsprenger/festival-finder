@@ -22,12 +22,12 @@ def zeile(**rest):
     grund = dict(name="Testival", von="2026-06-01", bis="2026-06-02", stadt="Kiel",
                  land="DE", ort="", eur=45.0, preis="45 €", web="", lat=54.3,
                  lon=10.1, lineup=[0], hinweis="", abgesagt=0, genres=[0],
-                 preis_start="")
+                 preis_start="", besucher=None)
     grund.update(rest)
     return [grund["name"], grund["von"], grund["bis"], grund["stadt"], grund["land"],
             grund["ort"], grund["eur"], grund["preis"], grund["web"], grund["lat"],
             grund["lon"], grund["lineup"], grund["hinweis"], grund["abgesagt"],
-            grund["genres"], grund["preis_start"]]
+            grund["genres"], grund["preis_start"], grund["besucher"]]
 
 
 BANDS = ["Powerwolf"]
@@ -44,14 +44,33 @@ class TestPruefung:
         ({"genres": [3]}, "Genrenummer"),
         ({"lon": None}, "Koordinatenhälfte"),
         ({"eur": 99999.0}, "unplausibel"),
+        ({"besucher": 3}, "Besucher sind unplausibel"),
     ])
     def test_fehler_brechen_ab(self, kaputt, text):
         with pytest.raises(ValueError, match=text):
             pruefe([zeile(**kaputt)], BANDS, GENRES)
 
     def test_falsche_spaltenzahl(self):
-        with pytest.raises(ValueError, match="16 Spalten"):
+        with pytest.raises(ValueError, match="17 Spalten"):
             pruefe([zeile()[:12]], BANDS, GENRES)
+
+    def test_mit_besucherzahl_geht_durch(self):
+        pruefe([zeile(besucher=85000)], BANDS, GENRES)
+
+
+class TestBesucher:
+    """Die Zahl für den Größenfilter: aus dem Bestand, wie die Quelle sie nannte."""
+
+    @pytest.mark.parametrize("roh,wert", [
+        ("85000", 85000), ("10", 10), ("5000000", 5_000_000),
+        ("", None), ("9", None), ("5000001", None), ("ca. 5000", None),
+        # Aus der Zeit, als Datumsangaben zu Besucherzahlen wurden
+        ("2026060120260602", None),
+        # isdigit() hält auch hochgestellte Ziffern für Ziffern, int() nicht
+        ("²", None),
+    ])
+    def test_nur_glaubhafte_zahlen(self, roh, wert):
+        assert daten_js.besucher(Festival(name="Testival", besucher=roh)) == wert
 
 
 class TestAlsJavascript:

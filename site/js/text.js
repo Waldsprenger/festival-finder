@@ -82,10 +82,12 @@
       .trim();
   }
 
-  /** „Zeitraum, Entfernung und Preis" — in der Sprache, die gerade gilt. */
-  function aufzaehlen(teile, sprache) {
+  /** „Zeitraum, Entfernung und Preis" — in der Sprache, die gerade gilt.
+      Mit `oder` als Wahl: „klein oder mittel". */
+  function aufzaehlen(teile, sprache, oder = false) {
     try {
-      return new Intl.ListFormat(sprache, { style: 'long', type: 'conjunction' })
+      return new Intl.ListFormat(sprache, { style: 'long',
+                                            type: oder ? 'disjunction' : 'conjunction' })
         .format(teile);
     } catch (_) {
       return teile.join(', ');   // aeltere Browser bekommen die Kommafassung

@@ -2,7 +2,7 @@
 
 Vierzehn Festivalverzeichnisse, zu einem weltweiten Bestand zusammengeführt, plus
 eine statische Webseite, die daraus Schritt für Schritt nach Ort, Zeitraum,
-Entfernung, Preis, Bands und Genre filtert. Ein Datenlauf hält beides aktuell,
+Entfernung, Preis, Größe, Bands und Genre filtert. Ein Datenlauf hält beides aktuell,
 ohne dass ein Rechner dafür laufen muss.
 
 **Stand** nach dem Lauf vom 21. Dezember 2026: 13.950 Festivals in 132 Ländern,
@@ -96,7 +96,7 @@ Der Service Worker und die gebündelte Einzelseite lesen genau diese Liste.
 
 | Datei | Aufgabe |
 |---|---|
-| `site/index.html` | das Gerüst: sechs Schritte, Ergebnis, Rückmeldung, Fuß |
+| `site/index.html` | das Gerüst: sieben Schritte, Ergebnis, Rückmeldung, Fuß |
 | `site/style.css` | Aussehen, inklusive der Regeln fürs Telefon |
 | `site/js/config.js` | einzige Einstellung: Kennung für die Zugriffszählung |
 | `site/js/i18n.js` | rund 250 Texte in dreizehn Sprachen |
@@ -106,7 +106,7 @@ Der Service Worker und die gebündelte Einzelseite lesen genau diese Liste.
 | `site/js/zustand.js` | was eingestellt ist, was daraus folgt, wie sortiert wird |
 | `site/js/wohnort.js` | von einer Eingabe aus jedem Land — Postleitzahl, Ort, Adresse — zu einem Punkt auf der Erde |
 | `site/js/karte.js` | die Landkarte auf Canvas: Umrisse, Bereich, Pins, Zoom |
-| `site/js/kette.js` | die sechs Schritte: aufklappen, zusammenklappen, weiterreichen |
+| `site/js/kette.js` | die sieben Schritte: aufklappen, zusammenklappen, weiterreichen |
 | `site/js/auswahl.js` | Bandsuche und Genreauswahl |
 | `site/js/liste.js` | Treffer: Satz, Sortierung, Karten |
 | `site/js/wunsch.js` | gemerkte Suchen und was seit dem letzten Besuch dazukam |
@@ -981,10 +981,26 @@ außerhalb Europas fast nur Ortsnamen ab 15.000 Einwohnern: Von 49 Eingaben aus
 aller Welt löste sie 11 selbst auf, und drei landeten falsch — „1600
 Pennsylvania Ave …, Washington" in Wien, „1012 AB Amsterdam" in Lausanne,
 „2000" für Sydney in Niederösterreich. Jetzt sind es 48 ohne Nominatim; die
-übrige, „C1002" in Buenos Aires, führt GeoNames nicht. Dazu Umkreis, Höchstpreis
-und Zeitraum, jeweils mit Schalter „auch ohne Angabe zeigen", und einer für
-abgesagte Festivals. Die Karte ist ein Canvas aus mitgelieferten Vektorgrenzen
-— keine Kartenkacheln, also erfährt kein fremder Server, wo jemand sucht.
+übrige, „C1002" in Buenos Aires, führt GeoNames nicht. Dazu Umkreis, Höchstpreis,
+Größe und Zeitraum, jeweils mit Schalter „auch ohne Angabe zeigen", und einer
+für abgesagte Festivals. Die Karte ist ein Canvas aus mitgelieferten
+Vektorgrenzen — keine Kartenkacheln, also erfährt kein fremder Server, wo
+jemand sucht.
+
+**Die Größe** beantwortet „gemütlich oder riesig" in drei Stufen: klein bis
+5.000 Besucher, mittel bis 20.000, groß darüber. Die Grenzen gelten
+einschließlich, denn die Quellen nennen runde Zahlen, und sie stehen einmal in
+`site/js/zustand.js`; die Beschriftungen in allen Sprachen lesen sie von dort.
+Gezählt wird, wie eine Quelle es nennt — manche Veranstalter zählen einen Tag,
+manche alle zusammen —, also genügt die Zahl für eine Einordnung, nicht für
+mehr. In den Daten vom Oktober 2026 nannte eine Quelle sie für 59 % der
+kommenden Festivals; davon waren 55 % klein, 29 % mittel und 16 % groß.
+Mehrere Stufen dürfen zugleich gelten („klein oder mittel"). Festivals ohne
+Zahl bleiben, solange man sie mitzeigen lässt, stehen dann aber hinter denen
+mit passender Größe, in derselben Ordnung: Sonst sähe man vor lauter
+„vielleicht" nicht, dass der Filter wirkt. Auf der Karte steht die Zahl, wo es
+eine gibt („Größe: klein, ca. 3.000 Besucher"). In `data.js` ist sie die
+17. Spalte; Daten vom letzten Lauf ohne diese Spalte heißen „keine Angabe".
 
 **Schritt 2 — Bands oder Genre.** Bandsuche mit Kürzelauflösung und Gewichtung
 (×1/×2) oder Genrefilter über die 17 Oberbegriffe.
@@ -1022,9 +1038,9 @@ Angaben sind dieselben wie bei den gemerkten Suchen (`D.neu`, gelesen in
 den letzten vierzehn Tagen kam. Mit den Daten vom 14. Dezember 2026 trugen 723
 kommende Festivals die Marke „neu" und 778 eine für neue Bands.
 
-`festivalfinder/ausgabe/daten_js.py` prüft seine eigene Ausgabe, bevor sie in die Datei geht: 16
+`festivalfinder/ausgabe/daten_js.py` prüft seine eigene Ausgabe, bevor sie in die Datei geht: 17
 Spalten je Zeile, jede Bandnummer und jeder Genreindex innerhalb der Liste,
-Koordinaten immer paarweise, Preise im plausiblen Bereich. Stimmt etwas nicht,
+Koordinaten immer paarweise, Preise und Besucherzahlen im plausiblen Bereich. Stimmt etwas nicht,
 bricht der Lauf ab — dann bleibt die veröffentlichte Seite beim letzten guten
 Stand, statt still leer zu bleiben.
 
@@ -1091,7 +1107,14 @@ dazukommt. Sind mehrere Bands ausgewählt, genügt eine davon.
 Alles bleibt auf dem Gerät. Gespeichert wird im lokalen Speicher des Browsers,
 verglichen wird im Browser; es gibt kein Konto, keinen Server und keine
 Anmeldung. Wer eine Suche auf ein zweites Gerät bringen will, nimmt den Link:
-Der Filter steht darin, base64-verpackt hinter `#l=`.
+Der Filter steht darin, base64-verpackt hinter `#l=`. Suchen und Links von
+vor dem Größenfilter gelten für jede Größe.
+
+Beim Öffnen stellt eine gemerkte Suche auch die Felder der Schritte wieder ein
+(`FF.formularZeigen` in `site/js/start.js`). Bis Dezember 2026 übernahm sie
+nur den Zustand: Im Preisfeld stand die vorige Eingabe, „Ja" war nicht
+gedrückt, und wer „Ändern" wählte, sah einen leeren Schritt, obwohl er
+filterte.
 
 **Ohne Rückblickgrenze.** Die Seite wird über den Winter oft aufgerufen, weil
 dann die Lineups kommen, und im Frühling kaum. Wer nach vierzig Tagen
@@ -1377,7 +1400,7 @@ Mindestabstand, bevor es so weit kommt.
 pip install -r requirements.txt && python -m pytest tests -q
 ```
 
-1.085 Tests in rund 15 Sekunden, ohne Netz und ohne Datenbestand. Sie halten
+1.098 Tests in rund 15 Sekunden, ohne Netz und ohne Datenbestand. Sie halten
 fest, warum die Regeln so aussehen, wie sie aussehen — fast jeder Fall stand
 einmal falsch in den Daten:
 

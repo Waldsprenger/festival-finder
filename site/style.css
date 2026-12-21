@@ -305,6 +305,11 @@ button.small { padding: .3rem .6rem; font-size: .8rem; }
 
 .wahl-inhalt { margin-bottom: .4rem; }
 
+/* Größe: drei Haken untereinander — die Wahl selbst, deutlicher als die
+   Nebenhaken darunter */
+.groessen { display: flex; flex-direction: column; }
+.groessen .check { color: var(--fg); font-size: .92rem; margin-top: .45rem; }
+
 /* Von - bis nebeneinander. Die Felder duerfen schmal sein: Dort stehen Zahlen,
    keine Saetze. */
 .field.spanne {

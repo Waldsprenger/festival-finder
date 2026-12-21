@@ -205,9 +205,44 @@
     </div>
   </section>
 
-  <!-- ============ Schritt 5: Bands ============ -->
+  <!-- ============ Schritt 5: Größe ============ -->
+  <section class="panel schritt" id="s-groesse" data-schritt="groesse" hidden>
+    <h2><span class="num">5</span> <span data-i18n="size.title">Nach Größe filtern?</span>
+      <button type="button" class="help" aria-label="Hilfe" data-i18n-aria="help.aria" data-i18n-title="size.help">?</button>
+    </h2>
+    <div class="koerper">
+      <p class="lead" data-i18n="size.lead">Gemütlich oder riesig — nach der Besucherzahl, die eine Quelle nennt.
+        Nicht jede nennt eine: Festivals ohne Angabe stehen am Ende, sofern du sie nicht ausblendest.</p>
+      <div class="wahl" role="group" data-i18n-aria="s.choiceGroup" aria-label="Ja oder Nein">
+        <button type="button" class="ja" data-wahl="groesse" data-wert="ja"
+                aria-pressed="false" data-i18n="s.yes">Ja</button>
+        <button type="button" class="nein" data-wahl="groesse" data-wert="nein"
+                aria-pressed="false" data-i18n="s.no">Nein</button>
+      </div>
+      <div class="wahl-inhalt" id="groesse-inhalt" hidden>
+        <div class="groessen" id="groessen" role="group" data-i18n-aria="card.size" aria-label="Größe">
+          <label class="check"><input type="checkbox" value="klein">
+            <span data-i18n="size.optKlein">klein — bis 5.000 Besucher</span></label>
+          <label class="check"><input type="checkbox" value="mittel">
+            <span data-i18n="size.optMittel">mittel — bis 20.000 Besucher</span></label>
+          <label class="check"><input type="checkbox" value="gross">
+            <span data-i18n="size.optGross">groß — mehr als 20.000 Besucher</span></label>
+        </div>
+        <label class="check">
+          <input type="checkbox" id="size-unknown" checked>
+          <span data-i18n="sizeUnknown.label">Festivals ohne Besucherzahl mitzeigen</span>
+          <button type="button" class="help" aria-label="Hilfe" data-i18n-aria="help.aria" data-i18n-title="sizeUnknown.help">?</button>
+        </label>
+      </div>
+      <div class="schritt-fuss">
+        <p class="rest" data-rest="groesse"></p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ Schritt 6: Bands ============ -->
   <section class="panel schritt" id="s-bands" data-schritt="bands" hidden>
-    <h2><span class="num">5</span> <span data-i18n="s5.title">Nach Bands filtern?</span>
+    <h2><span class="num">6</span> <span data-i18n="s5.title">Nach Bands filtern?</span>
       <button type="button" class="help" aria-label="Hilfe" data-i18n-aria="help.aria" data-i18n-title="s5.help">?</button>
     </h2>
     <div class="koerper">
@@ -246,9 +281,9 @@
     </div>
   </section>
 
-  <!-- ============ Schritt 6: Genre ============ -->
+  <!-- ============ Schritt 7: Genre ============ -->
   <section class="panel schritt" id="s-genre" data-schritt="genre" hidden>
-    <h2><span class="num">6</span> <span data-i18n="s6.title">Nach Genre filtern?</span>
+    <h2><span class="num">7</span> <span data-i18n="s6.title">Nach Genre filtern?</span>
       <button type="button" class="help" aria-label="Hilfe" data-i18n-aria="help.aria" data-i18n-title="s6.help">?</button>
     </h2>
     <div class="koerper">

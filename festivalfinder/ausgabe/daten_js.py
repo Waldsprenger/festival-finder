@@ -36,7 +36,8 @@ from .verorten import Verorter
 
 #: Spalten einer Festivalzeile — dieselbe Reihenfolge steht in site/js/daten.js
 NAME, VON, BIS, ORT, LAND, VENUE, EURO, PREIS_TEXT, WEB, LAT, LON, \
-    LINEUP, HINWEIS, ABGESAGT, GENRES, PREIS_START = range(16)
+    LINEUP, HINWEIS, ABGESAGT, GENRES, PREIS_START, BESUCHER = range(17)
+SPALTEN = 17
 
 
 def datenrahmen(zeilen: list) -> list[float]:
@@ -66,6 +67,21 @@ def quellenstand(je_quelle: dict[str, str]) -> list[list[str]]:
             for b in BAUPLAN if je_quelle.get(b.name)]
 
 
+def besucher(f: Festival) -> int | None:
+    """Die Besucherzahl als Zahl, wo eine Quelle eine nennt — für den
+    Größenfilter der Seite. Gezählt wie gemeldet: Manche Veranstalter nennen
+    einen Tag, manche alle zusammen; für „klein, mittel, groß" reicht das.
+
+    Was keine glaubhafte Zahl ist, wird keine Angabe statt eines Abbruchs:
+    Der Bestand führt Ausgaben 500 Tage lang, auch solche aus der Zeit, als
+    aus Datumsangaben noch 66-stellige „Besucherzahlen" wurden."""
+    roh = f.besucher.strip()
+    if not (roh.isascii() and roh.isdigit()):
+        return None
+    wert = int(roh)
+    return wert if 10 <= wert <= 5_000_000 else None
+
+
 def frueheste_monatsgrenze(zeilen: list) -> str:
     """Erster Tag des Monats, in dem das früheste Festival endet — die
     Untergrenze des Kalenders.
@@ -85,8 +101,8 @@ def pruefe(zeilen: list, bands: list, genres: list) -> None:
     lieber hier abbrechen: Dann behält die Veröffentlichung den letzten Stand.
     """
     for nr, z in enumerate(zeilen):
-        if len(z) != 16:
-            raise ValueError(f"Zeile {nr} hat {len(z)} statt 16 Spalten")
+        if len(z) != SPALTEN:
+            raise ValueError(f"Zeile {nr} hat {len(z)} statt {SPALTEN} Spalten")
         if not isinstance(z[NAME], str) or not z[NAME]:
             raise ValueError(f"Zeile {nr} ohne Namen")
         if any(not 0 <= b < len(bands) for b in z[LINEUP]):
@@ -97,6 +113,8 @@ def pruefe(zeilen: list, bands: list, genres: list) -> None:
             raise ValueError(f"{z[NAME]}: nur eine Koordinatenhälfte")
         if z[EURO] is not None and not 0 <= z[EURO] <= 5000:
             raise ValueError(f"{z[NAME]}: Preis {z[EURO]} ist unplausibel")
+        if z[BESUCHER] is not None and not 10 <= z[BESUCHER] <= 5_000_000:
+            raise ValueError(f"{z[NAME]}: {z[BESUCHER]} Besucher sind unplausibel")
 
 
 def als_javascript(name: str, payload: dict) -> str:
@@ -198,6 +216,7 @@ def bauen(festivals: list[Festival]) -> dict:
             f.hinweis, 1 if f.abgesagt else 0,
             [genre_ix[k] for k in oberbegriffe(f.genre)],
             f.preis_start,
+            besucher(f),
         ])
     pruefe(zeilen, bands, genre_keys)
 
@@ -279,6 +298,7 @@ def bauen(festivals: list[Festival]) -> dict:
         "cache_verworfen": verorten.verworfen,
         "mit_preis": sum(1 for z in zeilen if z[EURO] is not None),
         "mit_genre": sum(1 for z in zeilen if z[GENRES]),
+        "mit_besucherzahl": sum(1 for z in zeilen if z[BESUCHER] is not None),
         "acts": len(bands), "orte": len(orte), "plz": len(plz),
         "welt_orte": len(welt_orte),
         "welt_plz": sum(len(v) for v in welt_plz.values()), "plz_laender": len(welt_plz),

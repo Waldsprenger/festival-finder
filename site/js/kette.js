@@ -1,7 +1,7 @@
 /* Die Kette: eine Frage nach der anderen.
 
-   Sechs Schritte bauen sich nacheinander auf. Jeder beantwortete klappt zu
-   einer Zeile zusammen, bevor der nächste erscheint — sechs offene Panels
+   Sieben Schritte bauen sich nacheinander auf. Jeder beantwortete klappt zu
+   einer Zeile zusammen, bevor der nächste erscheint — sieben offene Panels
    übereinander wären dieselbe lange Seite, nur langsamer aufgedeckt. */
 
 (() => {
@@ -11,6 +11,11 @@
   const { $, t, zahl, state, KETTE } = FF;
 
   const sektion = (name) => document.querySelector(`[data-schritt="${name}"]`);
+
+  /** „klein", „mittel", „groß" in der geltenden Sprache — für die Kurzzeile
+      und die Karten. */
+  const STUFENTEXT = { klein: 'size.klein', mittel: 'size.mittel', gross: 'size.gross' };
+  const groessenname = (stufe) => t(STUFENTEXT[stufe]);
 
   /** Kurzfassung eines beantworteten Schritts — was gerade gilt. */
   function zusammenfassung(name) {
@@ -36,6 +41,12 @@
         if (!p.an) return aus(t('s4.sumOff'));
         const w = FF.WAEHRUNG_ZEICHEN[p.waehrung] || p.waehrung;
         return an(t('s4.sum', { bis: p.bis === null ? '∞' : zahl(p.bis), w }));
+      }
+      case 'groesse': {
+        const g = state.groesse;
+        if (!g.an) return aus(t('size.sumOff'));
+        if (!g.stufen.length) return an(t(g.ohneAngabe ? 'size.sumAny' : 'size.sumKnown'));
+        return an(FF.aufzaehlen(g.stufen.map(groessenname), FF.sprache(), true));
       }
       case 'bands': {
         const n = state.bands.auswahl.size;
@@ -138,5 +149,5 @@
     }
   }
 
-  Object.assign(FF, { ketteZeichnen: zeichnen, beantworten, wahlSetzen, sektion });
+  Object.assign(FF, { ketteZeichnen: zeichnen, beantworten, wahlSetzen, sektion, groessenname });
 })();

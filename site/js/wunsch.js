@@ -74,6 +74,8 @@
                     ohneKoordinate: state.entfernung.ohneKoordinate },
       preis: { an: state.preis.an, bis: state.preis.bis,
                waehrung: state.preis.waehrung, ohnePreis: state.preis.ohnePreis },
+      groesse: { an: state.groesse.an, stufen: [...state.groesse.stufen],
+                 ohneAngabe: state.groesse.ohneAngabe },
       bands: { an: state.bands.an,
                namen: [...state.bands.auswahl].map(([i, w]) => [BANDS[i], w]) },
       genre: { an: state.genre.an, ohneGenre: state.genre.ohneGenre,
@@ -111,6 +113,11 @@
                     ...f.entfernung },
       preis: { an: false, bis: null, waehrung: 'EUR', ohnePreis: true,
                ...f.preis },
+      // Suchen von vor dem Größenfilter haben keinen: dann gilt jede Größe
+      groesse: { an: !!(f.groesse && f.groesse.an),
+                 stufen: ((f.groesse && f.groesse.stufen) || [])
+                   .filter((k) => FF.GROESSEN.includes(k)),
+                 ohneAngabe: !(f.groesse && f.groesse.ohneAngabe === false) },
       bands: { an: !!(f.bands && f.bands.an), auswahl },
       genre: { an: !!(f.genre && f.genre.an), auswahl: genres,
                ohneGenre: !!(f.genre && f.genre.ohneGenre) },
@@ -124,6 +131,7 @@
     Object.assign(state.zeit, f.zeit);
     Object.assign(state.entfernung, f.entfernung);
     Object.assign(state.preis, f.preis);
+    Object.assign(state.groesse, f.groesse);
     state.bands.an = f.bands.an;
     state.bands.auswahl = f.bands.auswahl;
     state.genre.an = f.genre.an;
@@ -134,9 +142,10 @@
     if ($('from')) $('from').value = state.zeit.von || '';
     if ($('to')) $('to').value = state.zeit.bis || '';
     // Alles beantwortet: Wer eine gemerkte Suche öffnet, will das Ergebnis
-    // sehen und nicht sechs Fragen noch einmal durchklicken.
+    // sehen und nicht sieben Fragen noch einmal durchklicken.
     for (const schritt of FF.KETTE) state.antwort[schritt] = true;
     state.offen = null;
+    FF.formularZeigen();
   }
 
   /* ---------------- Teilen ---------------- */
@@ -184,7 +193,7 @@
     const passt = (i) => {
       const row = F[i];
       return !FF.vorbei(row) && PRUEFUNG.zeit(f, row) && PRUEFUNG.entfernung(f, row)
-          && PRUEFUNG.preis(f, row) && PRUEFUNG.genre(f, row);
+          && PRUEFUNG.preis(f, row) && PRUEFUNG.groesse(f, row) && PRUEFUNG.genre(f, row);
     };
 
     for (const [i, tag] of NEU.feste) {

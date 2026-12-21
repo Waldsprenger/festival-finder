@@ -15,7 +15,7 @@ JS = {p: (SITE / p).read_text(encoding="utf-8") for p in skripte()
       if (SITE / p).exists()}
 
 #: Die Kette, in der Reihenfolge, in der sie gestellt wird
-SCHRITTE = ("ort", "zeit", "entfernung", "preis", "bands", "genre")
+SCHRITTE = ("ort", "zeit", "entfernung", "preis", "groesse", "bands", "genre")
 
 
 class TestKette:
@@ -34,11 +34,18 @@ class TestKette:
             abschnitt = re.search(rf'data-schritt="{name}"(.*?)</section>', SEITE, re.S)
             assert abschnitt, f"Abschnitt für {name} fehlt"
             assert 'class="koerper"' in abschnitt.group(1), f"{name}: kein Körper"
-        for name in ("entfernung", "preis", "bands", "genre"):
+        for name in ("entfernung", "preis", "groesse", "bands", "genre"):
             assert f'data-wahl="{name}" data-wert="ja"' in SEITE, f"{name}: kein Ja"
             assert f'data-wahl="{name}" data-wert="nein"' in SEITE, f"{name}: kein Nein"
             assert f'id="{name}-inhalt" hidden' in SEITE, \
                 f"{name}-inhalt fehlt oder startet sichtbar"
+
+    def test_die_nummern_folgen_der_kette(self):
+        """Ein neuer Schritt verschiebt die Nummern der folgenden."""
+        for nr, name in enumerate(SCHRITTE, 1):
+            abschnitt = re.search(rf'data-schritt="{name}"(.*?)</h2>', SEITE, re.S)
+            assert f'<span class="num">{nr}</span>' in abschnitt.group(1), \
+                f"{name} trägt nicht die Nummer {nr}"
 
     def test_nur_der_erste_schritt_ist_zu_beginn_sichtbar(self):
         """Wären alle Abschnitte von Anfang an sichtbar, wäre es dieselbe lange
@@ -159,6 +166,18 @@ class TestFaltung:
         assert "FF.D.faltung" in text_js, "text.js liest die Regeln nicht aus den Daten"
         # Keine eigene Ersatztabelle mehr im Skript
         assert "'ß', 'ss'" not in text_js and '"ß"' not in text_js
+
+    def test_die_spalten_stehen_an_beiden_stellen_gleich(self):
+        """Python schreibt die Zeilen, die Seite liest sie über Spaltennummern.
+        Die neueste Spalte muss an beiden Stellen dieselbe Nummer tragen, und
+        die Seite darf keine kennen, die Python nicht schreibt."""
+        from festivalfinder.ausgabe import daten_js
+        m = re.search(r"const SPALTE = \{(.*?)\};", JS["js/daten.js"], re.S)
+        assert m, "daten.js kennt keine SPALTE"
+        nummern = {k: int(v) for k, v in re.findall(r"(\w+):\s*(\d+)", m.group(1))}
+        assert sorted(nummern.values()) == list(range(daten_js.SPALTEN))
+        assert nummern["BESUCHER"] == daten_js.BESUCHER
+        assert nummern["PREIS_START"] == daten_js.PREIS_START
 
     def test_die_regeln_reisen_mit(self):
         quelle = (SITE.parent / "festivalfinder" / "ausgabe" / "daten_js.py") \

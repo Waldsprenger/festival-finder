@@ -53,6 +53,10 @@
     return {
       ohnePreis: zahl(F.reduce((n, r) => n + (r[SPALTE.EUR] === null ? 1 : 0), 0)),
       ohneGenre: zahl(F.reduce((n, r) => n + ((r[SPALTE.GENRES] || []).length ? 0 : 1), 0)),
+      ohneGroesse: zahl(F.reduce((n, r) => n + (r[SPALTE.BESUCHER] == null ? 1 : 0), 0)),
+      // Die Grenzen der Größenstufen stehen einmal, in zustand.js
+      klein: zahl(FF.GROESSE.klein),
+      mittel: zahl(FF.GROESSE.mittel),
     };
   }
 
@@ -65,7 +69,7 @@
         wie(el, el.getAttribute(attribut));
       }
     };
-    setzen('data-i18n', (el, k) => { el.textContent = t(k); });
+    setzen('data-i18n', (el, k) => { el.textContent = t(k, zahlen); });
     setzen('data-i18n-html', (el, k) => { el.innerHTML = t(k); });
     setzen('data-i18n-title', (el, k) => { el.title = t(k, zahlen); });
     setzen('data-i18n-ph', (el, k) => { el.placeholder = t(k); });

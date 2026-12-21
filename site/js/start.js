@@ -93,6 +93,52 @@
                                              { maximumFractionDigits: 0 }) + ' €' });
   }
 
+  /* ---------------- Felder nach dem Zustand ----------------
+     Eine gemerkte Suche stellt den Zustand ein, nicht die Felder. Ohne
+     diesen Abgleich stand nach dem Öffnen im Preisfeld die vorige Eingabe,
+     „Ja" war nicht gedrückt, und wer „Ändern" wählte, sah einen leeren
+     Schritt, obwohl er filterte. */
+
+  const FILTERFRAGEN = ['entfernung', 'preis', 'groesse', 'bands', 'genre'];
+
+  function formularZeigen() {
+    // Ausgeschrieben als $('…'), damit die Prüfung der Feldnamen sie sieht
+    const feld = (el, wert) => { el.value = wert ?? ''; };
+    const haken = (el, an) => { el.checked = !!an; };
+
+    feld($('home'), state.home ? state.home.label : '');
+    $('home-status').className = state.home ? 'hint ok' : 'hint';
+    $('home-status').textContent = state.home
+      ? t('home.statusActive', { ort: state.home.label }) : '';
+    haken($('date-unknown'), state.zeit.ohneTermin);
+    haken($('show-cancelled'), state.zeit.abgesagte);
+    feld($('km-bis'), state.entfernung.bis);
+    haken($('geo-unknown'), state.entfernung.ohneKoordinate);
+    feld($('preis-bis'), state.preis.bis);
+    feld($('preis-waehrung'), state.preis.waehrung);
+    haken($('price-unknown'), state.preis.ohnePreis);
+    for (const box of document.querySelectorAll('#groessen input')) {
+      box.checked = state.groesse.stufen.includes(box.value);
+    }
+    haken($('size-unknown'), state.groesse.ohneAngabe);
+    haken($('genre-unknown'), state.genre.ohneGenre);
+
+    // Ja oder Nein — und ob der Inhalt dazu offen ist, wie nach einem Klick
+    for (const name of FILTERFRAGEN) {
+      const an = !!state[name].an;
+      document.getElementById(name + '-inhalt').hidden = !an;
+      for (const btn of document.querySelectorAll(`[data-wahl="${name}"]`)) {
+        btn.setAttribute('aria-pressed', String((btn.dataset.wert === 'ja') === an));
+      }
+    }
+    preisHinweis();
+    datumsHinweis(false);
+    FF.bandauswahlZeichnen();
+    FF.genresZeichnen();
+  }
+
+  Object.assign(FF, { formularZeigen });
+
   /* ---------------- Karte ----------------
      Sie kommt erst auf Wunsch: Sie zeigt das Ergebnis, nicht die Frage — und
      ein Canvas, das niemand ansieht, würde bei jeder Änderung mitgezeichnet.
@@ -286,7 +332,19 @@
       state.preis.ohnePreis = e.target.checked; FF.zeichnen();
     });
 
-    // --- Schritt 5: Bands
+    // --- Schritt 5: Größe. Die Stufen in der Reihenfolge der Seite.
+    const groessen = document.querySelectorAll('#groessen input');
+    for (const box of groessen) {
+      box.addEventListener('change', () => {
+        state.groesse.stufen = [...groessen].filter((b) => b.checked).map((b) => b.value);
+        FF.zeichnen();
+      });
+    }
+    $('size-unknown').addEventListener('change', (e) => {
+      state.groesse.ohneAngabe = e.target.checked; FF.zeichnen();
+    });
+
+    // --- Schritt 6: Bands
     let sucheTimer = null;
     $('band-search').addEventListener('input', () => {
       clearTimeout(sucheTimer);
@@ -297,7 +355,7 @@
       FF.bandauswahlZeichnen(); FF.bandtrefferZeichnen(); FF.zeichnen();
     });
 
-    // --- Schritt 6: Genre
+    // --- Schritt 7: Genre
     $('clear-genres').addEventListener('click', () => {
       state.genre.auswahl.clear(); FF.genresZeichnen(); FF.zeichnen();
     });

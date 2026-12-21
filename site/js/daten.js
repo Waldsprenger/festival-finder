@@ -38,11 +38,13 @@ window.FF = window.FF || {};
   }
 
   /* Spaltennummern einer Festivalzeile — dieselbe Reihenfolge steht in
-     festivalfinder/ausgabe/daten_js.py. */
+     festivalfinder/ausgabe/daten_js.py. Neue Spalten nur hinten: Neuer Code
+     kann auf Daten vom letzten Lauf treffen, und dort fehlt die Spalte — sie
+     heißt dann „keine Angabe" (`== null`). */
   const SPALTE = {
     NAME: 0, VON: 1, BIS: 2, STADT: 3, LAND: 4, ORT: 5,
     EUR: 6, PREIS: 7, WEB: 8, LAT: 9, LON: 10, LINEUP: 11,
-    HINWEIS: 12, ABGESAGT: 13, GENRES: 14, PREIS_START: 15,
+    HINWEIS: 12, ABGESAGT: 13, GENRES: 14, PREIS_START: 15, BESUCHER: 16,
   };
 
   const F = D.festivals;
