@@ -33,7 +33,9 @@
   function lesen() {
     try {
       const listen = JSON.parse(localStorage.getItem(SPEICHER) || '[]');
-      return Array.isArray(listen) ? listen : [];
+      // Was die Seite schreibt, hat immer einen Namen; anderes ist Schrott
+      return Array.isArray(listen)
+        ? listen.filter((l) => l && typeof l === 'object' && typeof l.name === 'string') : [];
     } catch (_) {
       return [];
     }
@@ -83,44 +85,75 @@
     };
   }
 
+  /* Ein geteilter Link kann von Hand gebaut sein und an jeder Stelle etwas
+     anderes tragen als das, was `einpacken` schreibt. Was nicht passt, gilt
+     als nicht angegeben — sonst stürzte die Seite beim Öffnen ab, und weil
+     die Suche dann schon gemerkt ist, bei jedem Besuch wieder. Geprüft wird
+     die Art, bevor ein Wert irgendwo hineingeht: Schon `KURSE[wert]` macht
+     aus einem Objekt einen Text und kann dabei scheitern. */
+  const teil = (x) => (x && typeof x === 'object' && !Array.isArray(x) ? x : {});
+  const alsListe = (x) => (Array.isArray(x) ? x : []);
+  const text = (x) => (typeof x === 'string' ? x : '');
+  /** Ein Tag, den es gibt — „2027-02-30" zeigte das Datumsfeld leer an,
+      während er filterte. */
+  const gueltigerTag = (x) => {
+    if (typeof x !== 'string' || !/^\d{4}-\d\d-\d\d$/.test(x)) return '';
+    const d = new Date(x + 'T00:00:00Z');
+    return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === x ? x : '';
+  };
+  const grenze = (x) => (typeof x === 'number' && Number.isFinite(x) && x >= 0 ? x : null);
+  /** Koordinaten auf der Erde. Ein Längengrad von 1e300 hielt die Karte in
+      einer Schleife fest, die ihn auf ±180° zurückrechnet. */
+  const grad = (x, hoechstens) => (typeof x === 'number' && Math.abs(x) <= hoechstens);
+
   /** Ein gemerkter Filter in der Form, die `FF.PRUEFUNG` erwartet.
 
       Namen, die es nicht mehr gibt, fallen weg: Eine Band kann aus allen
       Quellen verschwinden. Bliebe ihre Nummer `undefined` stehen, träfe die
       Prüfung nie zu, und die Suche wäre stumm, ohne dass jemand sähe, warum. */
-  function auspacken(f) {
+  function auspacken(roh) {
+    const f = teil(roh);
+    const ort = teil(f.home), z = teil(f.zeit), e = teil(f.entfernung), p = teil(f.preis);
+    const g = teil(f.groesse), b = teil(f.bands), ge = teil(f.genre);
+
     const auswahl = new Map();
-    for (const [name, gewicht] of (f.bands && f.bands.namen) || []) {
-      const nr = bandNr.get(name);
-      if (nr !== undefined) auswahl.set(nr, gewicht || 1);
+    for (const paar of alsListe(b.namen)) {
+      const nr = Array.isArray(paar) ? bandNr.get(paar[0]) : undefined;
+      if (nr !== undefined) auswahl.set(nr, paar[1] === 2 ? 2 : 1);
     }
     const genres = new Set();
-    for (const key of (f.genre && f.genre.keys) || []) {
+    for (const key of alsListe(ge.keys)) {
       const nr = genreNr.get(key);
       if (nr !== undefined) genres.add(nr);
     }
+    const stufen = alsListe(g.stufen);
+
     // Eine Suche, die in die Zukunft reicht, beginnt heute. Sonst zeigte sie
     // Monate nach dem Merken alles, was seither vorbei ist — der Bestand führt
     // Vergangenes 500 Tage lang. Liegt der ganze Zeitraum zurück, war das
     // Absicht und bleibt so.
-    const zeit = { von: '', bis: '', ohneTermin: false, abgesagte: false, ...f.zeit };
+    const zeit = { von: gueltigerTag(z.von), bis: gueltigerTag(z.bis),
+                   ohneTermin: !!z.ohneTermin, abgesagte: !!z.abgesagte };
     const heute = FF.heute();
     if (zeit.von && zeit.von < heute && !(zeit.bis && zeit.bis < heute)) zeit.von = heute;
     return {
-      home: f.home || null,
+      home: grad(ort.lat, 90) && grad(ort.lon, 180)
+        ? { lat: ort.lat, lon: ort.lon, land: text(ort.land) || undefined,
+            label: text(ort.label) || `${ort.lat.toFixed(3)}, ${ort.lon.toFixed(3)}` }
+        : null,
       zeit,
-      entfernung: { an: false, bis: null, ohneKoordinate: false,
-                    ...f.entfernung },
-      preis: { an: false, bis: null, waehrung: 'EUR', ohnePreis: true,
-               ...f.preis },
-      // Suchen von vor dem Größenfilter haben keinen: dann gilt jede Größe
-      groesse: { an: !!(f.groesse && f.groesse.an),
-                 stufen: ((f.groesse && f.groesse.stufen) || [])
-                   .filter((k) => FF.GROESSEN.includes(k)),
-                 ohneAngabe: !(f.groesse && f.groesse.ohneAngabe === false) },
-      bands: { an: !!(f.bands && f.bands.an), auswahl },
-      genre: { an: !!(f.genre && f.genre.an), auswahl: genres,
-               ohneGenre: !!(f.genre && f.genre.ohneGenre) },
+      entfernung: { an: !!e.an, bis: grenze(e.bis), ohneKoordinate: !!e.ohneKoordinate },
+      // Eine Währung ohne Kurs wäre eine Grenze ohne Bedeutung
+      preis: { an: !!p.an, bis: grenze(p.bis),
+               waehrung: Object.prototype.hasOwnProperty.call(FF.KURSE, text(p.waehrung))
+                 ? p.waehrung : 'EUR',
+               ohnePreis: p.ohnePreis !== false },
+      // Suchen von vor dem Größenfilter haben keinen: dann gilt jede Größe.
+      // Die Stufen in der Reihenfolge der Seite, jede einmal.
+      groesse: { an: !!g.an, stufen: FF.GROESSEN.filter((k) => stufen.includes(k)),
+                 ohneAngabe: g.ohneAngabe !== false },
+      bands: { an: !!b.an, auswahl },
+      genre: { an: !!ge.an, auswahl: genres, ohneGenre: !!ge.ohneGenre },
     };
   }
 
@@ -137,10 +170,6 @@
     state.genre.an = f.genre.an;
     state.genre.auswahl = f.genre.auswahl;
     state.genre.ohneGenre = f.genre.ohneGenre;
-    // Die Datumsfelder zeigen, was jetzt gilt, auch wenn der Beginn auf heute
-    // gerückt ist.
-    if ($('from')) $('from').value = state.zeit.von || '';
-    if ($('to')) $('to').value = state.zeit.bis || '';
     // Alles beantwortet: Wer eine gemerkte Suche öffnet, will das Ergebnis
     // sehen und nicht sieben Fragen noch einmal durchklicken.
     for (const schritt of FF.KETTE) state.antwort[schritt] = true;
@@ -161,7 +190,7 @@
     if (!treffer) return null;
     try {
       const kern = FF.auspacken(treffer[1]);
-      if (!kern || !kern.f) return null;
+      if (!kern || !kern.f || typeof kern.f !== 'object' || Array.isArray(kern.f)) return null;
       return { name: String(kern.n || '').slice(0, 60) || t('lists.shared'),
                filter: kern.f, gesehen: FF.heute() };
     } catch (_) {
@@ -351,7 +380,10 @@
 
     let gesamt = 0;
     for (const l of listen) {
-      const neu = treffer(l);
+      // Eine beschädigte Suche reißt die übrigen nicht mit und lässt sich
+      // weiter löschen
+      let neu = [];
+      try { neu = treffer(l); } catch (_) { /* dann ohne Neuigkeiten */ }
       gesamt += neu.length;
       ziel.append(eintragZeichnen(l, neu));
     }

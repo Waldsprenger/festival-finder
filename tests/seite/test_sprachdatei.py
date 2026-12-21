@@ -10,7 +10,7 @@ durchgeht, geht auch dort nicht durch.
 import html
 import re
 
-from festivalfinder.pfade import SITE
+from festivalfinder.pfade import BASE, SITE
 
 JS = SITE / "js"
 I18N = (JS / "i18n.js").read_text(encoding="utf-8")
@@ -187,3 +187,19 @@ def test_keine_verwaisten_texte():
                       # t('genre.' + key) und t('sort.' + key) sind Familien
                       and not re.match(r"^(genre|sort)\.", k))
     assert not verwaist, f"nirgends verwendet: {verwaist}"
+
+
+def test_das_readme_nennt_die_zahl_der_schluessel():
+    """Wer übersetzt, plant nach dieser Zahl.
+
+    Das README nannte 248 Schlüssel, als es längst 299 waren: Mit jeder neuen
+    Funktion kamen Texte dazu, die Zahl blieb stehen.
+    """
+    readme = (BASE / "README.md").read_text(encoding="utf-8")
+    zahl = len(texte())
+    genau = re.search(r"\(site/js/i18n\.js\), ([\d.]+) Schlüssel", readme)
+    assert genau, "das README nennt die Zahl der Schlüssel nicht mehr"
+    assert int(genau.group(1).replace(".", "")) == zahl
+    rund = re.search(r"`site/js/i18n\.js` \| rund ([\d.]+) Texte", readme)
+    assert rund, "die Modultabelle nennt die Zahl der Texte nicht mehr"
+    assert abs(int(rund.group(1).replace(".", "")) - zahl) <= zahl // 10

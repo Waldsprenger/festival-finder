@@ -10,41 +10,63 @@
   const { $, t, zahl, state } = FF;
   const heute = FF.heute();
 
-  /* ---------------- Schritt 1: Ort ---------------- */
+  /* ---------------- Schritt 1: Ort ----------------
+     Was unter dem Ortsfeld steht, wird als Schlüssel samt Werten gemerkt,
+     nicht als Text: Ein Sprachwechsel setzt alle Texte der Seite zurück, und
+     danach stand hier wieder die Bitte, einen Ort einzugeben — grün, obwohl
+     längst einer gewählt war. */
+
+  let ortMeldung = { klasse: 'hint', teile: [['home.statusStart']] };
+
+  function ortStatusZeigen() {
+    const el = $('home-status');
+    el.className = ortMeldung.klasse;
+    el.textContent = ortMeldung.teile.map(([schluessel, werte]) => t(schluessel, werte)).join('');
+  }
+
+  function ortStatus(klasse, ...teile) {
+    ortMeldung = { klasse, teile };
+    ortStatusZeigen();
+  }
+
+  /** Ohne Wohnort misst keine Entfernung — das steht beim Umkreis, sobald
+      dort eine Grenze steht. */
+  function kmHinweis() {
+    const el = $('km-hint');
+    el.className = 'hint';
+    el.textContent = state.home || state.entfernung.bis === null ? '' : t('s3.needHome');
+  }
 
   async function ortSetzen() {
-    const status = $('home-status');
     const eingabe = $('home').value;
     if (!eingabe.trim()) {
-      status.className = 'hint err';
-      status.textContent = t('home.statusStart');
+      ortStatus('hint err', ['home.statusStart']);
       return;
     }
-    status.className = 'hint';
-    status.textContent = t('home.statusSearching');
+    ortStatus('hint', ['home.statusSearching']);
 
     const treffer = await FF.wohnortSuchen(eingabe);
     if (!treffer || treffer.notFound) {
       state.home = null;
-      status.className = 'hint err';
-      status.textContent = treffer && treffer.notFound
-        ? t('home.statusPlzUnknown', { code: treffer.notFound })
-        : t('home.statusNotFound');
+      ortStatus('hint err', treffer && treffer.notFound
+        ? ['home.statusPlzUnknown', { code: treffer.notFound }]
+        : ['home.statusNotFound']);
+      kmHinweis();
       FF.zeichnen();
       return;
     }
 
     state.home = treffer;
-    status.className = 'hint ok';
-    status.textContent = t('home.statusActive', { ort: treffer.label })
-      + (treffer.ambiguous
-          ? t('home.ambiguousPlz', {
-              laender: treffer.ambiguous.join(', '),
-              beispiel: `${eingabe.trim().split(/\s+/)[0]} ${treffer.ambiguous[0]}`,
-            })
-          : '')
-      + (treffer.ambiguousName
-          ? t('home.ambiguousName', { n: treffer.ambiguousName }) : '');
+    const teile = [['home.statusActive', { ort: treffer.label }]];
+    if (treffer.ambiguous) {
+      teile.push(['home.ambiguousPlz', {
+        laender: treffer.ambiguous.join(', '),
+        beispiel: `${eingabe.trim().split(/\s+/)[0]} ${treffer.ambiguous[0]}`,
+      }]);
+    }
+    if (treffer.ambiguousName) teile.push(['home.ambiguousName', { n: treffer.ambiguousName }]);
+    ortStatus('hint ok', ...teile);
+    kmHinweis();
 
     // Die Währung folgt dem Wohnort, solange niemand selbst gewählt hat.
     if (!state.preis.gewaehlt) {
@@ -107,9 +129,17 @@
     const haken = (el, an) => { el.checked = !!an; };
 
     feld($('home'), state.home ? state.home.label : '');
-    $('home-status').className = state.home ? 'hint ok' : 'hint';
-    $('home-status').textContent = state.home
-      ? t('home.statusActive', { ort: state.home.label }) : '';
+    if (state.home) ortStatus('hint ok', ['home.statusActive', { ort: state.home.label }]);
+    else ortStatus('hint', ['home.statusStart']);
+    // Die Datumsfelder zeigen, was jetzt gilt, auch wenn der Beginn auf heute
+    // gerückt ist — und begrenzen einander wie nach einer Eingabe. Nur dass
+    // eine gemerkte Suche vor dem Anfang des Bestands liegen kann: Dann bleibt
+    // der Anfang die Untergrenze, sonst böte ein Kalender keinen Tag mehr an.
+    const z = state.zeit;
+    feld($('from'), z.von);
+    feld($('to'), z.bis);
+    $('from').max = z.bis && !(z.minDate && z.bis < z.minDate) ? z.bis : '';
+    $('to').min = (z.von && !(z.minDate && z.von < z.minDate) ? z.von : z.minDate) || '';
     haken($('date-unknown'), state.zeit.ohneTermin);
     haken($('show-cancelled'), state.zeit.abgesagte);
     feld($('km-bis'), state.entfernung.bis);
@@ -131,9 +161,14 @@
         btn.setAttribute('aria-pressed', String((btn.dataset.wert === 'ja') === an));
       }
     }
+    kmHinweis();
     preisHinweis();
     datumsHinweis(false);
+    // Die Bandtreffer auch: Ihre Zahlen gelten dem Zeitraum, und ihre Knöpfe
+    // zeigen, wer schon gewählt ist. Das Neuzeichnen danach übersieht den
+    // neuen Zeitraum, weil die Genres hier schon neu gezählt haben.
     FF.bandauswahlZeichnen();
+    FF.bandtrefferZeichnen();
     FF.genresZeichnen();
   }
 
@@ -249,8 +284,8 @@
     $('home').addEventListener('keydown', (e) => { if (e.key === 'Enter') ortSetzen(); });
     $('ort-skip').addEventListener('click', () => {
       state.home = null;
-      $('home-status').className = 'hint';
-      $('home-status').textContent = t('s1.sumNone');
+      ortStatus('hint', ['s1.sumNone']);
+      kmHinweis();
       FF.beantworten('ort');
     });
 
@@ -305,9 +340,7 @@
     // --- Schritt 3: Entfernung
     const kmLesen = () => {
       state.entfernung.bis = feldZahl($('km-bis'));
-      const el = $('km-hint');
-      el.className = 'hint';
-      el.textContent = state.home ? '' : t('s3.needHome');
+      kmHinweis();
       FF.zeichnen();
     };
     $('km-bis').addEventListener('input', kmLesen);
@@ -372,6 +405,9 @@
 
     // --- Sprache: alles neu zeichnen, was Text aus dem Skript enthält
     FF.auswahlBauen(() => {
+      ortStatusZeigen();
+      kmHinweis();
+      preisHinweis();
       FF.bandtrefferZeichnen();
       FF.bandauswahlZeichnen();
       FF.genresZeichnen();

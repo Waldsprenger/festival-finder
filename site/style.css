@@ -246,7 +246,7 @@ button.small { padding: .3rem .6rem; font-size: .8rem; }
 
 /* ---------- Die Kette ----------
    Eine Frage nach der anderen. Beantwortete Schritte klappen zu einer Zeile
-   zusammen: Sechs offene Panels uebereinander waeren dieselbe lange Seite wie
+   zusammen: Sieben offene Panels uebereinander waeren dieselbe lange Seite wie
    vorher, nur langsamer aufgedeckt. */
 
 .schritt { transition: border-left-color .2s; }
@@ -369,7 +369,7 @@ button.small { padding: .3rem .6rem; font-size: .8rem; }
 }
 
 /* Wie viele Festivals nach diesem Schritt uebrig sind. Ohne diese Zahl
-   klickt man sechs Fragen durch, ohne zu sehen, was sie bewirken. */
+   klickt man sieben Fragen durch, ohne zu sehen, was sie bewirken. */
 .rest {
   margin: 0;
   font-size: .85rem;

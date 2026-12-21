@@ -99,7 +99,7 @@ Der Service Worker und die gebündelte Einzelseite lesen genau diese Liste.
 | `site/index.html` | das Gerüst: sieben Schritte, Ergebnis, Rückmeldung, Fuß |
 | `site/style.css` | Aussehen, inklusive der Regeln fürs Telefon |
 | `site/js/config.js` | einzige Einstellung: Kennung für die Zugriffszählung |
-| `site/js/i18n.js` | rund 250 Texte in dreizehn Sprachen |
+| `site/js/i18n.js` | rund 300 Texte in dreizehn Sprachen |
 | `site/js/daten.js` | `window.DATA`, Spaltennamen, abgeleitete Register, Geodaten nachladen |
 | `site/js/text.js` | `fold` nach den Regeln aus `data/faltung.json`, Formatierung |
 | `site/js/sprache.js` | Übersetzen und Umschalten |
@@ -1076,7 +1076,7 @@ Ortsverzeichnis und
 Postleitzahlen werden auf drei Nachkommastellen gekürzt — 110 Meter genügen für
 einen Wohnort, den ein Umkreisfilter in Kilometern auswertet.
 
-Dazu: dreizehn Sprachen ([js/i18n.js](site/js/i18n.js), 248 Schlüssel), Hilfetexte an
+Dazu: dreizehn Sprachen ([js/i18n.js](site/js/i18n.js), 299 Schlüssel), Hilfetexte an
 jedem Regler, Installation als App mit Offline-Betrieb, Rückmeldung per
 `mailto` und eine Zugriffszählung, die nur startet, wenn in
 [js/config.js](site/js/config.js) eine GoatCounter-Kennung steht **und** die Seite
@@ -1111,10 +1111,21 @@ Der Filter steht darin, base64-verpackt hinter `#l=`. Suchen und Links von
 vor dem Größenfilter gelten für jede Größe.
 
 Beim Öffnen stellt eine gemerkte Suche auch die Felder der Schritte wieder ein
-(`FF.formularZeigen` in `site/js/start.js`). Bis Dezember 2026 übernahm sie
-nur den Zustand: Im Preisfeld stand die vorige Eingabe, „Ja" war nicht
-gedrückt, und wer „Ändern" wählte, sah einen leeren Schritt, obwohl er
+(`FF.formularZeigen` in `site/js/start.js`): Eingaben, Haken, „Ja" oder
+„Nein", die Grenzen der Datumsfelder, die Hinweise darunter und die
+Bandtreffer samt ihren Zahlen für den neuen Zeitraum. Bis Dezember 2026
+übernahm sie nur den Zustand: Im Preisfeld stand die vorige Eingabe, „Ja" war
+nicht gedrückt, und wer „Ändern" wählte, sah einen leeren Schritt, obwohl er
 filterte.
+
+Ein geteilter Link kann von Hand gebaut sein. Was darin nicht die Form hat,
+die die Seite selbst schreibt — eine Liste, wo eine stehen soll, ein Tag, den
+es gibt, eine Zahl, Koordinaten auf der Erde, eine Währung mit Kurs —, gilt
+als nicht angegeben. Früher brachte eine Größenstufe als Text statt als Liste
+die Seite beim Öffnen zum Absturz, und weil die Suche dann schon gemerkt war,
+bei jedem weiteren Besuch; ein Längengrad von 1e300 hielt die Karte in einer
+Endlosschleife fest. Fällt eine gemerkte Suche trotzdem aus, bleiben die
+übrigen stehen, und sie selbst lässt sich löschen.
 
 **Ohne Rückblickgrenze.** Die Seite wird über den Winter oft aufgerufen, weil
 dann die Lineups kommen, und im Frühling kaum. Wer nach vierzig Tagen
@@ -1211,8 +1222,12 @@ vorgeschlagen, bekommt aber welche — gerade dort sucht man Ersatz. Eine
 andere Zeile desselben Festivals ist kein Vorschlag: nicht bei gleichem Namen
 ohne Jahreszahl, und nicht bei gleichem Beginn auf einen Tag, fast gleichem
 Lineup und keinen 50 km Abstand („2000 Trees" und „2000trees" im Lauf vom
-21. Dezember 2026). Rock am Ring und Rock im Park dagegen teilen alles außer
-dem Ort und schlagen einander vor. Im Lauf vom 21. Dezember 2026 bekamen 425
+21. Dezember 2026). Nach denselben Regeln steht unter den Vorschlägen jedes
+Festival nur einmal; sonst belegten zwei Ausgaben eines Festivals zwei Plätze
+oder die Stationen einer Tour alle fünf. Die Regeln wirken weiter: Führen zwei
+Quellen eine Tour unter zwei Schreibweisen, genügt eine gemeinsame Station,
+und alle Stationen beider gelten als ein Festival. Rock am Ring und Rock im Park dagegen
+teilen alles außer dem Ort und schlagen einander vor. Im Lauf vom 21. Dezember 2026 bekamen 425
 der 1.135 kommenden Festivals mit Lineup mindestens einen Vorschlag.
 
 **Die App bekommt dasselbe.** „App installieren" ist der übliche
@@ -1400,7 +1415,7 @@ Mindestabstand, bevor es so weit kommt.
 pip install -r requirements.txt && python -m pytest tests -q
 ```
 
-1.098 Tests in rund 15 Sekunden, ohne Netz und ohne Datenbestand. Sie halten
+1.099 Tests in rund 15 Sekunden, ohne Netz und ohne Datenbestand. Sie halten
 fest, warum die Regeln so aussehen, wie sie aussehen — fast jeder Fall stand
 einmal falsch in den Daten:
 

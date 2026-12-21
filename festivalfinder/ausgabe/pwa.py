@@ -176,7 +176,7 @@ def bauen(versionen: dict[str, str] | None = None) -> dict:
         "name": "Festival Finder — Lineup-Abgleich weltweit",
         "short_name": "Festival Finder",
         "description": "Festivals weltweit finden: Wohnort, Zeitraum, "
-                       "Entfernung, Preis, Bands, Genre.",
+                       "Entfernung, Preis, Größe, Bands, Genre.",
         "start_url": "./index.html",
         "scope": "./",
         "display": "standalone",

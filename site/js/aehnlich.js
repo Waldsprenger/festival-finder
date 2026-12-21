@@ -28,8 +28,8 @@
   const HOECHSTENS = 5;
   //: Gleicher Beginn auf einen Tag genau, fast dasselbe Lineup, keine 50 km
   //: auseinander: dasselbe Festival, zweimal im Bestand („2000 Trees" und
-  //: „2000trees") — kein Vorschlag. Rock am Ring und Rock im Park teilen
-  //: alles außer dem Ort; die bleiben.
+  //: „2000trees") — kein Vorschlag, und unter den Vorschlägen nur einmal.
+  //: Rock am Ring und Rock im Park teilen alles außer dem Ort; die bleiben.
   const GLEICH_WERT = 0.8;
   const GLEICH_KM = 50;
   //: So viele gemeinsame Bands stehen da, die übrigen im Hinweistext
@@ -64,21 +64,66 @@
 
   const tage = (iso) => Date.parse(iso) / 864e5;
 
-  /** Zwei Zeilen für dasselbe Festival? Ohne Koordinaten entscheidet die Stadt. */
-  function dasselbe(a, b, wert) {
-    if (wert < GLEICH_WERT || Math.abs(tage(a[SPALTE.VON]) - tage(b[SPALTE.VON])) > 1) return false;
+  /** Kosinusmaß zweier Lineups, wie oben beschrieben. */
+  function kosinus(a, b) {
+    const [klein, gross] = sets[a].size <= sets[b].size ? [sets[a], sets[b]] : [sets[b], sets[a]];
+    let n = 0;
+    for (const band of klein) if (gross.has(band)) n++;
+    return n / Math.sqrt(sets[a].size * sets[b].size);
+  }
+
+  /** Zwei Zeilen am selben Ort, auf einen Tag genau zur selben Zeit?
+      Ohne Koordinaten entscheidet die Stadt. */
+  function beieinander(a, b) {
+    if (Math.abs(tage(a[SPALTE.VON]) - tage(b[SPALTE.VON])) > 1) return false;
     if (a[SPALTE.LAT] != null && b[SPALTE.LAT] != null) {
       return FF.luftlinie(a[SPALTE.LAT], a[SPALTE.LON], b[SPALTE.LAT], b[SPALTE.LON]) < GLEICH_KM;
     }
     return FF.fold(a[SPALTE.STADT] || '') === FF.fold(b[SPALTE.STADT] || '');
   }
 
+  /** Welche dieser Zeilen gehören zu einem Festival? Zeilen mit gleichem
+      Namensschlüssel, und Zeilen, die beieinander liegen und fast dasselbe
+      Lineup haben — und das weitergereicht: Führen zwei Quellen eine Tour
+      unter zwei Schreibweisen, verbindet eine gemeinsame Station alle
+      Stationen beider. Gibt je Zeile den Schlüssel ihrer Gruppe.
+
+      Verglichen werden nur Zeilen, die auf einen Tag genau zugleich
+      beginnen; die übrigen können nicht dasselbe sein. */
+  function gruppieren(zeilen) {
+    const schluessel = (j) => FF.namensschluessel(F[j][SPALTE.NAME]);
+    const oben = new Map();                 // Schlüssel → Schlüssel, bis zur Wurzel
+    const wurzel = (k) => { while (oben.get(k) !== k) k = oben.get(k); return k; };
+    const nachTag = new Map();              // Tag → Zeilen, die dann beginnen
+    for (const j of zeilen) {
+      const k = schluessel(j);
+      if (!oben.has(k)) oben.set(k, k);
+      const tag = Math.round(tage(F[j][SPALTE.VON]));
+      for (const nachbar of [tag - 1, tag, tag + 1]) {
+        for (const x of nachTag.get(nachbar) || []) {
+          if (!beieinander(F[x], F[j]) || kosinus(x, j) < GLEICH_WERT) continue;
+          const a = wurzel(schluessel(x)), b = wurzel(k);
+          if (a !== b) oben.set(b, a);
+        }
+      }
+      if (!nachTag.has(tag)) nachTag.set(tag, []);
+      nachTag.get(tag).push(j);
+    }
+    return (j) => wurzel(schluessel(j));
+  }
+
   /** Bis zu fünf Vorschläge für die Zeile i, die ähnlichsten zuerst:
-      [{ j: Zeile, wert: Kosinusmaß, gemeinsam: [Bandnummern] }]. */
+      [{ j: Zeile, wert: Kosinusmaß, gemeinsam: [Bandnummern] }].
+
+      Eine andere Zeile desselben Festivals ist kein Vorschlag, und unter den
+      Vorschlägen steht jedes Festival nur einmal. Von mehreren Zeilen eines
+      Festivals — zwei Ausgaben, zwei Quellen, die Stationen einer Tour —
+      bleibt die ähnlichste, bei Gleichstand die frühere; sonst füllte eine
+      Tour mit fünf Stationen alle fünf Plätze. */
   function vorschlaege(i) {
     if (fertig.has(i)) return fertig.get(i);
     const row = F[i];
-    let aus = [];
+    const aus = [];
     if (kommend(row)) {
       if (!verzeichnis) aufbauen();
       const zaehler = new Map();
@@ -88,23 +133,27 @@
         }
       }
       const eigen = sets[i].size;
-      const name = FF.namensschluessel(row[SPALTE.NAME]);
+      const kandidaten = [];
       for (const [j, n] of zaehler) {
         const fremd = sets[j].size;
         if (n < MINDESTENS || n < ANTEIL * Math.min(eigen, fremd)) continue;
-        const wert = n / Math.sqrt(eigen * fremd);
-        // Eine andere Zeile desselben Festivals ist kein Vorschlag
-        if (FF.namensschluessel(F[j][SPALTE.NAME]) === name || dasselbe(row, F[j], wert)) continue;
-        aus.push({ j, n, wert });
+        kandidaten.push({ j, n, wert: n / Math.sqrt(eigen * fremd) });
       }
-      aus.sort((a, b) => b.wert - a.wert || b.n - a.n ||
-                         (F[a.j][SPALTE.VON] < F[b.j][SPALTE.VON] ? -1 : 1));
-      const ordnung = FF.sammler();
-      aus = aus.slice(0, HOECHSTENS).map(({ j, wert }) => ({
-        j, wert,
-        gemeinsam: [...sets[i]].filter((b) => sets[j].has(b))
-          .sort((a, b) => ordnung.compare(BANDS[a], BANDS[b])),
-      }));
+      const beginn = (j) => F[j][SPALTE.VON];
+      kandidaten.sort((a, b) => b.wert - a.wert || b.n - a.n ||
+        (beginn(a.j) < beginn(b.j) ? -1 : beginn(a.j) > beginn(b.j) ? 1 : a.j - b.j));
+
+      const gruppe = gruppieren([i, ...kandidaten.map((k) => k.j)]);
+      const vergeben = new Set([gruppe(i)]);
+      for (const { j, wert } of kandidaten) {
+        const g = gruppe(j);
+        if (vergeben.has(g)) continue;
+        vergeben.add(g);
+        // Gereiht werden die Namen erst auf der Karte, in der Sprache, die
+        // dann gilt
+        aus.push({ j, wert, gemeinsam: [...sets[i]].filter((b) => sets[j].has(b)) });
+        if (aus.length === HOECHSTENS) break;
+      }
     }
     fertig.set(i, aus);
     return aus;
@@ -133,7 +182,8 @@
     if (km != null && !Number.isNaN(km)) angaben.push(`${zahl(km)} km`);
     text.append(element('div', 'hint', angaben.filter(Boolean).join(' · ')));
 
-    const namen = gemeinsam.map((b) => BANDS[b]);
+    const ordnung = FF.sammler();
+    const namen = gemeinsam.map((b) => BANDS[b]).sort((a, b) => ordnung.compare(a, b));
     const bands = element('div', 'hint', t('similar.shared', {
       n: zahl(namen.length),
       bands: namen.slice(0, NAMEN).join(', ') + (namen.length > NAMEN ? ', …' : ''),
