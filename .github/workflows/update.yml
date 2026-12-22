@@ -118,30 +118,10 @@ jobs:
           key: festival-gedaechtnis-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: festival-gedaechtnis-
 
-      # Einmalig beim Umstieg im Dezember 2026: Der alte Zwischenspeicher hielt
-      # den Stand einzeln unter data/. Dieser Schritt kann weg, sobald ein
-      # Lauf das neue Gedächtnis abgelegt hat.
-      - name: Alten Zwischenspeicher übernehmen
-        if: steps.speicher.outputs.cache-matched-key == ''
-        uses: actions/cache/restore@v6
-        with:
-          path: |
-            cache
-            data/festivals.json
-            data/lauf.json
-            data/geo.json
-            data/gazetteer.json
-            data/plz.json
-            data/verortung.json
-            data/wohnort.json
-            data/quellen_stand.json
-            data/preis_verlauf.json
-            data/bestand_verlauf.json
-            data/welt_grob.json
-            data/welt_fein.json
-          key: festival-cache-${{ github.run_id }}
-          restore-keys: festival-cache-
-
+      # Den alten Zwischenspeicher (festival-cache-…) holt kein Schritt mehr
+      # zurück: Seit dem 14. Dezember 2026 liegt das Gedächtnis, und der alte
+      # trägt noch Daten von festapp, festivalnetworks und jambase, deren
+      # Betreiber gebeten haben, sie zu löschen.
       - name: Gedächtnis auspacken
         run: python -m festivalfinder gedaechtnis auspacken gedaechtnis/gedaechtnis.tar.gz
 
@@ -229,8 +209,13 @@ jobs:
       # hinausging. Falsches kommt so nicht ins Gedächtnis.
       #
       # Ein Lauf ohne Sammeln legt nur ab, wenn es noch kein Gedächtnis gab -
-      # beim Umstieg vom alten Zwischenspeicher. Sonst hätte der Lauf am
-      # Donnerstag bis zum ersten Montag nichts wachzuhalten.
+      # so beim Umstieg im Dezember 2026. Sonst hätte der Lauf am Donnerstag
+      # bis zum ersten Montag nichts wachzuhalten.
+      #
+      # Beim Packen gehen auch die Seiten in cache/, die seit dem 21. Dezember
+      # 2026 kein Lauf anfasste - darunter, was von festapp, festivalnetworks
+      # und jambase übrig sein kann. Das Aufräumen am Ende des Sammelns
+      # erreicht sie nur, wenn der Lauf ganz durchkommt.
       - name: Gedächtnis packen
         if: >-
           always() && (steps.art.outputs.sammeln == 'ja'

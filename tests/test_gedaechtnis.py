@@ -9,12 +9,23 @@ nichts aus dem Archiv außerhalb von `data/` landet.
 import gzip
 import io
 import json
+import os
 import tarfile
+from datetime import datetime, timezone
 
 import pytest
 
 from festivalfinder import cli
-from festivalfinder.werkzeug import gedaechtnis
+from festivalfinder.kern.festival import Festival
+from festivalfinder.netz.abrufer import ZETTEL
+from festivalfinder.werkzeug import gedaechtnis, neuheiten, preisverlauf
+
+
+@pytest.fixture(autouse=True)
+def eigener_seitencache(tmp_path, monkeypatch):
+    """Das Packen räumt den Seitencache — hier nie den echten."""
+    (tmp_path / "cache").mkdir()
+    monkeypatch.setattr(cli, "CACHE", tmp_path / "cache")
 
 
 def schreib(pfad, inhalt):
@@ -122,6 +133,189 @@ class TestAbgeschalteteQuellen:
         assert not laufend & {"festivalflyer", "festapp", "jambase", "festivalnetworks"}
 
 
+def preis(erst, aktuell, seit="2026-09-01", stand="2026-12-21"):
+    return {"erst": erst, "seit": seit, "aktuell": aktuell, "stand": stand}
+
+
+@pytest.fixture
+def spuren(tmp_path):
+    """Verläufe und Bestand nach dem Lauf vom 21. Dezember 2026, dem ersten
+    ohne festapp, festivalnetworks und jambase."""
+    daten = tmp_path / "data"
+    schreib(daten / "preis_verlauf.json", {
+        "nur-bei-festapp": preis("ab EUR 40,00", "ab EUR 40,00", stand="2026-12-14"),
+        "festapp-start": preis("ab EUR 35,80", "VVK 39 €"),
+        "fn-start": preis("ca. 120 €", "VVK 130 €"),
+        "jambase-start": preis("Eintritt frei", "VVK 10 €"),
+        "leere-waehrung": preis("ab 9,90", "VVK 12 €"),
+        "unveraendert": preis("ab EUR 50,00", "ab EUR 50,00"),
+        "andere-schreibweise": preis("VVK ab 35,30 € - Tickets kaufen", "VVK 31 €"),
+        "erst-seit-ihrem-ende": preis("ab EUR 20,00", "ab EUR 25,00", seit="2026-12-21"),
+    })
+    schreib(daten / "bestand_verlauf.json", {
+        "beginn": "2026-08-23", "stand": "2026-12-21", "feste": {
+            "nur-bei-jambase": {"seit": "2026-09-01", "stand": "2026-11-30",
+                                "bands": {"Band A": "2026-09-01"}},
+            "noch-da": {"seit": "2026-09-01", "stand": "2026-12-21",
+                        "bands": {"Band B": "2026-10-05"}}}})
+    schreib(daten / "festivals.json", [
+        {"name": "Stadtpark", "price": "VVK 39 €",
+         "price_start": "ab EUR 35,80", "price_start_seit": "2026-09-01"},
+        {"name": "Zeltspektakel", "price": "VVK 31 €",
+         "price_start": "VVK ab 35,30 € - Tickets kaufen", "price_start_seit": "2026-08-21"},
+        {"name": "Neu beobachtet", "price": "ab EUR 25,00",
+         "price_start": "ab EUR 20,00", "price_start_seit": "2026-12-21"},
+        {"name": "Ohne Startpreis", "price": "", "price_start": "", "price_start_seit": ""}])
+    return daten
+
+
+class TestSpurenTilgen:
+    """Die Verläufe behalten ein verschwundenes Festival zwei Monate und den
+    ersten Preis, solange es besteht. Was davon von den drei Quellen stammen
+    kann, geht — einmal, beim nächsten Packen oder Auspacken."""
+
+    def test_preisverlauf(self, spuren):
+        weg = gedaechtnis.spuren_tilgen(spuren)
+        assert set(lies(spuren / "preis_verlauf.json")) == {
+            "andere-schreibweise", "erst-seit-ihrem-ende"}
+        assert weg["preis_verlauf.json"] == 6
+
+    def test_auch_nach_einer_preisaenderung_findet_es_nichts(self, tmp_path, monkeypatch):
+        """Ein Preis, der am 21. Dezember noch derselbe war, geht gleich mit —
+        nicht erst, wenn er sich ändert und die Seite schon gebaut ist."""
+        daten = tmp_path / "data"
+        monkeypatch.setattr(preisverlauf, "DATEI", daten / "preis_verlauf.json")
+        f = Festival(name="Testival", jahr="2026", stadt="Kiel", preis="ab EUR 50,00")
+        schreib(daten / "preis_verlauf.json",
+                {f.kennung: preis("ab EUR 50,00", "ab EUR 50,00")})
+        assert gedaechtnis.spuren_tilgen(daten) == {"preis_verlauf.json": 1}
+        preisverlauf.verfolgen([f], heute="2026-12-28")
+        teurer = Festival(name="Testival", jahr="2026", stadt="Kiel", preis="ab EUR 55,00")
+        preisverlauf.verfolgen([teurer], heute="2027-01-04")
+        assert (teurer.preis_start, teurer.preis_start_seit) == ("ab EUR 50,00", "2026-12-28")
+        schreib(daten / "festivals.json", [teurer.als_json()])
+        assert gedaechtnis.spuren_tilgen(daten) == {}
+
+    def test_ein_gedaechtnis_von_vorher_beginnt_neu(self, tmp_path, monkeypatch):
+        """Käme ein Gedächtnis von vor dem 21. Dezember zurück, ginge jeder
+        Eintrag — mit dem alten Beginn wäre danach jedes Festival neu."""
+        daten = tmp_path / "data"
+        schreib(daten / "bestand_verlauf.json", {
+            "beginn": "2026-08-23", "stand": "2026-12-14", "feste": {
+                "testival|2026|kiel": {"seit": "2026-09-01", "stand": "2026-12-14",
+                                       "bands": {}},
+                "nur-bei-festapp": {"seit": "2026-10-01", "stand": "2026-12-14",
+                                    "bands": {}}}})
+        assert gedaechtnis.spuren_tilgen(daten) == {"bestand_verlauf.json": 2}
+        assert not (daten / "bestand_verlauf.json").exists()
+        monkeypatch.setattr(neuheiten, "DATEI", daten / "bestand_verlauf.json")
+        zahlen = neuheiten.verfolgen([Festival(name="Testival", jahr="2026", stadt="Kiel")],
+                                     heute="2026-12-28")
+        assert zahlen["festivals"] == 0
+
+    def test_bestandsverlauf_mit_lineup(self, spuren):
+        gedaechtnis.spuren_tilgen(spuren)
+        zustand = lies(spuren / "bestand_verlauf.json")
+        assert set(zustand["feste"]) == {"noch-da"}
+        assert (zustand["beginn"], zustand["stand"]) == ("2026-08-23", "2026-12-21")
+
+    def test_startpreise_im_bestand(self, spuren):
+        gedaechtnis.spuren_tilgen(spuren)
+        start = {d["name"]: (d["price_start"], d["price_start_seit"])
+                 for d in lies(spuren / "festivals.json")}
+        assert start["Stadtpark"] == ("", "")
+        assert start["Zeltspektakel"] == ("VVK ab 35,30 € - Tickets kaufen", "2026-08-21")
+        assert start["Neu beobachtet"] == ("ab EUR 20,00", "2026-12-21")
+        assert lies(spuren / "festivals.json")[0]["price"] == "VVK 39 €"
+
+    def test_beim_zweiten_mal_findet_es_nichts(self, spuren):
+        assert gedaechtnis.spuren_tilgen(spuren) == {
+            "preis_verlauf.json": 6, "bestand_verlauf.json": 1, "festivals.json": 1}
+        vorher = {p.name: p.read_bytes() for p in spuren.iterdir()}
+        assert gedaechtnis.spuren_tilgen(spuren) == {}
+        assert {p.name: p.read_bytes() for p in spuren.iterdir()} == vorher
+
+    def test_ohne_dateien_kein_fehler(self, tmp_path):
+        assert gedaechtnis.spuren_tilgen(tmp_path / "leer") == {}
+
+    def test_ihre_schreibweisen(self):
+        # Ohne Währung so, wie der Fund ihn ablegt: Leerraum zusammengezogen
+        for p in ("ab EUR 35,80", "ab USD 1234,50", "ab None 5,00", "ab 9,90",
+                  "ca. 120 €", "ca. 99.5 €", "Eintritt frei"):
+            assert gedaechtnis.IHR_PREIS.match(p), p
+        for p in ("ab 12,90 Eur", "VVK ab 35,30 € - Tickets kaufen", "VVK 25 € | AK 30 €",
+                  "ab EUR 35", "ab NOK 1.190,00", "Eintritt frei (Spende)", "Pop Punk"):
+            assert not gedaechtnis.IHR_PREIS.match(p), p
+
+    def test_der_befehl_tilgt_beim_auspacken(self, spuren, tmp_path, monkeypatch, capsys):
+        """Auch ohne Archiv: Was da ist, kann aus einem älteren Speicher stammen."""
+        monkeypatch.setattr(gedaechtnis, "DATA", spuren)
+        assert cli.main(["gedaechtnis", "auspacken", str(tmp_path / "fehlt.tar.gz")]) == 0
+        assert "nur-bei-festapp" not in lies(spuren / "preis_verlauf.json")
+        aus = capsys.readouterr().out
+        assert "6 Einträge getilgt" in aus and "1 Startpreis getilgt" in aus
+
+    def test_der_befehl_tilgt_nach_dem_zurueckholen(self, spuren, tmp_path, monkeypatch):
+        datei = tmp_path / "g.tar.gz"
+        gedaechtnis.packen(datei, spuren)
+        hier = tmp_path / "hier"
+        echt = gedaechtnis.auspacken
+        monkeypatch.setattr(gedaechtnis, "DATA", hier)
+        monkeypatch.setattr(gedaechtnis, "auspacken", lambda d: echt(d, hier))
+        assert cli.main(["gedaechtnis", "auspacken", str(datei)]) == 0
+        assert set(lies(hier / "bestand_verlauf.json")["feste"]) == {"noch-da"}
+
+    def test_der_befehl_tilgt_vor_dem_packen(self, spuren, tmp_path, monkeypatch):
+        echt = gedaechtnis.packen
+        monkeypatch.setattr(gedaechtnis, "DATA", spuren)
+        monkeypatch.setattr(gedaechtnis, "packen", lambda d: echt(d, spuren))
+        datei = tmp_path / "g.tar.gz"
+        assert cli.main(["gedaechtnis", "packen", str(datei)]) == 0
+        with tarfile.open(datei, "r:gz") as tar:
+            verlauf = json.loads(tar.extractfile("preis_verlauf.json").read())
+        assert "festapp-start" not in verlauf
+
+    def test_beim_packen_gehen_alte_seiten(self, spuren, tmp_path, monkeypatch, capsys):
+        """Sitemaps und Feeds der drei nennt kein Bestand. Sie gehen, weil seit
+        dem 21. Dezember 2026 kein Lauf sie anfasste; eine bestätigte bleibt."""
+        cache = tmp_path / "cache"
+        alt = seite(cache, "sitemap", VOR_DEM_TAG)
+        geholt = seite(cache, "geholt", AM_TAG)
+        bestaetigt = seite(cache, "bestaetigt", VOR_DEM_TAG, vermerk=AM_TAG)
+        echt = gedaechtnis.packen
+        monkeypatch.setattr(gedaechtnis, "DATA", spuren)
+        monkeypatch.setattr(gedaechtnis, "packen", lambda d: echt(d, spuren))
+        assert cli.main(["gedaechtnis", "packen", str(tmp_path / "g.tar.gz")]) == 0
+        assert (alt.exists(), geholt.exists(), bestaetigt.exists()) == (False, True, True)
+        assert "1 Seite gelöscht, die seit dem 21.12.2026" in capsys.readouterr().out
+
+    def test_beim_auspacken_bleiben_die_seiten(self, spuren, tmp_path, monkeypatch):
+        """Der Lauf, der gleich beginnt, kann eine ältere Seite noch als
+        unverändert bestätigen."""
+        alt = seite(tmp_path / "cache", "liste", VOR_DEM_TAG)
+        monkeypatch.setattr(gedaechtnis, "DATA", spuren)
+        assert cli.main(["gedaechtnis", "auspacken", str(tmp_path / "fehlt.tar.gz")]) == 0
+        assert alt.exists()
+
+
+#: Der letzte Lauf mit den drei Quellen und der erste ohne sie
+VOR_DEM_TAG = datetime(2026, 12, 14, 20, tzinfo=timezone.utc).timestamp()
+AM_TAG = datetime(2026, 12, 21, 11, tzinfo=timezone.utc).timestamp()
+
+
+def seite(cache, name, angefasst, vermerk=None):
+    """Eine Seite im Seitencache, zuletzt angefasst zu `angefasst`, auf Wunsch
+    mit einem Vermerk, den eine Bestätigung zuletzt zu `vermerk` anfasste."""
+    pfad = cache / f"{name}.html.gz"
+    pfad.write_bytes(gzip.compress(b"<html></html>"))
+    os.utime(pfad, (angefasst, angefasst))
+    if vermerk is not None:
+        zettel = cache / f"{name}{ZETTEL}"
+        zettel.write_text("{}", encoding="utf-8")
+        os.utime(zettel, (vermerk, vermerk))
+    return pfad
+
+
 def archiv(pfad, eintraege: dict[str, bytes]):
     with tarfile.open(pfad, "w:gz") as tar:
         for name, roh in eintraege.items():
@@ -153,7 +347,9 @@ class TestVorsicht:
 
 
 class TestBefehl:
-    def test_ohne_gedaechtnis_gilt_was_da_ist(self, tmp_path, capsys):
+    def test_ohne_gedaechtnis_gilt_was_da_ist(self, tmp_path, capsys, monkeypatch):
+        # Der Befehl tilgt auch hier — aber nicht in den echten Daten
+        monkeypatch.setattr(gedaechtnis, "DATA", tmp_path / "data")
         assert cli.main(["gedaechtnis", "auspacken", str(tmp_path / "fehlt.tar.gz")]) == 0
         assert "es gilt, was da ist" in capsys.readouterr().out
 

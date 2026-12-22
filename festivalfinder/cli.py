@@ -12,7 +12,7 @@
     python -m festivalfinder schrift            Schrift neu einbetten
     python -m festivalfinder symbole            App-Symbole neu zeichnen
 
-Für den Lauf auf GitHub:
+Für den Lauf auf GitHub (nicht für zu Hause: das Packen räumt den Seitencache):
 
     python -m festivalfinder gedaechtnis packen|auspacken DATEI
     python -m festivalfinder meldung --status success --ordner meldung
@@ -30,7 +30,7 @@ from . import ausgabe, pruefung, sammeln
 from .bund import lauf
 from .kern.festival import Festival
 from .netz import Abrufer
-from .pfade import BASE, DATA, lies_json, schreib_json, schreib_text
+from .pfade import BASE, CACHE, DATA, lies_json, schreib_json, schreib_text
 from .quellen import alle
 from .werkzeug import (chronik, gazetteer, gedaechtnis, geokodieren, heimlauf, meldung,
                        neuheiten, preisverlauf, schnappschuss, schriften, weltkarte)
@@ -377,12 +377,15 @@ def befehl_gedaechtnis(args) -> int:
         return 2
     was, datei = args.ziel[0], Path(args.ziel[1])
     if was == "packen":
+        _spuren_tilgen()
+        _alte_seiten_tilgen()
         z = gedaechtnis.packen(datei)
         print(f"Gedächtnis gepackt: {len(z['dateien'])} Dateien, Stand {z['stand']}, "
               f"{datei.stat().st_size / 1e6:.1f} MB")
         return 0
     if not datei.is_file():
         print(f"Kein Gedächtnis unter {datei} - es gilt, was da ist.")
+        _spuren_tilgen()
         return 0
     try:
         ergebnis = gedaechtnis.auspacken(datei)
@@ -391,7 +394,40 @@ def befehl_gedaechtnis(args) -> int:
         return 1
     for name, wie in ergebnis.items():
         print(f"  {name:<38} {wie}")
+    _spuren_tilgen()
     return 1 if "unlesbar" in ergebnis.values() else 0
+
+
+def _spuren_tilgen() -> None:
+    """Was noch von festapp, festivalnetworks und jambase stammen kann, geht —
+    in beide Richtungen, wie der Stand ruhender Quellen (werkzeug/gedaechtnis.py)."""
+    for name, anzahl in gedaechtnis.spuren_tilgen().items():
+        was = (("Startpreis", "Startpreise") if name == "festivals.json"
+               else ("Eintrag", "Einträge"))[anzahl != 1]
+        print(f"  {name:<38} {anzahl} {was} getilgt, die von festapp, "
+              f"festivalnetworks oder jambase stammen können")
+
+
+def _alte_seiten_tilgen() -> None:
+    """Vor dem Ablegen: Seiten im Zwischenspeicher, die seit dem ersten Lauf
+    ohne festapp, festivalnetworks und jambase kein Lauf anfasste.
+
+    Ihre Seiten löscht `sammeln` nur, soweit der alte Bestand sie nennt.
+    Sitemaps, Feeds und Seiten ohne Festival erreicht erst das Aufräumen am
+    Ende eines ganzen frischen Laufs; bricht der vorher ab, reisten sie im
+    Zwischenspeicher weiter. Hier gehen sie in jedem Fall, und nur, was jenes
+    Aufräumen ohnehin löschte: Was ein Lauf seitdem holte oder bestätigte, ist
+    jünger. Beim Auspacken nicht — eine Seite von davor kann der Lauf, der
+    gleich beginnt, noch als unverändert bestätigen.
+
+    Nur der Lauf auf GitHub packt. Zu Hause ließe der Befehl vom Seitencache
+    wenig übrig: Dort ist fast alles älter.
+    """
+    weg, mb = Abrufer(cache=CACHE, offline=True).aufraeumen(gedaechtnis.OHNE_DIE_DREI_AB)
+    if weg:
+        tag = date.fromisoformat(gedaechtnis.OHNE_DIE_DREI_SEIT)
+        print(f"  {'cache/':<38} {weg} {'Seite' if weg == 1 else 'Seiten'} gelöscht, "
+              f"die seit dem {tag:%d.%m.%Y} kein Lauf anfasste ({mb:.1f} MB)")
 
 
 def befehl_meldung(args) -> int:

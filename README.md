@@ -221,6 +221,20 @@ seither im Bestand, vor allem Festivals in Frankreich, Spanien und den USA.
 Die Schranke vor dem Veröffentlichen hält das nicht für einen Einbruch (siehe
 „Erst prüfen, dann veröffentlichen").
 
+Auch die Verläufe behalten nichts von ihnen. Festivals, die seit dem Lauf vom
+21. Dezember 2026, dem ersten ohne sie, keine Quelle mehr nennt, gehen samt
+Preis und Lineup, statt die üblichen zwei Monate zu warten; taucht eines davon
+später bei einer laufenden Quelle auf, gilt es als neu. Preise, die zuerst in
+ihrer Schreibweise und vor diesem Tag beobachtet wurden, gehen ebenso. Das
+trifft auch festivalsunited, festivalalarm und festivalabroad, die Preise
+genauso schreiben; dort beginnt die Beobachtung neu, und ein Startpreis in
+Klammern verschwindet. Beides tilgt das Gedächtnis des Laufs beim Packen und
+Auspacken, einmal: Was danach dazukommt, trägt ein späteres Datum. Seiten im
+Zwischenspeicher, die seit dem 21. Dezember kein Lauf mehr geholt oder
+bestätigt hat, darunter Sitemaps und Feeds der drei, gehen beim Packen, auch
+wenn der Lauf vorher abbricht. Den alten Zwischenspeicher vom Dezember, der
+noch Daten der drei trug, holt kein Lauf mehr zurück.
+
 Von Anfang an ruhen die Quellen, die im Dezember 2026 dazukamen und deren
 Bedingungen für jede Nutzung eine vorherige Zustimmung verlangen. Ihre Leser
 sind trotzdem fertig und geprüft; bis ein Betreiber zustimmt, bekommt seine
@@ -1305,6 +1319,11 @@ Projekts, auch über neuere:
   nicht schlagen.
 * Aus dem Archiv kommt nur, was nach `data/` gehört, und nur, was sich lesen
   lässt. Eine halbe Datei bleibt draußen.
+* Was noch von festapp, festivalnetworks oder jambase stammen kann, geht beim
+  Auspacken wie beim Packen (`spuren_tilgen`, siehe „Die Quellen"). Beim Packen
+  gehen auch die Seiten, die seit dem 21. Dezember 2026 kein Lauf anfasste —
+  darum gehört `gedaechtnis packen` auf GitHub und nicht nach Hause, wo fast
+  der ganze Seitencache älter ist.
 
 GitHub löscht, was im Zwischenspeicher sieben Tage lang niemand angefasst hat.
 Bei einem Lauf je Woche wäre das zu knapp; deshalb holt ihn donnerstags ein
@@ -1416,7 +1435,7 @@ Mindestabstand, bevor es so weit kommt.
 pip install -r requirements.txt && python -m pytest tests -q
 ```
 
-1.099 Tests in rund 15 Sekunden, ohne Netz und ohne Datenbestand. Sie halten
+1.112 Tests in rund 15 Sekunden, ohne Netz und ohne Datenbestand. Sie halten
 fest, warum die Regeln so aussehen, wie sie aussehen — fast jeder Fall stand
 einmal falsch in den Daten:
 
@@ -1447,7 +1466,7 @@ einmal falsch in den Daten:
 | `tests/test_pruefung.py` | Selbstprüfung, Einbruchsmeldung, Schranke vor dem Veröffentlichen |
 | `tests/test_werkzeug.py` | Preisgeschichte und der Stand je Quelle |
 | `tests/test_heimlauf.py` | der wöchentliche Heimlauf: Takt bis zum Samstag, Ruhe nach einer Absage, nur der Stand wird veröffentlicht, die Aufgabe |
-| `tests/test_gedaechtnis.py` | das Gedächtnis des Serverlaufs: der neuere Stand gewinnt, nichts landet außerhalb von `data/` |
+| `tests/test_gedaechtnis.py` | das Gedächtnis des Serverlaufs: der neuere Stand gewinnt, nichts landet außerhalb von `data/`, was von den drei entfernten Quellen stammen kann, geht |
 | `tests/test_meldung.py` | ein Issue je Problemlage: öffnen, kommentieren, schließen |
 | `tests/test_neuheiten.py` | seit wann wir was kennen — und wann das schweigt |
 | `tests/test_chronik.py` | genau eine Zeile je Monat, auch nach einer Pause |

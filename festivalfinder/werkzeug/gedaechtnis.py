@@ -20,6 +20,10 @@ auch über neuere. Jetzt reisen sie gepackt, und beim Auspacken gilt:
 * Den Stand einer Quelle, die **ruht oder entfernt** ist, nimmt das Gedächtnis
   weder auf noch gibt es ihn heraus: Ihre Daten sollen gehen, auch die alten.
   Im Dezember 2026 baten drei Betreiber darum.
+* Was **Verläufe und Bestand** noch von diesen dreien tragen können, tilgt
+  `spuren_tilgen` beim Packen und beim Auspacken; Seiten im Zwischenspeicher,
+  die seitdem kein Lauf mehr anfasste, gehen beim Packen (beides über
+  `python -m festivalfinder gedaechtnis`).
 
 Ausgepackt wird nur, was hierher gehört, nur, was sich lesen lässt, und nie
 über einen Pfad aus dem Archiv: Ein Eintrag „../.github/workflows/x.yml" bliebe
@@ -50,6 +54,19 @@ DATEIEN = ("festivals.json", "lauf.json", "datenstand.json", "quellen_stand.json
 SCHNAPPSCHUSS = re.compile(r"^schnappschuss/[a-z0-9]+\.json\.gz$")
 #: Das Inhaltsverzeichnis: im Archiv und, nach dem Packen, neben den Daten
 VERZEICHNIS = "gedaechtnis.json"
+#: Der erste Lauf ohne festapp, festivalnetworks und jambase, deren Betreiber
+#: im Dezember 2026 baten, ihre Daten zu löschen
+OHNE_DIE_DREI_SEIT = "2026-12-21"
+#: Derselbe Tag als Zeitpunkt (0 Uhr UTC), für die Seiten im Zwischenspeicher:
+#: Was ein Lauf seitdem holte oder bestätigte, ist jünger; die letzten Seiten
+#: der drei kamen am 14. Dezember
+OHNE_DIE_DREI_AB = datetime.fromisoformat(OHNE_DIE_DREI_SEIT).replace(
+    tzinfo=timezone.utc).timestamp()
+#: So schrieben die drei einen Preis: „ab EUR 35,80" (festapp; ohne Währung
+#: „ab 35,80", wie ihn der Fund ablegt), „ca. 120 €" (festivalnetworks),
+#: „Eintritt frei" (jambase). Genauso schreiben festivalsunited und festivalalarm
+#: („ab EUR …") und festivalabroad („Eintritt frei").
+IHR_PREIS = re.compile(r"^(?:ab (?:\S{1,4} | )?\d+,\d\d|ca\. \S+ €|Eintritt frei)$")
 
 
 def _jetzt() -> str:
@@ -176,3 +193,75 @@ def auspacken(datei: Path, daten: Path = DATA,
     if neuer:
         schreib_json(daten / VERZEICHNIS, verzeichnis)
     return was
+
+
+def _vorher(tag) -> bool:
+    """Liegt der Tag vor dem ersten Lauf ohne die drei? Wer keinen hat, auch."""
+    return not isinstance(tag, str) or tag < OHNE_DIE_DREI_SEIT
+
+
+def _ihr_startpreis(preis, seit) -> bool:
+    return isinstance(preis, str) and bool(IHR_PREIS.match(preis)) and _vorher(seit)
+
+
+def spuren_tilgen(daten: Path | None = None) -> dict[str, int]:
+    """Was Verläufe und Bestand noch von festapp, festivalnetworks und jambase
+    tragen können.
+
+    Ihr Stand reist nicht mehr mit, ihre gespeicherten Seiten löscht der Lauf,
+    und der Bestand führt nichts mehr, woran sie beteiligt waren. Die Verläufe
+    aber behalten ein verschwundenes Festival zwei Monate lang und den ersten
+    Preis, solange es besteht. Deshalb gehen:
+
+    * im Preis- und im Bestandsverlauf die Einträge, die seit
+      `OHNE_DIE_DREI_SEIT` kein Lauf mehr gesehen hat — darunter alles, was nur
+      die drei kannten, mit Preis und Lineup. Bleibt vom Bestandsverlauf nichts,
+      geht die Datei ganz, wie bei einem verlorenen Gedächtnis: Mit ihrem alten
+      Beginn hielte der nächste Lauf sonst jedes Festival für neu. So käme es,
+      holte der Lauf ein Gedächtnis von vor diesem Tag zurück.
+    * im Preisverlauf jeder Eintrag, dessen erster Preis ihre Schreibweise hat
+      und vor diesem Tag gesehen wurde, im Bestand ein solcher Startpreis. Das
+      trifft auch festivalsunited, festivalalarm und festivalabroad, die genauso
+      schreiben — welche Quelle den ersten Preis gab, steht nirgends. Ihre
+      Beobachtung beginnt neu; sichtbar wird das nur an Startpreisen, die bis
+      dahin in Klammern standen.
+
+    Hat es einmal gegriffen, findet es nichts mehr: Was ein Lauf danach
+    einträgt, trägt ein späteres Datum. Schreibt nur, was sich ändert; gibt je
+    Datei zurück, wie viele Einträge oder Startpreise gingen.
+    """
+    daten = DATA if daten is None else daten
+    weg: dict[str, int] = {}
+
+    pfad = daten / "preis_verlauf.json"
+    if isinstance(verlauf := lies_json(pfad), dict):
+        bleibt = {k: e for k, e in verlauf.items()
+                  if not isinstance(e, dict) or not (
+                      _vorher(e.get("stand"))
+                      or _ihr_startpreis(e.get("erst"), e.get("seit")))}
+        if len(bleibt) < len(verlauf):
+            schreib_json(pfad, bleibt)
+            weg[pfad.name] = len(verlauf) - len(bleibt)
+
+    pfad = daten / "bestand_verlauf.json"
+    if isinstance(zustand := lies_json(pfad), dict) and isinstance(zustand.get("feste"), dict):
+        feste = zustand["feste"]
+        bleibt = {k: e for k, e in feste.items()
+                  if not isinstance(e, dict) or not _vorher(e.get("stand"))}
+        if feste and not bleibt:
+            pfad.unlink()
+            weg[pfad.name] = len(feste)
+        elif len(bleibt) < len(feste):
+            schreib_json(pfad, {**zustand, "feste": bleibt}, kompakt=True)
+            weg[pfad.name] = len(feste) - len(bleibt)
+
+    pfad = daten / "festivals.json"
+    if isinstance(bestand := lies_json(pfad), list):
+        getroffen = [d for d in bestand if isinstance(d, dict)
+                     and _ihr_startpreis(d.get("price_start"), d.get("price_start_seit"))]
+        for d in getroffen:
+            d["price_start"] = d["price_start_seit"] = ""
+        if getroffen:
+            schreib_json(pfad, bestand)
+            weg[pfad.name] = len(getroffen)
+    return weg
