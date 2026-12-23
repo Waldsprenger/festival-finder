@@ -230,10 +230,11 @@ def befehl_sammeln(args) -> int:
 def befehl_heimlauf(args) -> int:
     """Nur die Quellen, die der Lauf auf GitHub nicht erreicht.
 
-    festivalticker antwortet GitHub-Servern mit 403. Dieser Lauf holt die
-    Quelle von zu Hause und legt ihren Stand in `data/schnappschuss/` ab —
-    mehr nicht: Bestand, Bericht und Seite baut der Serverlauf. Gelingt er
-    nicht, bleibt der alte Stand unangetastet.
+    Dieser Lauf holt sie von zu Hause und legt ihren Stand in
+    `data/schnappschuss/` ab — mehr nicht: Bestand, Bericht und Seite baut der
+    Serverlauf. Gelingt er nicht, bleibt der alte Stand unangetastet. Welche
+    Quellen das sind, steht in `schnappschuss.MITGEBEN`; seit festivalticker
+    angehalten ist, keine.
 
     Fehlercode 1, wenn eine der Quellen nichts geliefert hat, 2, wenn eine
     den Lauf abgewiesen hat (403). Mit `--einrichten` trägt er sich in die
@@ -250,9 +251,12 @@ def befehl_heimlauf(args) -> int:
                   f"(einzurichten mit --einrichten)", file=sys.stderr)
             return 1
         return heimlauf.woechentlich(BASE)
+    quellen = [q for q in alle() if q.name in schnappschuss.MITGEBEN]
+    if not quellen:
+        print("Zurzeit wird keine Quelle von zu Hause geholt")
+        return 0
     netz = _netz(args)
     t0 = time.time()
-    quellen = [q for q in alle() if q.name in schnappschuss.MITGEBEN]
     with heimlauf.wach():
         _funde, ergebnis = sammeln.funde_sammeln(netz, args.since, limit=args.limit,
                                                  quellen=quellen, pruefen=False)

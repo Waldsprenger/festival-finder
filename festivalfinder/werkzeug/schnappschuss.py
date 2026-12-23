@@ -28,10 +28,10 @@ Vier Regeln halten das ehrlich:
   außen aus wie ein frischer; datierte er neu, verstummte die Alterswarnung
   für immer.
 
-Abgelegt wird je Quelle eine Datei in `data/schnappschuss/`. Die von
-festivalticker liegt in der Versionsverwaltung (`MITGEBEN`), weil nur ein Lauf
-von zu Hause sie auffrischen kann; alle übrigen gehören zum Gedächtnis des
-Serverlaufs (`werkzeug/gedaechtnis.py`).
+Abgelegt wird je Quelle eine Datei in `data/schnappschuss/`. Alle gehören zum
+Gedächtnis des Serverlaufs (`werkzeug/gedaechtnis.py`), keine liegt öffentlich
+im Projekt. Bis zum 24. Dezember 2026 war die von festivalticker die Ausnahme
+(`MITGEBEN`), weil nur ein Lauf von zu Hause sie auffrischen konnte.
 """
 
 import gzip
@@ -43,10 +43,12 @@ from ..kern import zeit
 from ..kern.fund import Fund
 from ..pfade import DATA, schreib_bytes
 
-#: Quellen, deren Stand mitversioniert wird. Bewusst kurz: Jeder Eintrag hier
-#: ist eine Quelle, die der Serverlauf nicht erreichen kann und die deshalb ein
-#: Lauf von zu Hause auffrischt (`python -m festivalfinder heimlauf`).
-MITGEBEN = ("festivalticker",)
+#: Quellen, die der Serverlauf nicht erreichen kann und die deshalb ein Lauf
+#: von zu Hause auffrischt (`python -m festivalfinder heimlauf`). Zurzeit
+#: keine: festivalticker ist seit dem 24. Dezember 2026 angehalten, und sein
+#: Betreiber möchte die Daten nicht öffentlich auf GitHub liegen haben. Wer
+#: hier eine einträgt, muss ihren Stand auch in .gitignore ausnehmen.
+MITGEBEN: tuple[str, ...] = ()
 
 ORDNER = DATA / "schnappschuss"
 #: Ab hier ist ein Stand alt genug, um daran zu erinnern

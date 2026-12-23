@@ -25,6 +25,11 @@ class Quelle:
     #: mitläuft. Eine ruhende Quelle bekommt bis auf eine Prüfung im Monat
     #: (`wieder_offen`) keine Anfrage, gilt aber auch nicht als ausgefallen.
     ruht: str = ""
+    #: Warum diese Quelle nicht mehr abgerufen wird, obwohl ihr letzter Stand
+    #: noch zu sehen ist — leer, solange sie gefragt wird. Sie bekommt gar
+    #: keine Anfrage, auch keine nach der robots.txt, und bleibt im Bestand,
+    #: bis ihr Stand zu alt ist.
+    angehalten: str = ""
     #: So viele Tage gilt ihr letzter Stand, bevor sie wieder gefragt wird; 0
     #: heißt: in jedem Lauf. Für Verzeichnisse, die sich kaum ändern und viele
     #: Seiten haben — jeder Abruf dort ist Last ohne Neuigkeit.

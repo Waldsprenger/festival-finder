@@ -13,7 +13,7 @@ from types import SimpleNamespace
 import pytest
 
 from festivalfinder import cli
-from festivalfinder.werkzeug import heimlauf
+from festivalfinder.werkzeug import heimlauf, schnappschuss
 
 MONTAG = date(2026, 12, 14)
 MITTWOCH = date(2026, 12, 16)
@@ -39,6 +39,13 @@ class Git:
 
 
 GEAENDERT = (0, f" M {heimlauf.STAND}\n")
+
+
+@pytest.fixture(autouse=True)
+def in_betrieb(monkeypatch):
+    """Seit dem 24. Dezember 2026 steht der Heimlauf. Was hier geprüft wird,
+    gilt für den Betrieb; dass er steht, prüft `TestAngehalten`."""
+    monkeypatch.setattr(schnappschuss, "MITGEBEN", (heimlauf.QUELLE,))
 
 
 @pytest.fixture
@@ -168,6 +175,28 @@ class TestWoechentlich:
         git = Git(rev_list=[(0, "1\n")])
         assert lauf(kopie, git, heute=MITTWOCH)[0] == heimlauf.OK
         assert git.gerufen("push")
+
+
+class TestAngehalten:
+    @pytest.fixture(autouse=True)
+    def steht(self, in_betrieb, monkeypatch):
+        monkeypatch.setattr(schnappschuss, "MITGEBEN", ())
+
+    @pytest.mark.parametrize("stand", ["2026-11-01", ""])
+    def test_die_aufgabe_zieht_nur_nach(self, kopie, stand):
+        """Auch ohne Datei: Sonst hieße kein Stand „noch nie geholt", und der
+        Lauf finge von vorn an."""
+        git = Git()
+        code, kinder = lauf(kopie, git, heute=SAMSTAG, stand=stand)
+        assert code == heimlauf.OK and kinder == []
+        assert [a[0] for a in git.aufrufe] == ["pull", "rev-list"]
+        assert not (kopie / heimlauf.ZUSTAND).exists()
+
+    def test_von_hand_fragt_er_auch_nichts(self, monkeypatch):
+        """So ruft ihn am ersten Tag noch der alte Code der Aufgabe: Er zieht
+        nach, hält den Lauf für fällig und startet diesen Befehl."""
+        monkeypatch.setattr(cli, "_netz", lambda args: pytest.fail("darf nichts abrufen"))
+        assert cli.main(["heimlauf"]) == heimlauf.OK
 
 
 NS = {"t": "http://schemas.microsoft.com/windows/2004/02/mit/task"}

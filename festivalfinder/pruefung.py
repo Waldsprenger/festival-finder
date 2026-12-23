@@ -197,9 +197,9 @@ def ausbeute(funde: dict[str, int], festivals: int,
     # schlechte Wert ab morgen als normal und die Warnung verstummt, obwohl
     # nichts repariert ist.
     #
-    # Nur bei einem Einbruch. Die Alterswarnung zählt hier nicht: Den Stand von
-    # festivalticker frischt nur ein Lauf von zu Hause auf, sie steht also oft
-    # wochenlang in jedem Lauf. Zählte sie mit, fröre der Maßstab für
+    # Nur bei einem Einbruch. Die Alterswarnung zählt hier nicht: Einen Stand,
+    # den nur ein Lauf von zu Hause auffrischt, trägt sie oft wochenlang
+    # durch jeden Lauf. Zählte sie mit, fröre der Maßstab für
     # immer auf dem höchsten je erreichten Wert ein — und meldete Jahre später
     # einen Einbruch, den es nie gab.
     gemerkt = {name: (vorher.get("quellen", {}).get(name, jetzt)
@@ -214,7 +214,7 @@ def ausbeute(funde: dict[str, int], festivals: int,
 def rueckgriffe(ergebnis) -> list[str]:
     """Wo eine Quelle heute nicht geantwortet hat und frühere Läufe einspringen.
 
-    Für festivalticker ist das der Normalfall (`schnappschuss.MITGEBEN`): Den
+    Für Quellen in `schnappschuss.MITGEBEN` ist das der Normalfall: Ihren
     Stand bringt ein Lauf von zu Hause, und gemeldet wird nur sein Alter. Bei
     jeder anderen Quelle ist es eine Störung — auch wenn die Seite davon
     nichts merkt, weil der Stand von letzter Woche einspringt. Ein paar
@@ -226,7 +226,7 @@ def rueckgriffe(ergebnis) -> list[str]:
     warnungen: list[str] = []
     for name, n in ergebnis.uebernommen.items():
         if name in ergebnis.takt:
-            continue                      # planmäßig nicht gefragt
+            continue                      # planmäßig nicht gefragt oder angehalten
         if name in ergebnis.mitgebracht:
             if name not in schnappschuss.MITGEBEN:
                 warnungen.append(f"{name}: hat nicht geantwortet - eingesprungen "

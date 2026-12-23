@@ -45,7 +45,7 @@ nichts voneinander.
 | `festivalfinder/netz/lesen.py` | Elementbaum, Sitemap, Datenblatt (schema.org) |
 | **`quellen/`** | **eine Datei je Verzeichnis** |
 | `festivalfinder/quellen/basis.py` | was alle Quellen gemeinsam haben |
-| `festivalfinder/quellen/festivalticker.py` | dichteste Abdeckung für Deutschland |
+| `festivalfinder/quellen/festivalticker.py` | dichteste Abdeckung für Deutschland; angehalten seit dem 24. Dezember 2026 |
 | `festivalfinder/quellen/festivalsunited.py` | Lineups, Preise, Datenblatt je Seite |
 | `festivalfinder/quellen/festivalalarm.py` | Spielstätte, Besucherzahl, Preise |
 | `festivalfinder/quellen/festivalhopper.py` | deutschsprachig, Lineups als Verweise |
@@ -81,7 +81,7 @@ nichts voneinander.
 | `festivalfinder/werkzeug/neuheiten.py` | seit wann wir welches Festival und welche Band kennen |
 | `festivalfinder/werkzeug/chronik.py` | ein Strich je Monat: Bestand und Quellenausbeute |
 | `festivalfinder/werkzeug/schnappschuss.py` | der letzte gute Stand jeder Quelle, mit Datum je Datensatz |
-| `festivalfinder/werkzeug/heimlauf.py` | festivalticker einmal die Woche von zu Hause: wann fällig, was veröffentlicht wird |
+| `festivalfinder/werkzeug/heimlauf.py` | festivalticker einmal die Woche von zu Hause: wann fällig, was veröffentlicht wird; steht seit dem 24. Dezember 2026 |
 | `festivalfinder/werkzeug/gedaechtnis.py` | was der Serverlauf dem nächsten mitgibt, gepackt in eine Datei |
 | `festivalfinder/werkzeug/meldung.py` | ein GitHub-Issue, wenn der Lauf Hilfe braucht |
 | **oben** | |
@@ -131,10 +131,10 @@ beautifulsoup4 und pillow selbst mitbringen. Bis zum 16. Dezember 2026 holte
 der Lauf jeden Montag das jeweils Neueste; eine neue Fassung kommt jetzt erst
 in den Lauf, wenn sie dort eingetragen ist und die Tests bestanden hat.
 
-Ein vollständiger Lauf holt rund 26.000 Detailseiten. Alle Quellen sammeln
+Ein vollständiger Lauf holt rund 24.000 Detailseiten. Alle Quellen sammeln
 zugleich, jede in dem Abstand, den ihr Rechner verträgt (siehe „Am 22. August
-2026: zu schnell gefragt"). Die Dauer bestimmt damit festivalticker mit gut
-100 Minuten; nacheinander, wie bis zum 4. Oktober 2026, waren es acht Stunden.
+2026: zu schnell gefragt"). Damit dauert der Lauf so lange wie seine langsamste
+Quelle; nacheinander, wie bis zum 4. Oktober 2026, waren es acht Stunden.
 Jede Seite landet gepackt unter `cache/`, ein zweiter Lauf am selben Tag kommt
 ohne einen einzigen Abruf aus. Einzelne Schritte lassen sich auch getrennt
 starten:
@@ -148,8 +148,7 @@ python -m festivalfinder bauen                # nur die Webseite
 python -m festivalfinder verzeichnis          # Ortsverzeichnis erneuern
 python -m festivalfinder karte                # Kartengrenzen erneuern
 python -m festivalfinder symbole              # App-Symbole neu zeichnen
-python -m festivalfinder heimlauf             # nur festivalticker, Stand ins Projekt
-python -m festivalfinder heimlauf --einrichten  # dasselbe einmal die Woche, von selbst
+python -m festivalfinder heimlauf             # was GitHub nicht erreicht; zurzeit nichts
 python -m festivalfinder alles --frist 240    # nach vier Stunden nichts mehr abrufen
 ```
 
@@ -173,7 +172,7 @@ Doppelklick öffnen.
 | festivalplaner.de | Sitemap, ohne vergangene Ausgaben und Testeinträge; seit Dezember 2026 | 2.667 | – |
 | wannafest.com | `sitemaps/festivals-1.xml` | 2.113 | 1.072 |
 | festivalfinder.eu | Trefferliste der European Festivals Association, geblättert | 2.072 | 413 |
-| festivalticker.de | alle Listenseiten: Jahres-, Monats-, Länder- und Statusarchive | 1.971 | 1.966 |
+| festivalticker.de | alle Listenseiten: Jahres-, Monats-, Länder- und Statusarchive; angehalten seit dem 24. Dezember 2026 | 1.971 | 1.966 |
 | festival-alarm.com | Jahresseiten **und** die Regionsseiten je Land | 935 | 930 |
 | festivalhopper.de | `sitemap-festivals.xml`, Jahrgang steht in der Adresse | 746 | 705 |
 | festivalflyer.com | die Startseite, mehr ist nicht erreichbar; ruht seit Oktober 2026 | 12 | 1 |
@@ -318,14 +317,14 @@ Abschnitts in [quellen/](festivalfinder/quellen/). Drei Beispiele:
 | jambase.com | Seiten laut Bedingungen nicht automatisch lesbar; die Schnittstelle nur, wenn ihre Daten nicht öffentlich herunterzuladen sind — bei einer Seite ohne Server ist jede Angabe in `data.js` herunterladbar. Geklärt wird das mit dem Betreiber |
 
 Die Sperren werden nicht umgangen: Ein Cloudflare-Schutz ist eine Entscheidung
-des Betreibers. Dasselbe gilt für **festivalticker** — mit einer Besonderheit,
-die lange niemand sah: Vom eigenen Rechner antwortet die Seite normal (200),
+des Betreibers. Dasselbe galt für **festivalticker** — mit einer Besonderheit,
+die lange niemand sah: Dem eigenen Rechner antwortete die Seite normal (200),
 dem Lauf auf GitHub-Servern dagegen mit **403 auf jede einzelne
-Listenseite**. Nach fünf Absagen fragt der Lauf dort für den Rest des
+Listenseite**. Nach fünf Absagen fragt der Lauf einen Rechner für den Rest des
 Durchgangs nicht weiter — 213 abgewiesene Anfragen je Lauf sind niemandem
-gedient. Gespeicherte Seiten kommen weiter aus dem Cache. Dass ein 403 von
-festivalticker auch heißen kann „ihr wart zu schnell", zeigte sich erst im
-August am eigenen Rechner (siehe unten).
+gedient. Dass ein 403 von festivalticker auch heißen kann „ihr wart zu
+schnell", zeigte sich erst im August am eigenen Rechner. Seit dem 24. Dezember
+2026 fragt dort gar kein Lauf mehr (beides siehe unten).
 
 ### Weltweit statt nur Europa
 
@@ -390,17 +389,10 @@ Fünf Regeln halten das ehrlich, alle durch Tests festgehalten:
 Auf der Seite steht unter dem Datenstand klein, wann jede Quelle zuletzt
 geantwortet hat (`data/datenstand.json`).
 
-In der Versionsverwaltung liegt nur der Stand von festivalticker, rund 0,6 MB,
-weil nur ein Lauf von zu Hause ihn auffrischen kann:
-
-```bash
-python -m festivalfinder heimlauf
-```
-
-holt nur diese Quelle, mit drei Sekunden Abstand gut 100 Minuten lang, und legt
-ihren Stand ab — mehr nicht; Bestand und Seite baut der Serverlauf. Die Stände
-der übrigen Quellen gehören zum Gedächtnis des Serverlaufs (siehe
-„Veröffentlichen").
+In der Versionsverwaltung liegt keiner dieser Stände: Sie gehören zum
+Gedächtnis des Serverlaufs (siehe „Veröffentlichen"). Bis zum 24. Dezember 2026
+war der von festivalticker die Ausnahme, weil nur ein Lauf von zu Hause ihn
+auffrischen konnte.
 
 festivism wird nur alle vier Wochen gefragt (`takt_tage`): rund 5.700 Seiten,
 die sich kaum ändern. Dazwischen gilt ihr Stand, und das ist keine Störung.
@@ -431,11 +423,11 @@ werden.
 
 Am 3. Oktober 2026 antwortete festivalticker dem eigenen Rechner wieder, und
 der vollständige Lauf vom 4. Oktober holte alle 2.185 Seiten im neuen Abstand,
-ohne eine einzige Absage. Auffrischen kann die abgelegte Datei weiterhin nur
-ein Lauf von zu Hause; der Serverlauf bekommt weiter 403 und liest sie.
+ohne eine einzige Absage. Auffrischen konnte die abgelegte Datei weiterhin nur
+ein Lauf von zu Hause; der Serverlauf bekam weiter 403 und las sie.
 
-Die abgelegte Datei bleibt. Sie ist die letzte Abschrift dessen, was die
-Quelle beantwortet hat: 2.185 Datensätze vom 4. Oktober 2026. Wann diese Daten
+Die abgelegte Datei blieb als letzte Abschrift dessen, was die Quelle
+beantwortet hatte: 2.185 Datensätze vom 4. Oktober 2026. Wann diese Daten
 zu alt sind, um sie noch zu zeigen, war lange eine offene Frage; im Dezember
 2026 fiel die Entscheidung: nach acht Wochen. Der Stand vom 4. Oktober trug
 danach nicht mehr, und die Meldung des Laufs sagt seither, was zu tun ist.
@@ -447,7 +439,10 @@ unter `cache/`, nur beim `--frisch`-Lauf und nur, was seit einer Woche
 niemand angefasst hat. Die Stände liegen unter `data/schnappschuss/`, nicht im
 Cache.
 
-#### Seit Dezember 2026: wieder von selbst, einmal die Woche
+#### Im Dezember 2026: wieder von selbst, einmal die Woche
+
+Dieser Heimlauf steht seit dem 24. Dezember 2026, siehe den nächsten Abschnitt.
+So arbeitete er:
 
 ```bash
 python -m festivalfinder heimlauf --einrichten
@@ -485,6 +480,28 @@ der Heimlauf mehrere Wochen aus, merkt es der Serverlauf: Ab drei Wochen
 steht das Alter des Standes in seiner Meldung. Entfernen lässt sich die
 Aufgabe mit `schtasks /Delete /TN "Festival-Finder Heimlauf" /F`, die Kopie
 danach von Hand.
+
+#### Am 24. Dezember 2026: festivalticker angehalten
+
+Auf Wunsch des Betreibers liest kein Lauf die Seiten von festivalticker mehr
+aus. Angeboten ist stattdessen eine Schnittstelle
+([api.festivalticker.de](https://api.festivalticker.de/)), die auch von
+GitHub aus erreichbar ist; die Daten sollen dabei nicht öffentlich auf GitHub
+liegen. Seitdem gilt:
+
+* **Keine Anfrage mehr**, weder von zu Hause noch vom Serverlauf, auch nicht
+  nach der robots.txt (`angehalten` in
+  [quellen/basis.py](festivalfinder/quellen/basis.py)). Die Aufgabe in Windows
+  startet weiter täglich, zieht den Code nach und hört dort auf.
+* **Zu sehen bleibt der letzte Stand**, der vom 20. Dezember 2026, höchstens
+  acht Wochen lang wie bei jeder Quelle.
+* **Im Projekt liegt nichts mehr davon.** Der Stand reist im Gedächtnis des
+  Serverlaufs, die beiden Testseiten sind gelöscht.
+
+Sobald die Schnittstelle angeschlossen ist, fallen Heimlauf, Aufgabe und der
+Leser der Webseiten weg.
+
+#### festival-alarm: beim Serverlauf
 
 festival-alarm bleibt beim Serverlauf. Am 12. und 13. Dezember 2026 war es von
 GitHub aus nicht erreichbar, im Lauf vom 14. Dezember kamen alle 1.406
@@ -1314,9 +1331,9 @@ Projekts, auch über neuere:
   da ist, oder wenn sie fehlt.
 * Ortskoordinaten werden zusammengelegt; jede fehlende kostet eine Anfrage bei
   Nominatim.
-* Beim Stand je Quelle gewinnt der jüngere. Den von festivalticker bringt ein
-  Lauf von zu Hause ins Projekt — der ältere aus dem Zwischenspeicher darf ihn
-  nicht schlagen.
+* Beim Stand je Quelle gewinnt der jüngere. Den von festivalticker brachte bis
+  zum 24. Dezember 2026 ein Lauf von zu Hause ins Projekt — der ältere aus dem
+  Zwischenspeicher durfte ihn nicht schlagen.
 * Aus dem Archiv kommt nur, was nach `data/` gehört, und nur, was sich lesen
   lässt. Eine halbe Datei bleibt draußen.
 * Was noch von den drei Quellen stammen kann, die im Dezember 2026 herausfielen,
@@ -1414,8 +1431,8 @@ Tabellen weiter, unter `data/`.
 Festivals gesamt, Einbruchsmeldungen, nicht ladbare Seiten je Rechnername und
 die Hinweise der Leser. Er steht dort, weil das Protokoll eines fremden Servers
 niemandem zugänglich ist — und genau dort blieb eine Störung monatelang
-verborgen: **festivalticker liefert beim Lauf auf GitHub-Servern nichts**, vom
-eigenen Rechner aus dagegen 1.966 Festivals. Der Verdacht fällt auf die
+verborgen: **festivalticker lieferte beim Lauf auf GitHub-Servern nichts**, vom
+eigenen Rechner aus dagegen 1.966 Festivals. Der Verdacht fiel auf die
 Rechenzentrums-Adressen; die veröffentlichte Fassung hatte deshalb rund 800
 Festivals weniger als ein Lauf zu Hause, bis der Lauf den Stand von zu Hause
 mitbrachte.
@@ -1435,7 +1452,7 @@ Mindestabstand, bevor es so weit kommt.
 pip install -r requirements.txt && python -m pytest tests -q
 ```
 
-1.112 Tests in rund 15 Sekunden, ohne Netz und ohne Datenbestand. Sie halten
+1.096 Tests in rund 15 Sekunden, ohne Netz und ohne Datenbestand. Sie halten
 fest, warum die Regeln so aussehen, wie sie aussehen — fast jeder Fall stand
 einmal falsch in den Daten:
 
@@ -1450,7 +1467,7 @@ einmal falsch in den Daten:
 | `tests/netz/test_abrufer.py` | Abstand je Rechner; 403, 429 und Netzfehler: was der Lauf daraus macht; Frist, robots.txt |
 | `tests/netz/test_robots.py` | robots.txt nach RFC 9309: Sterne, Dollar, längste Regel, eigene Gruppe |
 | `tests/netz/test_unveraendert.py` | was gleich blieb, bleibt liegen: Stand der Quelle, bedingte Anfrage (304), Frist von vier bis sechs Wochen, Aufräumen |
-| `tests/quellen/test_korpus.py` | alle Leser an 22 echten, eingefrorenen Seiten |
+| `tests/quellen/test_korpus.py` | alle Leser an 20 echten, eingefrorenen Seiten |
 | `tests/quellen/test_eigenheiten.py` | was einzelne Quellen anders machen als alle anderen |
 | `tests/bund/test_stufen.py` | die acht Stufen, jede mit ihrer Sicherung |
 | `tests/bund/test_bandnamen.py` | Kürzel abschalten, ohne dass es abfärbt |
@@ -1465,7 +1482,7 @@ einmal falsch in den Daten:
 | `tests/test_sammeln.py` | der Ablauf des Laufs: alle Quellen zugleich, Parsefehler, Schweigen, Zwischenspeicher, letzter guter Stand, Takt |
 | `tests/test_pruefung.py` | Selbstprüfung, Einbruchsmeldung, Schranke vor dem Veröffentlichen |
 | `tests/test_werkzeug.py` | Preisgeschichte und der Stand je Quelle |
-| `tests/test_heimlauf.py` | der wöchentliche Heimlauf: Takt bis zum Samstag, Ruhe nach einer Absage, nur der Stand wird veröffentlicht, die Aufgabe |
+| `tests/test_heimlauf.py` | der wöchentliche Heimlauf: dass er zurzeit steht, Takt bis zum Samstag, Ruhe nach einer Absage, nur der Stand wird veröffentlicht, die Aufgabe |
 | `tests/test_gedaechtnis.py` | das Gedächtnis des Serverlaufs: der neuere Stand gewinnt, nichts landet außerhalb von `data/`, was von den drei entfernten Quellen stammen kann, geht |
 | `tests/test_meldung.py` | ein Issue je Problemlage: öffnen, kommentieren, schließen |
 | `tests/test_neuheiten.py` | seit wann wir was kennen — und wann das schweigt |
@@ -1480,8 +1497,9 @@ auffallen, bevor er sich in die veröffentlichten Daten schreibt.
 
 **An echten Seiten statt an Schnipseln.** Handgeschriebene Testschnipsel halten
 fest, was gemeint war — nicht, was die Quellen schicken. Genau dort sassen die
-letzten Fehler. In `tests/seiten/` liegen deshalb je Quelle zwei echte Seiten,
-eingefroren und gepackt (zusammen 0,5 MB). Jede wird gelesen und das Ergebnis
+letzten Fehler. In `tests/seiten/` liegen deshalb je Quelle ein bis zwei echte
+Seiten, eingefroren und gepackt (zusammen 0,5 MB); nur von festivalticker, das
+angehalten ist, liegt keine mehr bei. Jede wird gelesen und das Ergebnis
 gegen dieselben Regeln geprüft, die auch der Lauf anlegt; dazu kommt jede Seite
 noch einmal leer, abgeschnitten, ohne Auszeichnung und als bloßer Satz. Ein
 Leser darf dann nichts finden — abstürzen oder etwas erfinden darf er nicht.

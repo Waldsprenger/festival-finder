@@ -1,5 +1,11 @@
 """Der wöchentliche Heimlauf: festivalticker von zu Hause, ohne dass jemand daran denkt.
 
+**Er steht seit dem 24. Dezember 2026.** Der Betreiber bietet statt des
+Auslesens der Seiten eine Schnittstelle an, die auch GitHub erreicht. Die
+Aufgabe startet weiter täglich, zieht den Code nach und hört dort auf, solange
+`schnappschuss.MITGEBEN` keine Quelle nennt. Was folgt, beschreibt, wie er
+arbeitete.
+
 festivalticker antwortet den Servern von GitHub mit 403; seinen Stand frischt
 nur ein Lauf vom eigenen Rechner auf (`python -m festivalfinder heimlauf`,
 siehe README, „Am 22. August 2026: zu schnell gefragt"). Seit Dezember 2026
@@ -210,6 +216,9 @@ def woechentlich(wurzel: Path = BASE, *, git=None, kind=None, heute: date | None
         print(f"Noch nicht veröffentlicht: {vorn.stdout.strip()} Commit(s)")
         schieben(git)
 
+    if QUELLE not in schnappschuss.MITGEBEN:
+        print(f"Angehalten: {QUELLE} wird nicht mehr abgerufen")
+        return OK
     if grund := faellig(stand_von(), zustand_lesen(zustand_pfad), heute):
         print(f"Nicht fällig: {grund}")
         return OK

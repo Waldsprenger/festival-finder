@@ -7,6 +7,12 @@ Einträge; mehr gibt die Seite für vergangene Jahrgänge nicht her.
 Die Listenseiten nennen schon Name, Termin, Ort und Stil — oft vollständiger
 als die Detailseite. Diese Stammdaten merkt sich die Quelle (`self.stamm`) und
 nimmt sie beim Lesen der Detailseite dazu.
+
+Seit dem 24. Dezember 2026 ist die Quelle angehalten: Der Betreiber möchte
+nicht, dass die Seiten ausgelesen werden, und bietet stattdessen eine
+Schnittstelle an (https://api.festivalticker.de/). Bis sie angeschlossen ist,
+zeigt die Seite den Stand vom 20. Dezember. Dieser Leser hier gilt den
+Webseiten und fällt weg, sobald die Schnittstelle liefert.
 """
 
 import re
@@ -95,6 +101,8 @@ class Festivalticker(Quelle):
     name = "festivalticker"
     startseite = FT
     zweck = "dichteste Abdeckung für Deutschland"
+    angehalten = ("der Betreiber bietet statt des Auslesens der Seiten "
+                  "eine Schnittstelle an")
 
     def __init__(self):
         #: Adresse → was die Listenseite über dieses Festival schon wusste

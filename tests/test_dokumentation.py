@@ -63,12 +63,10 @@ def test_keine_verweise_auf_den_alten_aufbau():
     assert not (BASE / "scraper").exists()
 
 
-def test_der_mitgebrachte_stand_liegt_noch_da():
-    """Er ist die letzte Abschrift — ohne ihn fehlen rund 1.900 Festivals.
-
-    Diese Prüfung steht hier, damit ein Aufräumen die Datei nicht mitnimmt:
-    Sie sieht wie ein Zwischenspeicher aus und ist keiner.
-    """
-    stand = BASE / "data" / "schnappschuss" / "festivalticker.json.gz"
-    assert stand.exists(), "der mitgebrachte Stand von festivalticker fehlt"
-    assert stand.stat().st_size > 100_000, "der Stand ist verdächtig klein"
+def test_kein_stand_einer_quelle_wird_veroeffentlicht():
+    """Bis zum 24. Dezember 2026 lag der von festivalticker im Projekt. Sein
+    Betreiber möchte die Daten nicht öffentlich auf GitHub liegen haben; der
+    Stand gehört ins Gedächtnis des Serverlaufs."""
+    regeln = (BASE / ".gitignore").read_text(encoding="utf-8").splitlines()
+    assert "data/schnappschuss/*.json.gz" in regeln
+    assert not [r for r in regeln if r.startswith("!data/schnappschuss")]

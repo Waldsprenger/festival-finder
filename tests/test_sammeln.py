@@ -12,7 +12,7 @@ from datetime import date, timedelta
 
 import pytest
 
-from festivalfinder import sammeln
+from festivalfinder import pruefung, sammeln
 from festivalfinder.kern.fund import fund
 from festivalfinder.quellen import Quelle, alle
 from festivalfinder.werkzeug import chronik, schnappschuss
@@ -257,6 +257,48 @@ class TestTakt:
     def test_festivism_hat_einen_takt(self):
         from festivalfinder.quellen.festivism import Festivism
         assert 0 < Festivism.takt_tage < 28
+
+
+class Angehalten(Andere):
+    """Eine Quelle, deren Seiten nicht mehr gelesen werden sollen."""
+
+    angehalten = "der Betreiber bietet eine Schnittstelle an"
+
+
+class TestAngehalten:
+    def test_ihr_stand_bleibt_zu_sehen_gefragt_wird_sie_nicht(self, ordner):
+        vorrat_anlegen("a", "b", stand=vor_tagen(3))
+        netz = netz_mit(["a", "b"])
+        funde, ergebnis = sammeln.funde_sammeln(netz, 2026, quellen=[Angehalten()])
+        assert netz.gefragt == []
+        assert namen(funde) == ["Fest a", "Fest b"]
+        assert ergebnis.funde == {"wannafest": 2}
+        assert ergebnis.stand == {"wannafest": vor_tagen(3)}
+        # Kein Ausfall, also keine Warnung
+        assert ergebnis.mitgebracht == {} and ergebnis.verfallen == {}
+        assert pruefung.rueckgriffe(ergebnis) == []
+
+    def test_auch_ein_teillauf_und_die_robots_txt_fragen_nicht(self, ordner, monkeypatch):
+        vorrat_anlegen("a", stand=vor_tagen(3))
+        netz = netz_mit(["a"])
+        monkeypatch.setattr(netz, "verbietet",
+                            lambda url: pytest.fail("holte die robots.txt"))
+        funde, _ = sammeln.funde_sammeln(netz, 2026, limit=1, quellen=[Angehalten()])
+        assert netz.gefragt == [] and namen(funde) == ["Fest a"]
+
+    def test_nach_acht_wochen_geht_auch_sie(self, ordner):
+        vorrat_anlegen("a", stand=vor_tagen(schnappschuss.HOECHSTALTER_TAGE + 1))
+        netz = netz_mit(["a"])
+        funde, ergebnis = sammeln.funde_sammeln(netz, 2026, quellen=[Angehalten()])
+        assert funde == [] and netz.gefragt == []
+        assert list(ergebnis.verfallen) == ["wannafest"]
+
+    def test_festivalticker_steht_hier_und_zu_hause(self):
+        """Ein Schalter für den Serverlauf, einer für den Heimlauf: Steht der
+        eine, muss auch der andere stehen."""
+        steht = {q.name for q in alle() if q.angehalten}
+        assert "festivalticker" in steht
+        assert not steht & set(schnappschuss.MITGEBEN)
 
 
 class TestZugleich:

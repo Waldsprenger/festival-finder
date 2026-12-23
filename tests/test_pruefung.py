@@ -7,6 +7,7 @@ import pytest
 from festivalfinder import cli, pruefung
 from festivalfinder.kern.festival import Festival
 from festivalfinder.pfade import schreib_json
+from festivalfinder.werkzeug import schnappschuss
 
 
 def festival(**rest):
@@ -109,8 +110,8 @@ class TestAusbeute:
         assert any("Tage alt" in w for w in warnungen)
 
     def test_ein_alter_stand_friert_den_massstab_nicht_ein(self):
-        """Den Stand von festivalticker frischt nur ein Lauf von zu Hause auf,
-        die Alterswarnung steht also oft wochenlang in jedem Lauf. Zählte sie
+        """Den Stand von festivalticker frischte nur ein Lauf von zu Hause auf,
+        die Alterswarnung stand also oft wochenlang in jedem Lauf. Zählte sie
         als Einbruch, bliebe
         der Maßstab für immer auf dem höchsten je erreichten Wert stehen — und
         meldete Jahre später einen Einbruch, den es nie gab."""
@@ -263,8 +264,9 @@ class TestRueckgriffe:
             mitgebracht={"festivalalarm": "2026-12-07"}))
         assert any("hat nicht geantwortet" in w for w in warnungen)
 
-    def test_festivalticker_bringt_seinen_stand_immer_mit(self):
-        """Den frischt ein Lauf von zu Hause auf — sein Schweigen ist gewollt."""
+    def test_was_von_zu_hause_kommt_darf_schweigen(self, monkeypatch):
+        """Den Stand frischt ein Lauf von zu Hause auf — ihr Schweigen ist gewollt."""
+        monkeypatch.setattr(schnappschuss, "MITGEBEN", ("festivalticker",))
         assert pruefung.rueckgriffe(Ergebnis(
             {"festivalticker": 2000}, {"festivalticker": 2000},
             mitgebracht={"festivalticker": "2026-12-07"})) == []
@@ -280,7 +282,8 @@ class TestVerfallen:
     def eigener_stand(self, tmp_path, monkeypatch):
         monkeypatch.setattr(pruefung, "STAND", tmp_path / "quellen_stand.json")
 
-    def test_ein_verfallener_stand_sagt_was_zu_tun_ist(self):
+    def test_ein_verfallener_stand_sagt_was_zu_tun_ist(self, monkeypatch):
+        monkeypatch.setattr(schnappschuss, "MITGEBEN", ("festivalticker",))
         pruefung.ausbeute({"festivalticker": 2000}, 900)
         warnungen = pruefung.ausbeute({"festivalticker": 0}, 900, {},
                                       {"festivalticker": "2026-10-04"})

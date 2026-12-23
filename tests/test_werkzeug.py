@@ -219,12 +219,3 @@ class TestSchnappschuss:
         assert schnappschuss.alter_in_tagen(date.today().isoformat()) == 0
         assert schnappschuss.alter_in_tagen("2020-01-01") > 200
         assert schnappschuss.alter_in_tagen("neulich") is None
-
-
-def test_der_mitgelieferte_stand_laesst_sich_lesen():
-    """Die Datei im Projekt ist die letzte Abschrift von festivalticker —
-    der Serverlauf kann sie nicht auffrischen, also muss sie lesbar bleiben."""
-    funde, datum = schnappschuss.lesen("festivalticker")
-    assert len(funde) > 1000, "der mitgebrachte Stand fehlt oder ist leer"
-    assert datum, "ohne Datum lässt sich sein Alter nicht beurteilen"
-    assert all(f.quelle == "festivalticker" and f.name for f in funde)

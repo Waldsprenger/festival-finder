@@ -175,15 +175,32 @@ def _eine_quelle(netz: Abrufer, quelle: Quelle, seit: int, limit: int,
     name = quelle.name
     vorrat = schnappschuss.vorrat(name)
 
+    def jung_genug(f: Fund) -> bool:
+        tage = schnappschuss.alter_in_tagen(vorrat.datum(f))
+        return tage is not None and tage <= schnappschuss.HOECHSTALTER_TAGE
+
     def traegt(f: Fund) -> bool:
         """Darf ein Datensatz aus einem früheren Lauf heute noch einspringen?
 
         Nicht, wenn er zu alt ist, wenn es seine Seite nicht mehr gibt (404)
         oder wenn die robots.txt sie heute verbietet.
         """
-        tage = schnappschuss.alter_in_tagen(vorrat.datum(f))
-        return (tage is not None and tage <= schnappschuss.HOECHSTALTER_TAGE
-                and f.url not in netz.verschwunden and not netz.verbietet(f.url))
+        return (jung_genug(f) and f.url not in netz.verschwunden
+                and not netz.verbietet(f.url))
+
+    # Angehalten: Zu sehen ist noch, was schon da ist. Gefragt wird niemand
+    # mehr — auch nicht nach der robots.txt (`verbietet` holte sie) und auch
+    # nicht in einem Teillauf.
+    if quelle.angehalten:
+        behalten = [f for f in vorrat.funde if jung_genug(f)]
+        if behalten:
+            ergebnis.takt[name] = ergebnis.stand[name] = vorrat.stand
+            ergebnis.uebernommen[name] = len(behalten)
+        elif vorrat.funde:
+            ergebnis.verfallen[name] = vorrat.stand
+        zeile(f"  {name} ist angehalten, {quelle.angehalten} - "
+              f"Stand vom {vorrat.stand or '?'} mit {len(behalten)} Datensätzen")
+        return behalten
 
     # Planmäßig nicht gefragt: Ihr Stand gilt noch. Ein Teillauf fragt
     # trotzdem — er ist zum Ausprobieren da.

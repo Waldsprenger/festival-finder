@@ -5,8 +5,10 @@ Quellen tatsächlich schicken — dort saßen die letzten Fehler: eine Bandliste
 die Menüpunkte mitzählte, ein Preis mit zwei Punkten, eine Spielstätte namens
 „Tickets Ticket".
 
-In `tests/seiten/` liegen je Quelle zwei eingefrorene Seiten (gepackt, zusammen
-0,5 MB). Sie ändern sich nicht mehr; ändert sich das Ergebnis, war es der Code.
+In `tests/seiten/` liegen je Quelle eine oder zwei eingefrorene Seiten (gepackt,
+zusammen 0,5 MB). Sie ändern sich nicht mehr; ändert sich das Ergebnis, war es
+der Code. Von einer angehaltenen Quelle liegt keine bei: Ihre Seiten gehören
+nicht in ein öffentliches Projekt.
 """
 
 import gzip
@@ -44,13 +46,16 @@ def gelesen(request):
 
 
 def test_jede_quelle_hat_eine_echte_probe():
-    """Quellen mit Seiten liegen als HTML bei, Sammelquellen als ganze Datei."""
+    """Quellen mit Seiten liegen als HTML bei, Sammelquellen als ganze Datei,
+    angehaltene gar nicht."""
     from festivalfinder.quellen.basis import Quelle
     abgedeckt = {e["quelle"] for e in VERZEICHNIS.values()}
     mit_datei = {n for n, q in LESER.items()
                  if type(q).sammeldatei is not Quelle.sammeldatei}
-    assert abgedeckt | mit_datei == set(LESER), \
-        f"ohne echte Probe: {set(LESER) - abgedeckt - mit_datei}"
+    gefragt = {n for n, q in LESER.items() if not q.angehalten}
+    assert abgedeckt | mit_datei == gefragt, \
+        f"ohne echte Probe: {gefragt - abgedeckt - mit_datei}, " \
+        f"zu viel: {(abgedeckt | mit_datei) - gefragt}"
 
 
 class TestJederFund:
