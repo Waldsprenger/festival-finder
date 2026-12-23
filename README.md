@@ -214,12 +214,12 @@ monatliche Prüfung sieht auf der Startseite nach, ob sie wieder ein kommendes
 Festival mit Land nennt — eine Anfrage.
 
 Im Dezember 2026 fielen drei Quellen ganz heraus, mit Leser, Testseiten und
-Nennung in Fußnote und Impressum: Die Betreiber von **festapp.io** und
-**festivalnetworks.com** haben widersprochen, und **jambase.com** gibt seine
-Daten nur über eine eigene Schnittstelle her. Was nur sie kannten, fehlt
-seither im Bestand, vor allem Festivals in Frankreich, Spanien und den USA.
-Die Schranke vor dem Veröffentlichen hält das nicht für einen Einbruch (siehe
-„Erst prüfen, dann veröffentlichen").
+Nennung in Fußnote und Impressum: Zwei Betreiber haben widersprochen, der
+dritte gibt seine Daten nur über eine eigene Schnittstelle her. Welche es sind,
+steht unten unter „Nicht erfasst". Was nur sie kannten, fehlt seither im
+Bestand, vor allem Festivals in Frankreich, Spanien und den USA. Die Schranke
+vor dem Veröffentlichen hält das nicht für einen Einbruch (siehe „Erst prüfen,
+dann veröffentlichen").
 
 Auch die Verläufe behalten nichts von ihnen. Festivals, die seit dem Lauf vom
 21. Dezember 2026, dem ersten ohne sie, keine Quelle mehr nennt, gehen samt
@@ -1319,11 +1319,11 @@ Projekts, auch über neuere:
   nicht schlagen.
 * Aus dem Archiv kommt nur, was nach `data/` gehört, und nur, was sich lesen
   lässt. Eine halbe Datei bleibt draußen.
-* Was noch von festapp, festivalnetworks oder jambase stammen kann, geht beim
-  Auspacken wie beim Packen (`spuren_tilgen`, siehe „Die Quellen"). Beim Packen
-  gehen auch die Seiten, die seit dem 21. Dezember 2026 kein Lauf anfasste —
-  darum gehört `gedaechtnis packen` auf GitHub und nicht nach Hause, wo fast
-  der ganze Seitencache älter ist.
+* Was noch von den drei Quellen stammen kann, die im Dezember 2026 herausfielen,
+  geht beim Auspacken wie beim Packen (`spuren_tilgen`, siehe „Die Quellen").
+  Beim Packen gehen auch die Seiten, die seit dem 21. Dezember 2026 kein Lauf
+  anfasste — darum gehört `gedaechtnis packen` auf GitHub und nicht nach Hause,
+  wo fast der ganze Seitencache älter ist.
 
 GitHub löscht, was im Zwischenspeicher sieben Tage lang niemand angefasst hat.
 Bei einem Lauf je Woche wäre das zu knapp; deshalb holt ihn donnerstags ein
