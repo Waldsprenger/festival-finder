@@ -90,42 +90,43 @@ def test_kein_versprechen_von_nur_dach():
         "der Abschnitt nennt nur die DACH-Postleitzahlen"
 
 
-def laufende_quellen() -> list[str]:
-    """Die Quellen, die mitlaufen. Eine ruhende muss nicht genannt sein: Die
-    vier, die im Dezember 2026 ruhend dazukamen, haben noch nichts geliefert —
-    sie als Datenquelle zu nennen, bevor ihr Betreiber zugestimmt hat, wäre
-    schlicht falsch."""
+#: Wo die Seite ihre Quellen nennt: Datei und womit der Absatz beginnt
+NENNUNGEN = [("index.html", '<p class="src">Festival- und Lineup-Daten'),
+             ("impressum.html", "<h2>Datenquellen und Urheberrecht</h2>")]
+
+
+def genannt(datei: str, anfang: str, ruhend: bool) -> dict[str, bool]:
+    """Welche der ruhenden oder der laufenden Quellen im Absatz stehen."""
     from festivalfinder.quellen import BAUPLAN
-    namen = [b.name for b in BAUPLAN if not b.ruht]
-    assert len(namen) >= 8, f"nur {len(namen)} laufende Quellen erkannt"
-    return namen
-
-
-def fehlende_quellen(text: str) -> list[str]:
+    seite = (SITE / datei).read_text(encoding="utf-8")
+    absatz = seite.split(anfang, 1)[1].split("</p>", 1)[0]
     # "festivalalarm" heisst im Netz "festival-alarm.com"
-    ohne_striche = text.replace("-", "")
-    return [n for n in laufende_quellen() if n not in ohne_striche]
+    return {b.name: b.name in absatz.replace("-", "")
+            for b in BAUPLAN if bool(b.ruht) is ruhend}
 
 
-def test_die_quellen_der_fussnote_stimmen_mit_dem_scraper_ueberein():
-    """Auf der Seite muss stehen, woher die Daten kommen — jede Quelle, die
-    mitläuft.
+@pytest.mark.parametrize("datei, anfang", NENNUNGEN)
+def test_jede_laufende_quelle_steht_da(datei, anfang):
+    """Auf der Seite muss stehen, woher die Daten kommen.
 
     Die Fussnote nannte lange acht, weil die vier weltweiten Quellen
-    nachträglich dazukamen und niemand den Text mitzog.
+    nachträglich dazukamen und niemand den Text mitzog; im Impressum blieb es
+    bis Dezember 2026 dabei.
     """
-    seite = (SITE / "index.html").read_text(encoding="utf-8")
-    fuss = seite.split('<p class="src">Festival- und Lineup-Daten', 1)[1].split("</p>", 1)[0]
-    assert not (fehlen := fehlende_quellen(fuss)), f"in der Fussnote fehlen: {fehlen}"
+    laufende = genannt(datei, anfang, ruhend=False)
+    assert len(laufende) >= 8, f"nur {len(laufende)} laufende Quellen erkannt"
+    assert not (fehlen := [n for n, da in laufende.items() if not da]), \
+        f"in {datei} fehlen: {fehlen}"
 
 
-def test_das_impressum_nennt_dieselben_quellen():
-    """Das Impressum nannte bis Dezember 2026 nur die ersten acht Quellen —
-    derselbe Fehler wie in der Fussnote, nur dass ihn niemand prüfte."""
-    impressum = (SITE / "impressum.html").read_text(encoding="utf-8")
-    abschnitt = impressum.split("<h2>Datenquellen und Urheberrecht</h2>", 1)[1]
-    abschnitt = abschnitt.split("</p>", 1)[0]
-    assert not (fehlen := fehlende_quellen(abschnitt)), f"im Impressum fehlen: {fehlen}"
+@pytest.mark.parametrize("datei, anfang", NENNUNGEN)
+def test_was_ruht_ist_keine_datenquelle(datei, anfang):
+    """Von einer ruhenden Quelle steht nichts im Bestand. Vier warten noch auf
+    die Zustimmung ihres Betreibers; festivalflyer gibt seit Herbst 2026 nichts
+    mehr her und stand bis Weihnachten trotzdem da."""
+    ruhende = genannt(datei, anfang, ruhend=True)
+    assert not (da := [n for n, steht in ruhende.items() if steht]), \
+        f"{datei} nennt ruhende Quellen: {da}"
 
 
 #: Was die Seite im Gerätespeicher ablegt: Schlüssel → Abschnitt im
