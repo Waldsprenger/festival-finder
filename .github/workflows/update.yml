@@ -386,9 +386,20 @@ jobs:
       # Projekt nicht beobachtet, ist sonst nicht beteiligt. Ob daraus eine
       # Mail wird, entscheidet seine Einstellung unter Notifications für
       # „Participating".
+      #
+      # In der Mail zur Zuweisung steht nur eine Zeile, Kommentare verschickt
+      # GitHub im Wortlaut. Ein neues Issue bekommt seinen Text deshalb gleich
+      # noch einmal als Kommentar. Die Minute davor ist Vorsicht: Ab wann GitHub
+      # den Zugewiesenen als beteiligt führt, ist nicht beschrieben, und in der
+      # Probe vom 24.12.2026 lag eine Minute dazwischen.
+      #
+      # Das offene Issue wird ohne --label gesucht: Damit fragte gh den
+      # Suchindex, und dem kann ein frisches Issue noch fehlen.
+      #
       # Ganz am Ende, damit eine Meldung, die nicht durchgeht, das
       # Veröffentlichen nicht aufhält. Auch wenn schon die Tests scheitern:
-      # Ein Lauf, der sammeln sollte, meldet sich immer.
+      # Ein Lauf, der sammeln sollte, meldet sich, sobald Code und Pakete da
+      # sind.
       - name: Meldung
         if: always() && github.event_name != 'push'
         continue-on-error: true
@@ -397,7 +408,8 @@ jobs:
         run: |
           gh label create lauf --color B60205 \
             --description "Meldungen des wöchentlichen Laufs" 2>/dev/null || true
-          nr=$(gh issue list --label lauf --state open --limit 1 --json number --jq '.[0].number // empty')
+          nr=$(gh issue list --state open --limit 100 --json number,labels \
+            --jq '[.[] | select(any(.labels[]; .name == "lauf"))][0].number // empty')
           : > /tmp/vorher.txt
           offen=""
           if [ -n "$nr" ]; then
@@ -419,8 +431,10 @@ jobs:
             gh issue edit "$nr" --add-assignee "$GITHUB_REPOSITORY_OWNER" > /dev/null || true
           fi
           case "$aktion" in
-            kommentieren) gh issue comment "$nr" --body-file /tmp/meldung/text.md ;;
-            schliessen)   gh issue comment "$nr" --body-file /tmp/meldung/text.md \
+            oeffnen)      sleep 60
+                          gh issue comment "$nr" --body-file /tmp/meldung/kommentar.md ;;
+            kommentieren) gh issue comment "$nr" --body-file /tmp/meldung/kommentar.md ;;
+            schliessen)   gh issue comment "$nr" --body-file /tmp/meldung/kommentar.md \
                             && gh issue close "$nr" ;;
           esac
 

@@ -101,6 +101,28 @@ def test_nach_einem_abbruch_kommt_das_issue():
     assert bedingung(schritte()["Meldung"]) == "always() && github.event_name != 'push'"
 
 
+def test_ein_neues_issue_schickt_seinen_text_per_mail():
+    """Zur Zuweisung verschickt GitHub nur eine Zeile, Kommentare im Wortlaut —
+    aber nur an Beteiligte. Deshalb: öffnen, zuweisen, dann kommentieren."""
+    skript = schritte()["Meldung"].split("run: |\n")[1]
+    vorher, faelle = skript.split('case "$aktion" in\n')
+    assert vorher.index("gh issue create") < vorher.index("--add-assignee")
+    zweige = {name: " ".join(befehle.replace("\\\n", "").split())
+              for name, befehle in re.findall(r"(\w+)\)(.+?);;", faelle, re.S)}
+    kommentar = 'gh issue comment "$nr" --body-file /tmp/meldung/kommentar.md'
+    assert zweige == {"oeffnen": f"sleep 60 {kommentar}", "kommentieren": kommentar,
+                      "schliessen": f'{kommentar} && gh issue close "$nr"'}
+
+
+def test_das_offene_issue_kommt_aus_der_liste():
+    """Mit `--label` ginge `gh issue list` über den Suchindex. Fehlt ihm das
+    Issue noch, öffnete der Lauf ein zweites. Ebenso, wenn die Liste zu kurz ist:
+    In einem öffentlichen Projekt kann jeder ein jüngeres aufmachen."""
+    (suche,) = re.findall(r"nr=\$\(gh issue list ((?:.*\\\n)*.*)\)\n", schritte()["Meldung"])
+    assert "--label" not in suche and "--search" not in suche
+    assert "--state open --limit 100 " in suche and '.name == "lauf"' in suche
+
+
 def test_ein_wiederholter_lauf_nimmt_den_neuesten_code():
     """Ohne Angabe holte „Re-run jobs" den Commit von damals."""
     assert re.search(r"\n {6}- uses: actions/checkout@v\d+\n {8}with:\n"

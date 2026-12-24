@@ -49,6 +49,8 @@ class TestProbleme:
         assert text.startswith(meldung.OHNE_GEDAECHTNIS)
         # Erst wiederholen, dann nachsehen, und nur zuletzt der Haken
         assert text.index("Re-run jobs") < text.index("Caches") < text.index(meldung.HAKEN)
+        # Wer auf eine Mail wartet, wartete nach einer gescheiterten Wiederholung vergeblich
+        assert "Scheitert er genauso, kommt keine neue Meldung" in text
 
     def test_was_ein_neuanfang_kostet(self):
         """Den Stand einer angehaltenen Quelle holt kein Lauf wieder: Genau die
@@ -107,6 +109,31 @@ class TestText:
         assert text.startswith("Wieder in Ordnung")
         assert meldung.letzter_fingerabdruck(text) == ""
 
+    def test_ohne_gedaechtnis_fuehrt_ein_link_zu_den_caches(self):
+        url = "https://github.com/x/y/actions/runs/1"
+        fehlt = meldung.probleme({}, {"Gedächtnis": "fehlt"}, "failure")
+        assert "[Caches](https://github.com/x/y/actions/caches)" in meldung.text(fehlt, url)
+        assert "[Caches]" not in meldung.text(ZWEI, url)
+
+
+class TestKommentar:
+    """Kommentare verschickt GitHub im Wortlaut, zur Zuweisung nur eine Zeile."""
+
+    ANGABEN = ZWEI, "https://github.com/x/y/actions/runs/1", date(2026, 12, 28)
+
+    @pytest.mark.parametrize("was", ["oeffnen", "kommentieren", "schliessen"])
+    def test_er_ist_der_text_mit_einem_nachsatz(self, was):
+        kommentar = meldung.kommentar(was, *self.ANGABEN)
+        zeilen = kommentar.splitlines()
+        nachsatz = zeilen.pop(-3)
+        assert "\n".join(zeilen[:-2] + zeilen[-1:]) + "\n" == meldung.text(*self.ANGABEN)
+        assert nachsatz.endswith(meldung.NICHT_ANTWORTEN)
+        assert (meldung.NOCH_EINMAL in nachsatz) is (was == "oeffnen")
+
+    def test_er_gilt_nicht_als_neue_lage(self):
+        beide = meldung.text(*self.ANGABEN) + "\n" + meldung.kommentar("oeffnen", *self.ANGABEN)
+        assert meldung.aktion(ZWEI, beide, offen=True) == "nichts"
+
 
 class TestBefehl:
     @pytest.fixture(autouse=True)
@@ -122,14 +149,21 @@ class TestBefehl:
         assert (ordner / "aktion").read_text(encoding="utf-8") == "oeffnen"
         text = (ordner / "text.md").read_text(encoding="utf-8")
         assert "1 Problem\n" in text and "Re-run jobs" in text and meldung.HAKEN in text
+        # Die Schritte stehen auch im Kommentar, und nur dort der Nachsatz
+        kommentar = (ordner / "kommentar.md").read_text(encoding="utf-8")
+        assert meldung.HAKEN in kommentar and meldung.NOCH_EINMAL in kommentar
+        assert meldung.NOCH_EINMAL not in text and meldung.NICHT_ANTWORTEN not in text
 
-        (tmp_path / "vorher.txt").write_text(text, encoding="utf-8")
+        (tmp_path / "vorher.txt").write_text(f"{text}\n{kommentar}", encoding="utf-8")
         weiter = ["--ordner", str(ordner), "--offen", "--vorher", str(tmp_path / "vorher.txt")]
         cli.main(["meldung", "--status", "failure", *weiter])
         assert (ordner / "aktion").read_text(encoding="utf-8") == "nichts"
         (tmp_path / "schritte.json").write_text(json.dumps(OK), encoding="utf-8")
         cli.main(["meldung", "--status", "success", *weiter])
         assert (ordner / "aktion").read_text(encoding="utf-8") == "schliessen"
+        kommentar = (ordner / "kommentar.md").read_text(encoding="utf-8")
+        assert kommentar.startswith("Wieder in Ordnung")
+        assert meldung.NOCH_EINMAL not in kommentar
 
     def test_vom_bericht_zur_aktion(self, tmp_path):
         (tmp_path / "schritte.json").write_text(json.dumps(OK), encoding="utf-8")

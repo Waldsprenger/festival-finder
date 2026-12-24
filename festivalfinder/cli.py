@@ -458,7 +458,8 @@ def _alte_seiten_tilgen() -> None:
 
 
 def befehl_meldung(args) -> int:
-    """Das Issue zum Lauf vorbereiten: Aktion, Titel und Text in `--ordner`."""
+    """Das Issue zum Lauf vorbereiten: Aktion, Titel, Text und Kommentar in
+    `--ordner`."""
     ordner = Path(args.ordner)
     ordner.mkdir(parents=True, exist_ok=True)
     vorher = Path(args.vorher).read_text(encoding="utf-8") if args.vorher else ""
@@ -468,6 +469,7 @@ def befehl_meldung(args) -> int:
     schreib_text(ordner / "aktion", was)
     schreib_text(ordner / "titel", meldung.titel())
     schreib_text(ordner / "text.md", meldung.text(liste, args.lauf_url))
+    schreib_text(ordner / "kommentar.md", meldung.kommentar(was, liste, args.lauf_url))
     print(was)
     return 0
 
@@ -563,7 +565,7 @@ def main(argv=None) -> int:
     ap.add_argument("--lauf-url", default="", help="Adresse des Protokolls")
     ap.add_argument("--vorher", default="", help="Datei mit den bisherigen Meldungen")
     ap.add_argument("--offen", action="store_true", help="ein Issue ist schon offen")
-    ap.add_argument("--ordner", default="meldung", help="wohin Aktion, Titel und Text")
+    ap.add_argument("--ordner", default="meldung", help="wohin Aktion, Titel, Text und Kommentar")
     befehle = {"alles": befehl_alles, "sammeln": befehl_sammeln,
                "heimlauf": befehl_heimlauf, "bauen": befehl_bauen,
                "verzeichnis": befehl_verzeichnis, "karte": befehl_karte,

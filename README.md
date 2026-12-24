@@ -1376,7 +1376,8 @@ neues Gedächtnis hätte das gute verdeckt: Zurückgeholt wird immer das jüngst
 
 1. **Wiederholen** (*Re-run jobs*), am selben oder am nächsten Tag. Meist genügt
    das. Der Lauf nimmt dabei den neuesten Code von `main`; nur die Schritte des
-   Workflows sind noch die von damals.
+   Workflows sind noch die von damals. Scheitert er genauso, bleibt das Issue
+   still: nach ein paar Minuten selbst nachsehen.
 2. **Nachsehen.** Steht unter *Actions → Caches* noch ein `festival-gedaechtnis-…`
    und kommt trotzdem nicht zurück, fängt man nicht neu an, sondern sucht die
    Ursache. Das kann eine geänderte Pfadliste im Workflow sein: Unter einer
@@ -1423,16 +1424,24 @@ Issue mit dem Label `lauf` und weist es dem Besitzer des Projekts zu
 ([werkzeug/meldung.py](festivalfinder/werkzeug/meldung.py)).
 Das gilt für Läufe, die sammeln sollten; scheitert ein Push, etwa weil das
 Gedächtnis fehlt, steht es nur unter *Actions*.
-Erst die Zuweisung macht ihn zum Beteiligten: Das erste Issue, im Probelauf vom
-14. Dezember 2026 noch im Vorgängerprojekt, gehörte niemandem und erreichte
-niemanden, denn wer ein Projekt nicht beobachtet, hört von neuen Issues nichts.
-Als Mail kommt es nur an, wenn in den GitHub-Einstellungen unter
+
+Erst die Zuweisung macht den Besitzer zum Beteiligten: Das erste Issue, im
+Probelauf vom 14. Dezember 2026 noch im Vorgängerprojekt, gehörte niemandem und
+erreichte niemanden, denn wer ein Projekt nicht beobachtet, hört von neuen Issues
+nichts. Als Mail kommt es nur an, wenn in den GitHub-Einstellungen unter
 *Notifications* bei *Participating, @mentions and custom* „Email" angehakt ist.
-Eines je Problemlage, nicht je Lauf: Solange dieselben Probleme bestehen, bleibt
-es offen und still; ändert sich die Lage, folgt ein Kommentar; ist alles
-behoben, schließt es der Lauf selbst. Was „dieselben Probleme" sind, steht
-unsichtbar am Ende jeder Meldung — die Art jedes Problems, nicht seine Zahlen:
-Ob wannafest 700 oder 690 statt 1.000 Funde liefert, ist dieselbe Lage.
+In der Mail zur Zuweisung steht nur eine Zeile mit einem Link, Kommentare
+verschickt GitHub im Wortlaut. Ein neues Issue bekommt seinen Text deshalb eine
+Minute später noch einmal als Kommentar: So steht schon in der Mail, was los ist,
+und bei fehlendem Gedächtnis auch, was zu tun ist. Dafür darf in denselben
+Einstellungen *Comments on issues and pull requests* nicht abgewählt sein. Auf
+diese Mails antwortet man nicht: Die Antwort stünde öffentlich im Issue.
+
+Es gibt ein Issue je Problemlage, nicht je Lauf: Solange dieselben Probleme
+bestehen, bleibt es offen und still; ändert sich die Lage, folgt ein Kommentar;
+ist alles behoben, schließt es der Lauf selbst. Was „dieselben Probleme" sind,
+steht unsichtbar am Ende jeder Meldung — die Art jedes Problems, nicht seine
+Zahlen: Ob wannafest 700 oder 690 statt 1.000 Funde liefert, ist dieselbe Lage.
 
 ### Am 24. Dezember 2026: das Projekt neu angelegt
 
@@ -1528,7 +1537,7 @@ oder das Gedächtnis neu begann: Von ihr kommt auch nichts mehr.
 pip install -r requirements.txt && python -m pytest tests -q
 ```
 
-1.120 Tests in rund 15 Sekunden, ohne Netz und ohne Datenbestand. Sie halten
+1.127 Tests in rund 15 Sekunden, ohne Netz und ohne Datenbestand. Sie halten
 fest, warum die Regeln so aussehen, wie sie aussehen — fast jeder Fall stand
 einmal falsch in den Daten:
 
