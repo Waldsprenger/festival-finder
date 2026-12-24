@@ -293,26 +293,31 @@ Abschnitts in [quellen/](festivalfinder/quellen/). Sechs Beispiele:
   würde.
 
 **Nicht erfasst** — geprüft wurden neunzehn weitere Adressen und im Dezember
-2026 noch einmal dreißig, jede mit robots.txt und einem Blick auf ihren Aufbau:
+2026 noch einmal dreißig, jede mit robots.txt und einem Blick auf ihren Aufbau;
+sechzehn davon am 24. Dezember ein zweites Mal:
 
 | Quelle | Grund |
 |---|---|
-| bandsintown.com | **403**, robots.txt nennt ClaudeBot ausdrücklich |
+| bandsintown.com | **403**; die Schnittstelle nur für Künstler und ihre Beauftragten, private Projekte sind ausgeschlossen |
 | festicket.com | **403**, ClaudeBot in der robots.txt |
-| musicfestivalwizard.com | **403**, selbst auf die robots.txt |
-| songkick.com | **406**, weist die Anfrage ab |
+| musicfestivalwizard.com | **403** (Cloudflare) auf die Festivalliste; die robots.txt antwortet und verbietet sie nicht |
+| songkick.com | **406**, weist die Anfrage ab; die Schnittstelle nur mit Vertrag und Lizenzgebühr, nicht für Hobbyprojekte |
 | dice.fm | 22.209 Einzelveranstaltungen, überwiegend Clubabende und Musikquiz |
-| festivalplaner.com, timeout.com, viberate.com | redaktionelle Beiträge, keine Datenbank |
+| festivalplaner.com, timeout.com | redaktionelle Beiträge, keine Datenbank |
+| viberate.com | Auswertungen für die Musikbranche; die Bedingungen verbieten jedes automatische Auslesen ohne schriftliche Vereinbarung |
 | findyourfest.com, musicworldwidedirectory.com | im Browser zusammengesetzt bzw. reine Linksammlung |
 | tools4music.com | 79 Einträge, alle schon vorhanden |
 | bachtrack.com, de.concerty.com | Liste wird im Browser zusammengesetzt |
 | musicfestadvisor.com, festivalcalendars.com | Listenartikel statt Datenbank |
-| ra.co, openairguide.net, efestivals.co.uk, infoconcert.com, quicket.co.za | Bot-Schutz (Cloudflare, DataDome) oder eine App-Hülle ohne Inhalt |
-| skiddle.com | Seite hinter einer Firewall, Roboter laut Disclaimer verboten; die Schnittstelle nur nichtkommerziell und auf Antrag |
-| edmtrain.com | eine Schnittstelle, deren Bedingungen das Mischen mit anderen Quellen verbieten |
+| concerty.com, openairguide.net, efestivals.co.uk, infoconcert.com | **403** (Cloudflare) |
+| ra.co | **403** (DataDome); Programme laut Bedingungen nur mit vorheriger schriftlicher Erlaubnis |
+| quicket.co.za | Ticketverkauf aller Art; die Startseite ist eine App-Hülle ohne Inhalt, die offizielle Schnittstelle verlangt eine Anmeldung und nennt keine Bedingungen |
+| skiddle.com | Roboter laut Disclaimer verboten; die Schnittstelle nur auf Antrag, nichtkommerziell, mit Skiddles Logo und mit unveränderten Daten |
+| edmtrain.com | eine Schnittstelle, deren Bedingungen das Mischen mit anderen Quellen verbieten und höchstens 24 Stunden alte Daten erlauben |
 | howler.co.za | Bedingungen verbieten Roboter |
-| pollstar.com, mixmag.asia, indiehoy.com | Nachrichten und Magazine, kein Verzeichnis |
-| festileaks.com | keine Festival-Sitemap; Festivalseiten antworten 404, die Agenda kommt über eine Schnittstelle, die die robots.txt sperrt |
+| pollstar.com, mixmag.asia | Nachrichten und Magazine, kein Verzeichnis |
+| indiehoy.com | lesbar, aber eine Konzertagenda für Argentinien: Unter 164 Terminen stehen rund zehn Festivals, die meisten großen davon kennt der Bestand schon |
+| festileaks.com | lesbar, aber noch nicht eingebaut. Bis zum 24. Dezember 2026 stand hier, die robots.txt sperre die Agenda; das war falsch: Die Seite holt ihre Liste unter einer erlaubten Adresse, und der Disclaimer äußert sich zum Auslesen nicht |
 | festival-abroad.com, thatfestivalsite.com.au | gibt es nicht; gemeint waren festivalabroad.com und thatfestivalsite.com |
 | festapp.io, festivalnetworks.com | die Betreiber haben im Dezember 2026 widersprochen; nicht wieder aufnehmen |
 | jambase.com | Seiten laut Bedingungen nicht automatisch lesbar; die Schnittstelle nur, wenn ihre Daten nicht öffentlich herunterzuladen sind — bei einer Seite ohne Server ist jede Angabe in `data.js` herunterladbar. Geklärt wird das mit dem Betreiber |
