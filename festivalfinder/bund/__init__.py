@@ -1,4 +1,4 @@
-"""Zusammenführen: aus zwölf Sichten auf dieselbe Veranstaltung eine machen."""
+"""Zusammenführen: aus vielen Sichten auf dieselbe Veranstaltung eine machen."""
 
 from .bandnamen import kollisionen, verzeichnis
 from .lauf import vorbereiten, zusammenfuehren

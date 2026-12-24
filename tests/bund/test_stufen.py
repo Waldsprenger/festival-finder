@@ -154,6 +154,28 @@ class TestStufe2Quellenpaare:
         b = f("festivalsunited", "Beispielfest", stadt="Kiel")
         assert len(bund(a, b)) == 1
 
+    def test_zwei_laender_sind_zwei_feste(self):
+        """„Country To Country" läuft in Rotterdam und einen Tag später in
+        Berlin. Beim Einbau von festileaks verschwand der eine Termin im
+        anderen."""
+        a = f("festivalsunited", "Country To Country Festival", von="06.03.2027", stadt="Berlin")
+        b = f("festileaks", "Country To Country", von="05.03.2027", stadt="Rotterdam", land="NL")
+        assert len(bund(a, b)) == 2
+
+    def test_ein_fehlendes_land_ist_kein_anderes(self):
+        a = f("wannafest", "Festival De Achtertuin", von="24.07.2027", stadt="Bergschenhoek",
+              land="NL")
+        b = f("festileaks", "Festival De Achtertuin", von="24.07.2027", land="")
+        assert len(bund(a, b)) == 1
+
+    def test_dieselbe_adresse_wiegt_schwerer_als_das_land(self):
+        """Das Kreuzfahrtfestival legt in Florida ab und auf den Bahamas an."""
+        a = f("festivalalarm", "70000 Tons Of Metal", von="14.01.2027", land="US",
+              stadt="Fort Lauderdale", webseite="http://www.70000tons.com")
+        b = f("festivalabroad", "70000 Tons of Metal", von="01.01.2027", land="BS",
+              stadt="Miami & Nassau", webseite="https://70000tons.com/")
+        assert len(bund(a, b)) == 1
+
     def test_mehrere_quellen_gegen_eine(self):
         """Beim San Hejmo standen fünf Quellen für „Weeze" gegen eine für
         „Airport Weeze" — und blieben getrennt, weil früher jeder Kandidat aus
@@ -303,6 +325,23 @@ class TestStufe6OhneTermin:
         b = f("festivalticker", "Sommerfest", von="01.08.2026", stadt="Kiel",
               webseite="https://veranstalter.de")
         c = f("festivalsunited", "Sommerfest", webseite="https://veranstalter.de")
+        assert len(bund(a, b, c)) == 3
+
+    @pytest.mark.parametrize("webseite", ["", "https://jazzmiddelheim.be"])
+    def test_eine_stadt_in_zwei_schreibweisen(self, webseite):
+        """Die einen nennen „Antwerp", die anderen „Antwerpen". Mit festileaks
+        kamen beide zusammen, und der terminlose Eintrag blieb allein."""
+        a = f("festivalabroad", "Jazz Middelheim", von="23.05.2026", stadt="Antwerp",
+              land="BE", webseite=webseite)
+        b = f("festivalsunited", "Jazz Middelheim", von="20.08.2027", stadt="Antwerpen",
+              land="BE", webseite=webseite)
+        c = f("festivism", "Jazz Middelheim", land="BE", webseite=webseite)
+        assert sorted(len(x.quellen) for x in bund(a, b, c)) == [1, 2]
+
+    def test_eine_ungenannte_stadt_ist_nicht_dieselbe(self):
+        a = f("festivalabroad", "Beispielfest", von="23.05.2026", stadt="Bonn")
+        b = f("festivalsunited", "Beispielfest", von="20.08.2027")
+        c = f("festivism", "Beispielfest")
         assert len(bund(a, b, c)) == 3
 
 

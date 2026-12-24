@@ -1,6 +1,6 @@
 """Acht Stufen, die aus Funden Festivals machen.
 
-Zwölf Quellen beschreiben dieselbe Veranstaltung verschieden: anderer Ort
+Die Quellen beschreiben dieselbe Veranstaltung verschieden: anderer Ort
 („Kronach" gegen „Burg Lichtenberg"), anderer Anreisetag, andere Schreibweise
 („Reloadfestival"), andere Sprache („Posen" gegen „Poznań"). Jede Stufe hat
 eine eigene Sicherung gegen falsche Treffer — Tour-Formate wie das Irish Spring
@@ -205,14 +205,39 @@ def termine_passen(gruppe: list[tuple]) -> bool:
                for a in termine for b in termine)
 
 
+def webseite_passt(a: Festival, b: Festival) -> bool:
+    """Dieselbe offizielle Adresse — dann ist es dasselbe Fest."""
+    seite = adresse(a.webseite)
+    return bool(seite and seite == adresse(b.webseite))
+
+
+def laender_passen(gruppe: list[tuple]) -> bool:
+    """Liegen alle Einträge der Gruppe in einem Land?
+
+    Ein naher Termin allein trägt nicht: „Country To Country" läuft in
+    Rotterdam und einen Tag später in Berlin, „Playtime" am selben Wochenende
+    in den Niederlanden und in der Mongolei. Beim Land irrt auch hier einmal
+    eine Quelle; anders als in Stufe 1 nennen die Einträge aber noch dazu
+    verschiedene Orte. Dann steht ein Fest lieber zweimal da, als dass eines
+    von zweien aus der Liste fällt. Beginnen beide am selben Tag, verbindet
+    Stufe 3 sie trotzdem.
+
+    Es sei denn, beide nennen dieselbe offizielle Adresse: „70000 Tons of
+    Metal" legt in Florida ab und auf den Bahamas an.
+    """
+    feste = [rec for _, rec in gruppe]
+    return not any(_anderes_land(a.land, b.land) and not webseite_passt(a, b)
+                   for a in feste for b in feste)
+
+
 def stufe2_quellenpaare(bestand: Bestand) -> None:
     """Eindeutige Quellenpaare über abweichende Ortsschreibweisen hinweg.
 
-    Gibt es zu Name + Jahr in jeder Quelle genau einen Kandidaten und liegen
-    die Termine nah beieinander, gehören sie zusammen — auch wenn die eine
-    Quelle die Gemeinde nennt und die andere den Ortsteil („Stemwede" und
-    „Wehdem") oder den deutschen statt des polnischen Namens („Kattowitz" und
-    „Katowice").
+    Gibt es zu Name + Jahr in jeder Quelle genau einen Kandidaten, liegen die
+    Termine nah beieinander und nennt niemand ein anderes Land, gehören sie
+    zusammen — auch wenn die eine Quelle die Gemeinde nennt und die andere den
+    Ortsteil („Stemwede" und „Wehdem") oder den deutschen statt des polnischen
+    Namens („Kattowitz" und „Katowice").
     """
     nach_name: dict[tuple[str, str], list[tuple]] = {}
     for key, rec in bestand.items():
@@ -232,7 +257,7 @@ def stufe2_quellenpaare(bestand: Bestand) -> None:
         quellen = [q for _, rec in gruppe for q in rec.quellen]
         if len(set(quellen)) != len(quellen):
             continue
-        if not termine_passen(gruppe):
+        if not (termine_passen(gruppe) and laender_passen(gruppe)):
             continue
         gruppe = sorted(gruppe, key=lambda kr: kr[1].rang)
         _, keep = gruppe[0]
@@ -246,9 +271,10 @@ def stufe3_gleicher_start(bestand: Bestand) -> None:
 
     „Kosmos Festival" (festivalticker) und „Kosmos Festival Chemnitz"
     (festivalsunited) sind dasselbe. Verlangt werden gleicher Starttermin,
-    gleiche Stadt und ein gemeinsamer Namensbestandteil. Der Starttermin ist
-    der entscheidende Schutz: „Winter Wutzrock" im Februar und „Wutzrock" im
-    August teilen Stadt und Namen, sind aber zwei Feste.
+    gleiche Stadt und ein gemeinsamer Namensbestandteil; heißen beide gleich,
+    genügt der Starttermin. Er ist der entscheidende Schutz: „Winter Wutzrock"
+    im Februar und „Wutzrock" im August teilen Stadt und Namen, sind aber zwei
+    Feste.
     """
     gruppen: dict[tuple, list[tuple]] = {}
     for key, rec in bestand.items():
@@ -290,8 +316,8 @@ def stufe4_ueberlappung(bestand: Bestand) -> None:
 def stufe5_schreibweise(bestand: Bestand) -> None:
     """Derselbe Name, andere Schreibweise.
 
-    „Sonne Mond Sterne" gegen „SonneMondSterne", „Sziget" gegen „Szigit" — mit
-    zwölf Quellen treffen solche Varianten regelmäßig aufeinander. Der
+    „Sonne Mond Sterne" gegen „SonneMondSterne", „Sziget" gegen „Szigit" — bei
+    so vielen Quellen treffen solche Varianten regelmäßig aufeinander. Der
     Ortsvergleich hält gleichnamige Feste in anderen Städten auseinander.
     """
     gruppen: dict[tuple[str, str], list[tuple]] = {}
@@ -328,11 +354,6 @@ def stufe6_ohne_termin(bestand: Bestand) -> None:
         v = city_key(mit.ort)
         return bool(v and (v == sb or v in sb or sb in v))
 
-    def webseite_passt(mit: Festival, ohne: Festival) -> bool:
-        """Dieselbe offizielle Adresse — dann ist es dasselbe Fest."""
-        a, b = adresse(mit.webseite), adresse(ohne.webseite)
-        return bool(a and a == b)
-
     def namentlich(mit: Festival, ohne: Festival) -> bool:
         """Derselbe Name — großzügiger als sonst, weil der Ort schon feststeht.
 
@@ -345,6 +366,20 @@ def stufe6_ohne_termin(bestand: Bestand) -> None:
                 or dieselbe_veranstaltung(mit.name, ohne.name,
                                           mit.stadt or ohne.stadt)
                 or name_steckt_drin(mit.name, ohne.name))
+
+    def eine_stadt(treffer: list[tuple]) -> bool:
+        """Liegen alle Kandidaten in derselben Stadt?
+
+        Die Quellen schreiben sie verschieden („Antwerpen", „Antwerp") und
+        verschieden genau („Ostrava", „Ostrava-Vitkovice"). Deshalb genügt es,
+        wenn der kürzeste Name in allen steckt. Nennt einer gar keine Stadt,
+        bleibt die Frage offen.
+        """
+        staedte = {city_key(r.stadt) for _, r in treffer}
+        if len(staedte) < 2:
+            return True
+        kurz = min(staedte, key=len)
+        return bool(kurz) and all(kurz in s for s in staedte)
 
     # Nach Ort suchen, nicht nach Namensanfang: „BigCityBeats World Club Dome"
     # und „World Club Dome" beginnen verschieden und träfen sich sonst nie.
@@ -378,7 +413,7 @@ def stufe6_ohne_termin(bestand: Bestand) -> None:
             # damit der bessere Anker. Nur wenn alle Kandidaten in derselben
             # Stadt liegen: sonst wäre offen, welches Fest gemeint ist.
             treffer = [(k, r) for k, r in gleichnamig if webseite_passt(r, ohne)]
-            if len({city_key(r.stadt) for _, r in treffer}) > 1:
+            if not eine_stadt(treffer):
                 treffer = []
         if not treffer and ohne.land and not adresse(ohne.webseite):
             # Weder Ort noch Adresse: 2.493 terminlose Einträge nennen nur
@@ -387,11 +422,15 @@ def stufe6_ohne_termin(bestand: Bestand) -> None:
             # Festival" läuft unter einem Namen in dreißig Orten und bliebe
             # sonst nicht auseinander.
             #
+            # Ein Ort, der zu keiner Ausgabe passt, hält nicht auf: festivism
+            # nennt oft den Bezirk oder den Bundesstaat statt der Stadt oder
+            # schreibt sie englisch („Queensland" für Woodford, „Munich").
+            #
             # Wer eine Adresse nennt, fällt nicht hierher: Eine andere Adresse
             # ist ein Gegenbeweis, kein fehlender Beweis.
             treffer = [(k, r) for k, r in nach_land.get((ohne_key[0], ohne.land), [])
                        if k in bestand]
-            if len({city_key(r.stadt) for _, r in treffer}) > 1:
+            if not eine_stadt(treffer):
                 treffer = []
         if not treffer:
             continue
