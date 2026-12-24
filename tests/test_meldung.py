@@ -51,6 +51,9 @@ class TestProbleme:
         assert text.index("Re-run jobs") < text.index("Caches") < text.index(meldung.HAKEN)
         # Wer auf eine Mail wartet, wartete nach einer gescheiterten Wiederholung vergeblich
         assert "Scheitert er genauso, kommt keine neue Meldung" in text
+        # Zu lange warten kostet das gute, zu früh neu anfangen verdeckt es
+        assert "GitHub löscht es sieben Tage nach" in text
+        assert "Nur wenn dort auch am nächsten Tag keines steht" in text
 
     def test_was_ein_neuanfang_kostet(self):
         """Den Stand einer angehaltenen Quelle holt kein Lauf wieder: Genau die

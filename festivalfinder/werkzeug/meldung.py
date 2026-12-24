@@ -42,7 +42,8 @@ OHNE_GEDAECHTNIS = (
     "deshalb nichts, und die Seite bleibt, wie sie ist.")
 #: Was dann zu tun ist, nur im Issue. Das Wiederholen steht vorn, weil dabei kein
 #: Haken zu sehen ist: Wer ihn setzt, während der Zwischenspeicher nur gerade
-#: schweigt, verdeckt das gute Gedächtnis mit einem neuen.
+#: schweigt, verdeckt das gute Gedächtnis mit einem neuen. Darum auch der Tag
+#: Abstand vor Schritt 3: Bei einer Störung könnte selbst die Liste leer aussehen.
 SO_GEHT_ES_WEITER = (
     "So geht es weiter, am besten heute oder morgen:\n"
     "1. Bei GitHub anmelden, unten das Protokoll des Laufs öffnen, oben rechts "
@@ -50,13 +51,14 @@ SO_GEHT_ES_WEITER = (
     "Zwischenspeicher von GitHub nicht geantwortet. Kommt der Lauf durch, meldet er "
     "das nach einigen Stunden hier. Scheitert er genauso, kommt keine neue Meldung. "
     "Deshalb nach zehn Minuten nachsehen: Ist er wieder rot, weiter mit 2.\n"
-    "2. Unten „Caches“ öffnen. Steht dort ein „festival-gedaechtnis-…“, ist nichts "
-    "verloren: am nächsten Tag noch einmal Schritt 1. Hilft auch das nicht, "
-    "nachsehen lassen, woran es liegt. Schritt 3 wäre dann falsch: Das neue "
-    "Gedächtnis verdeckte das alte.\n"
-    "3. Nur wenn dort keines mehr steht, ist es verloren. Dann unter „Actions“ "
-    "links „Wöchentliche Aktualisierung“ öffnen, „Run workflow“ wählen, den Haken "
-    f"bei „{HAKEN}“ setzen und starten. Danach fehlen vergangene Festivals und "
+    "2. Unten „Caches“ öffnen. Steht dort ein „festival-gedaechtnis-…“, ist noch "
+    "nichts verloren: am nächsten Tag noch einmal Schritt 1. Hilft auch das nicht, "
+    "gleich nachsehen lassen, woran es liegt, denn GitHub löscht es sieben Tage nach "
+    "dem letzten Lauf, der es zurückholen konnte. Schritt 3 wäre hier falsch: Das "
+    "neue Gedächtnis verdeckte das alte.\n"
+    "3. Nur wenn dort auch am nächsten Tag keines steht, ist es verloren. Dann unter "
+    "„Actions“ links „Wöchentliche Aktualisierung“ öffnen, „Run workflow“ wählen, den "
+    f"Haken bei „{HAKEN}“ setzen und starten. Danach fehlen vergangene Festivals und "
     "alles, was nur festivalticker kannte, und Preisverlauf und Neuheiten beginnen "
     "von vorn.")
 #: Endet so jeder Kommentar, denn jeder geht als Mail hinaus. Was jemand darauf

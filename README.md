@@ -1381,11 +1381,14 @@ neues Gedächtnis hätte das gute verdeckt: Zurückgeholt wird immer das jüngst
 2. **Nachsehen.** Steht unter *Actions → Caches* noch ein `festival-gedaechtnis-…`
    und kommt trotzdem nicht zurück, fängt man nicht neu an, sondern sucht die
    Ursache. Das kann eine geänderte Pfadliste im Workflow sein: Unter einer
-   anderen Liste findet GitHub den alten Eintrag nicht wieder.
-3. **Neu anfangen**, nur wenn dort keines mehr steht und auch im Release keine
-   Kopie liegt (siehe unten). Dazu startet man den Lauf von Hand mit dem Haken bei
-   *Auch sammeln, wenn das Gedächtnis des letzten Laufs fehlt*. So beginnt auch
-   der allererste Lauf in einem neuen Projekt.
+   anderen Liste findet GitHub den alten Eintrag nicht wieder. Es eilt, denn dann
+   halten ihn auch die kurzen Läufe donnerstags und samstags nicht wach, und
+   sieben Tage nach dem letzten Lauf, der ihn zurückholen konnte, ist er weg.
+3. **Neu anfangen**, nur wenn dort auch am nächsten Tag keines steht und im Release
+   keine Kopie liegt (siehe unten). Der Tag Abstand ist Vorsicht: Bei einer Störung
+   könnte selbst die Liste leer aussehen. Man startet den Lauf dann von Hand mit dem
+   Haken bei *Auch sammeln, wenn das Gedächtnis des letzten Laufs fehlt*. So beginnt
+   auch der allererste Lauf in einem neuen Projekt.
 
 Endet der Lauf auch beim zweiten Mal bei „Gedächtnis auspacken", ist der jüngste
 Eintrag beschädigt. Der Haken hilft dann mit Absicht nicht, denn darunter liegt
