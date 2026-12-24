@@ -118,10 +118,6 @@ jobs:
           key: festival-gedaechtnis-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: festival-gedaechtnis-
 
-      # Den alten Zwischenspeicher (festival-cache-…) holt kein Schritt mehr
-      # zurück: Seit dem 14. Dezember 2026 liegt das Gedächtnis, und der alte
-      # trägt noch Daten von festapp, festivalnetworks und jambase, deren
-      # Betreiber gebeten haben, sie zu löschen.
       - name: Gedächtnis auspacken
         run: python -m festivalfinder gedaechtnis auspacken gedaechtnis/gedaechtnis.tar.gz
 
@@ -166,7 +162,7 @@ jobs:
         run: |
           if [ "${{ github.event_name }}" = "push" ]; then
             if [ ! -s data/festivals.json ]; then
-              echo "::error::Kein Bestand aus dem letzten Lauf - ein Push sammelt nicht. Den vollen Lauf unter Actions von Hand starten oder den Montag abwarten."
+              echo "::error::Kein Bestand aus dem letzten Lauf - ein Push sammelt nicht. Zuerst diesen Lauf wiederholen (Re-run jobs): Oft hat nur der Zwischenspeicher nicht geantwortet. Fehlt der Bestand dann noch, den Montag abwarten oder den vollen Lauf von Hand starten."
               exit 1
             fi
             befehl="alles --ohne-sammeln"
@@ -214,9 +210,9 @@ jobs:
       # steht im Stand je Quelle, und der Bestand ist nur neu, wenn er
       # hinausging. Falsches kommt so nicht ins Gedächtnis.
       #
-      # Ein Lauf ohne Sammeln legt nur ab, wenn es noch kein Gedächtnis gab -
-      # so beim Umstieg im Dezember 2026. Sonst hätte der Lauf am Donnerstag
-      # bis zum ersten Montag nichts wachzuhalten.
+      # Ein Lauf ohne Sammeln legt nur ab, wenn der Zwischenspeicher leer war
+      # und der Bestand aus dem Release kam. Sonst hätte der Lauf am
+      # Donnerstag bis zum nächsten Montag nichts wachzuhalten.
       #
       # Beim Packen gehen auch die Seiten in cache/, die seit dem 21. Dezember
       # 2026 kein Lauf anfasste - darunter, was von festapp, festivalnetworks
@@ -382,8 +378,7 @@ jobs:
             echo "$url"
             nr="${url##*/}"
           fi
-          # Vor dem Kommentar, damit schon er ankommt. Ein offenes Issue aus
-          # der Zeit davor bekommt so beim nächsten Lauf seinen Besitzer.
+          # Vor dem Kommentar, damit schon er ankommt
           if [ -n "$nr" ]; then
             gh issue edit "$nr" --add-assignee "$GITHUB_REPOSITORY_OWNER" > /dev/null || true
           fi

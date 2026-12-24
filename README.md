@@ -1303,8 +1303,9 @@ ein Ergebnis hinterlässt — `data/festivals.json` — und alles Weitere daraus
 abgeleitet wird: `data.js`, `geo.js`, `orte.js`, `plz.js`, die Einzelseite.
 Fehlt der Bestand, bricht der Lauf ab, und die Seite bleibt, wie sie ist: Ein
 Push fragt keine Quelle, auch nicht, wenn der Zwischenspeicher einmal nicht
-antwortet. Gesammelt wird montags oder von Hand, und von Hand startet deshalb
-auch der allererste Lauf.
+antwortet. Dann genügt es, denselben Lauf zu wiederholen (*Re-run jobs*).
+Gesammelt wird montags oder von Hand, und von Hand startet deshalb auch der
+allererste Lauf.
 
 Neu gefragt wird jede Seite, die sich geändert haben kann, weil die Quellen
 still korrigieren: Ein verschobener Termin käme sonst erst an, wenn die Seite
@@ -1376,6 +1377,8 @@ nicht hinausgeht, soll nichts aufzeichnen, was die Seite nie gezeigt hat.
 Steht im Bericht eine Warnung, ist ein Schritt gescheitert oder der Bestand
 zurückgehalten, öffnet der Lauf ein Issue mit dem Label `lauf` und weist es
 dem Besitzer des Projekts zu ([werkzeug/meldung.py](festivalfinder/werkzeug/meldung.py)).
+Das gilt für Läufe, die sammeln sollten; scheitert ein Push, etwa weil der
+Bestand fehlt, steht es nur unter *Actions*.
 Erst die Zuweisung macht ihn zum Beteiligten: Das erste Issue, im Probelauf vom
 14. Dezember 2026, gehörte niemandem und erreichte niemanden, denn wer ein
 Projekt nicht beobachtet, hört von neuen Issues nichts. Als Mail kommt es nur
