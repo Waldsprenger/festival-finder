@@ -346,10 +346,11 @@ jobs:
       # Ein Issue, wenn der Lauf Hilfe braucht: eines je Problemlage, ein
       # Kommentar, wenn sie sich ändert, und zu, wenn alles behoben ist
       # (festivalfinder/werkzeug/meldung.py). Zugewiesen wird es dem Besitzer
-      # des Projekts: Das erste Issue am 14.12.2026 gehörte niemandem und
-      # erreichte deshalb auch niemanden - wer das Projekt nicht beobachtet,
-      # ist sonst nicht beteiligt. Ob daraus eine Mail wird, entscheidet seine
-      # Einstellung unter Notifications für „Participating".
+      # des Projekts: Das erste Issue am 14.12.2026, noch im Vorgängerprojekt,
+      # gehörte niemandem und erreichte deshalb auch niemanden - wer das
+      # Projekt nicht beobachtet, ist sonst nicht beteiligt. Ob daraus eine
+      # Mail wird, entscheidet seine Einstellung unter Notifications für
+      # „Participating".
       # Ganz am Ende, damit eine Meldung, die nicht durchgeht, das
       # Veröffentlichen nicht aufhält. Auch wenn schon die Tests scheitern:
       # Ein Lauf, der sammeln sollte, meldet sich immer.

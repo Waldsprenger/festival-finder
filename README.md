@@ -232,7 +232,8 @@ Auspacken, einmal: Was danach dazukommt, trägt ein späteres Datum. Seiten im
 Zwischenspeicher, die seit dem 21. Dezember kein Lauf mehr geholt oder
 bestätigt hat, darunter Sitemaps und Feeds der drei, gehen beim Packen, auch
 wenn der Lauf vorher abbricht. Den alten Zwischenspeicher vom Dezember, der
-noch Daten der drei trug, holt kein Lauf mehr zurück.
+noch Daten der drei trug, gibt es in diesem Projekt nicht: Es ist am
+24. Dezember neu angelegt (siehe „Veröffentlichen").
 
 Von Anfang an ruhen die Quellen, die im Dezember 2026 dazukamen und deren
 Bedingungen für jede Nutzung eine vorherige Zustimmung verlangen. Ihre Leser
@@ -357,8 +358,8 @@ Seite selbst beantwortet hat.
 
 Am 21. Dezember 2026 bat festivalfinder.eu so beharrlich um Ruhe, dass 40
 Trefferlisten liegen blieben; ihre 400 Festivals kamen aus dem Lauf vom
-14. Dezember, und der Lauf meldete das im Issue. Seither fragt er dort
-höchstens einmal je Sekunde.
+14. Dezember, und der Lauf meldete das, noch im Vorgängerprojekt, in einem
+Issue. Seither fragt er dort höchstens einmal je Sekunde.
 
 Fünf Regeln halten das ehrlich, alle durch Tests festgehalten:
 
@@ -495,8 +496,10 @@ liegen. Seitdem gilt:
   startet weiter täglich, zieht den Code nach und hört dort auf.
 * **Zu sehen bleibt der letzte Stand**, der vom 20. Dezember 2026, höchstens
   acht Wochen lang wie bei jeder Quelle.
-* **Im Projekt liegt nichts mehr davon.** Der Stand reist im Gedächtnis des
-  Serverlaufs, die beiden Testseiten sind gelöscht.
+* **Im Projekt liegt kein Stand und keine Seite mehr davon**, auch nicht in
+  älteren Commits (siehe „Am 24. Dezember 2026: das Projekt neu angelegt").
+  Der Stand reist im Gedächtnis des Serverlaufs. Geblieben sind einzelne
+  Festivals als Beispiele in den Tests und Ortsnamen in `data/geo.json`.
 
 Sobald die Schnittstelle angeschlossen ist, fallen Heimlauf, Aufgabe und der
 Leser der Webseiten weg.
@@ -1380,14 +1383,37 @@ dem Besitzer des Projekts zu ([werkzeug/meldung.py](festivalfinder/werkzeug/meld
 Das gilt für Läufe, die sammeln sollten; scheitert ein Push, etwa weil der
 Bestand fehlt, steht es nur unter *Actions*.
 Erst die Zuweisung macht ihn zum Beteiligten: Das erste Issue, im Probelauf vom
-14. Dezember 2026, gehörte niemandem und erreichte niemanden, denn wer ein
-Projekt nicht beobachtet, hört von neuen Issues nichts. Als Mail kommt es nur
-an, wenn in den GitHub-Einstellungen unter *Notifications* bei *Participating,
-@mentions and custom* „Email" angehakt ist. Eines je Problemlage, nicht je Lauf: Solange dieselben Probleme bestehen, bleibt
+14. Dezember 2026 noch im Vorgängerprojekt, gehörte niemandem und erreichte
+niemanden, denn wer ein Projekt nicht beobachtet, hört von neuen Issues nichts.
+Als Mail kommt es nur an, wenn in den GitHub-Einstellungen unter
+*Notifications* bei *Participating, @mentions and custom* „Email" angehakt ist.
+Eines je Problemlage, nicht je Lauf: Solange dieselben Probleme bestehen, bleibt
 es offen und still; ändert sich die Lage, folgt ein Kommentar; ist alles
 behoben, schließt es der Lauf selbst. Was „dieselben Probleme" sind, steht
 unsichtbar am Ende jeder Meldung — die Art jedes Problems, nicht seine Zahlen:
 Ob wannafest 700 oder 690 statt 1.000 Funde liefert, ist dieselbe Lage.
+
+### Am 24. Dezember 2026: das Projekt neu angelegt
+
+Der Betreiber von festivalticker und einer der beiden, die im Dezember
+widersprachen (siehe „Nicht erfasst"), möchten ihre Daten nicht öffentlich auf
+GitHub liegen haben. Im aktuellen Stand lagen ihre Seiten und Datenstände nicht
+mehr, in älteren Commits schon, und die liefert GitHub unter ihrer Adresse auch
+dann noch aus, wenn kein Zweig mehr zu ihnen führt. Seit dem 24. Dezember 2026
+gibt es das Projekt deshalb neu, unter demselben Namen und derselben Adresse:
+
+* **Der Verlauf kam mit**, ohne die Seiten und Datenstände der beiden. Es fehlen
+  auch zwei Tests, die Angaben aus gelöschten Testseiten prüften, und deren
+  Einträge im Verzeichnis der Testseiten. Vier Commits, die nichts als einen
+  Stand von festivalticker brachten, entfielen; ab dem ersten Commit mit einer
+  dieser Dateien haben alle eine neue Kennung.
+* **Das Gedächtnis des Laufs kam mit.** Ein Zwischenspeicher gehört zu seinem
+  Projekt und lässt sich nicht verschieben. Ein einmaliger Lauf im alten Projekt
+  gab ihn bereinigt und verschlüsselt weiter. Öffnen konnte ihn nur der neue
+  Lauf: Der private Schlüssel dafür entstand auf dessen Rechner und hat ihn nie
+  verlassen.
+* **Zurück blieben** die Liste der Läufe und die Issues bis dahin. Das alte
+  Projekt ist gelöscht.
 
 ### Was den Zeitplan am Leben hält
 
