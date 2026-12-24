@@ -6,8 +6,9 @@ warum die Regel so aussieht, wie sie aussieht.
 
 import pytest
 
-from festivalfinder.kern.text import (Kuerzel, band_key, canonical_band,
-                                      city_key, clean, festival_key, fold,
+from festivalfinder.kern.text import (FESTIVAL_ALIAS, Kuerzel, band_key,
+                                      canonical_band, city_key, clean,
+                                      festival_key, festival_name, fold,
                                       genres_vereinen, plz_und_stadt,
                                       besucherzahl, valid_band)
 
@@ -132,6 +133,24 @@ class TestFestivalKey:
         assert festival_key("Festival") != ""
 
 
+class TestFestivalName:
+    def test_ein_zweitname_wird_ersetzt(self):
+        assert festival_name("Carnival of Cultures") == "Karneval der Kulturen"
+        assert festival_name("Spoorpark Live") == "Live At Spoorpark", "so heißt es ab 2027"
+        assert festival_name("Wacken Open Air") == "Wacken Open Air"
+
+    def test_der_artikel_zaehlt(self):
+        """„The Fest" ist ein Punkfestival in Florida und stand bis Weihnachten
+        2026 als „DAS FEST Karlsruhe" auf der Seite."""
+        assert festival_name("Das Fest") == "DAS FEST Karlsruhe"
+        assert festival_name("The Fest") == "The Fest"
+
+    def test_kein_zweitname_zeigt_auf_einen_anderen(self):
+        """Ersetzt wird nur einmal: Stünde neben „A → B" auch „B → C", hieße
+        dasselbe Fest je nach Quelle B oder C."""
+        assert not {ziel.casefold() for ziel in FESTIVAL_ALIAS.values()} & set(FESTIVAL_ALIAS)
+
+
 class TestCityKey:
     def test_postleitzahl_faellt_weg(self):
         assert city_key("55116 Mainz") == "mainz"
@@ -155,7 +174,7 @@ class TestValidBand:
         assert valid_band(name)
 
     @pytest.mark.parametrize("kein_name", [
-        "", "u.v.m.", "TBA", "line-up", "weitere", "-",
+        "", "u.v.m.", "TBA", "line-up", "weitere", "-", "Popprijs",
         "26. 7.2026", "04.07.2026 Auch der zweite Festivaltag",
         "VVK 45 EUR", "Kategorie: Rock", "Camping ist möglich",
         "Das Festival findet in diesem Jahr zum ersten Mal statt",

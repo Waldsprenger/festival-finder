@@ -1,6 +1,6 @@
 """Namen vereinheitlichen — damit dieselbe Band dieselbe Band bleibt.
 
-Zwölf Quellen schreiben denselben Act auf ein Dutzend Arten: „2 Engel &
+Die Quellen schreiben denselben Act auf ein Dutzend Arten: „2 Engel &
 Charlie", „2 Engel and Charlie", „2 ENGEL &amp; CHARLIE". Hier stehen die
 Schlüssel, über die sie zusammenfinden, und die Prüfung, die Bruchstücke aus
 dem Fließtext von echten Bandnamen trennt.
@@ -151,9 +151,10 @@ def band_key(name: str) -> str:
 # --------------------------------------------------------------------------
 
 #: Namen, die keine Regel zusammenbringt: Übersetzungen („Carnival of Cultures"
-#: für den „Karneval der Kulturen") und Tippfehler genau im Kernwort. Die Liste
-#: steht in `data/festival_aliase.json` und wächst ohne Codeänderung.
-FESTIVAL_ALIAS = {fold(variante): richtig for variante, richtig
+#: für den „Karneval der Kulturen"), Umbenennungen und Tippfehler genau im
+#: Kernwort. Die Liste steht in `data/festival_aliase.json` und wächst ohne
+#: Codeänderung.
+FESTIVAL_ALIAS = {variante.casefold(): richtig for variante, richtig
                   in (lies_json(DATA / "festival_aliase.json", {}) or {}).items()}
 
 _JAHR = re.compile(r"\b(19|20)\d{2}\b")
@@ -166,8 +167,13 @@ _PLZ = re.compile(r"\b\d{4,6}\b")
 
 
 def festival_name(name: str) -> str:
-    """Die verbindliche Schreibweise eines Festivals."""
-    return FESTIVAL_ALIAS.get(fold(name), name)
+    """Die verbindliche Schreibweise eines Festivals.
+
+    Verglichen wird der ganze Name, nur Groß- und Kleinschreibung zählen
+    nicht. `fold` lässt den Artikel weg, und so stand „The Fest" aus Florida
+    als „DAS FEST Karlsruhe" auf der Seite.
+    """
+    return FESTIVAL_ALIAS.get(name.casefold(), name)
 
 
 @lru_cache(maxsize=GEDAECHTNIS)
@@ -193,9 +199,12 @@ def city_key(value: str) -> str:
 # Bandnamen
 # --------------------------------------------------------------------------
 
+# „Popprijs" ist eine Preisverleihung: festileaks führt sie beim Eurosonic
+# Noorderslag unter den Acts
 _FUELLWORT = re.compile(
     r"^(uvm|u\.v\.m\.|und viele mehr|und weitere|and more|alle artists|t\.b\.a\.?|"
-    r"tba|mehr|close|line ?-?up|weitere|special guest[s]?|support|n/a|-{1,3})$", re.I)
+    r"tba|mehr|close|line ?-?up|weitere|special guest[s]?|support|n/a|popprijs|-{1,3})$",
+    re.I)
 
 #: „26. 7.2026" oder „04.07.2026 Auch der zweite Festivaltag"
 _DATUM_VORNE = re.compile(r"^\d{1,2}\.\s?\d{1,2}\.\d{2,4}\b")
