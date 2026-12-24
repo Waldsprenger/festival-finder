@@ -154,7 +154,9 @@ jobs:
       # Drei Laufarten. Ein Push laesst nur das Sammeln weg - erzeugt aber
       # alles Uebrige neu: data.js, geo.js und orte.js sind nicht
       # mitversioniert, Schrift und Symbole schon. Fehlt der Bestand des
-      # letzten Laufs, gaebe es nichts zu bauen: dann der volle Lauf.
+      # letzten Laufs, gibt es nichts zu bauen: dann bricht er ab. Bis
+      # Dezember 2026 startete er stattdessen den vollen Lauf - und das
+      # schon, wenn nur der Zwischenspeicher einmal nicht antwortete.
       #
       # Die Frist von vier Stunden gilt dem Sammeln: Danach wird nichts mehr
       # abgerufen, und was fehlt, ergänzt der letzte gute Stand jeder Quelle.
@@ -162,7 +164,11 @@ jobs:
       - name: Laufart bestimmen
         id: art
         run: |
-          if [ "${{ github.event_name }}" = "push" ] && [ -s data/festivals.json ]; then
+          if [ "${{ github.event_name }}" = "push" ]; then
+            if [ ! -s data/festivals.json ]; then
+              echo "::error::Kein Bestand aus dem letzten Lauf - ein Push sammelt nicht. Den vollen Lauf unter Actions von Hand starten oder den Montag abwarten."
+              exit 1
+            fi
             befehl="alles --ohne-sammeln"
             echo "sammeln=nein" >> "$GITHUB_OUTPUT"
             echo "Ohne Sammeln - es gilt der Bestand des letzten Laufs"

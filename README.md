@@ -1301,8 +1301,10 @@ erspart den Quellen einen Abruf je Commit; die Seite ist trotzdem gleich
 nach dem Push auf dem neuen Stand. Möglich ist das, weil ein Sammellauf genau
 ein Ergebnis hinterlässt — `data/festivals.json` — und alles Weitere daraus
 abgeleitet wird: `data.js`, `geo.js`, `orte.js`, `plz.js`, die Einzelseite.
-Fehlt der Bestand, läuft stattdessen der volle Lauf; ohne ihn gäbe es nichts zu
-bauen.
+Fehlt der Bestand, bricht der Lauf ab, und die Seite bleibt, wie sie ist: Ein
+Push fragt keine Quelle, auch nicht, wenn der Zwischenspeicher einmal nicht
+antwortet. Gesammelt wird montags oder von Hand, und von Hand startet deshalb
+auch der allererste Lauf.
 
 Neu gefragt wird jede Seite, die sich geändert haben kann, weil die Quellen
 still korrigieren: Ein verschobener Termin käme sonst erst an, wenn die Seite
