@@ -14,12 +14,13 @@ auch über neuere. Jetzt reisen sie gepackt, und beim Auspacken gilt:
   Packen mitkommt und danach neben den Daten liegen bleibt (`VERZEICHNIS`).
 * Die **Ortskoordinaten** werden zusammengelegt: Was nur eine Seite kennt,
   bleibt. Jede fehlende kostet sonst eine Anfrage bei Nominatim.
-* Der **Stand einer Quelle** gewinnt, wenn sein Datum neuer ist. So schlägt der
-  Stand, den ein Lauf von zu Hause ins Projekt schreibt, den älteren aus dem
-  Zwischenspeicher.
+* Der **Stand einer Quelle** gewinnt, wenn sein Datum neuer ist. So schlug bis
+  zum 24. Dezember 2026 der Stand, den ein Lauf von zu Hause ins Projekt
+  schrieb, den älteren aus dem Zwischenspeicher.
 * Den Stand einer Quelle, die **ruht oder entfernt** ist, nimmt das Gedächtnis
   weder auf noch gibt es ihn heraus: Ihre Daten sollen gehen, auch die alten.
-  Im Dezember 2026 baten drei Betreiber darum.
+  Im Dezember 2026 widersprachen zwei Betreiber, ein dritter gibt seine Daten
+  nur über eine eigene Schnittstelle her.
 * Was **Verläufe und Bestand** noch von diesen dreien tragen können, tilgt
   `spuren_tilgen` beim Packen und beim Auspacken; Seiten im Zwischenspeicher,
   die seitdem kein Lauf mehr anfasste, gehen beim Packen (beides über
@@ -54,8 +55,9 @@ DATEIEN = ("festivals.json", "lauf.json", "datenstand.json", "quellen_stand.json
 SCHNAPPSCHUSS = re.compile(r"^schnappschuss/[a-z0-9]+\.json\.gz$")
 #: Das Inhaltsverzeichnis: im Archiv und, nach dem Packen, neben den Daten
 VERZEICHNIS = "gedaechtnis.json"
-#: Der erste Lauf ohne festapp, festivalnetworks und jambase, deren Betreiber
-#: im Dezember 2026 baten, ihre Daten zu löschen
+#: Der erste Lauf ohne festapp, festivalnetworks und jambase: Zwei Betreiber
+#: hatten widersprochen, der dritte gibt seine Daten nur über eine eigene
+#: Schnittstelle her
 OHNE_DIE_DREI_SEIT = "2026-12-21"
 #: Derselbe Tag als Zeitpunkt (0 Uhr UTC), für die Seiten im Zwischenspeicher:
 #: Was ein Lauf seitdem holte oder bestätigte, ist jünger; die letzten Seiten

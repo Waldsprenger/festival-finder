@@ -1873,24 +1873,24 @@ Ausfall wird morgen erneut gefragt.
   Browsers, sonst das Alphabet — mit Hinweis auf die anderen. Die Einzelseite
   für claude.ai kennt nur DE/AT/CH und Orte ab 15.000 Einwohnern; die großen
   Verzeichnisse lägen dort nur unnötig im Gewicht.
-- **3.991 Festivals haben keinen Termin.** Sie kommen aus festivism und aus
+- **3.938 Festivals haben keinen Termin.** Sie kommen aus festivism und aus
   den festivalabroad-Seiten, deren nächste Ausgabe noch nicht feststeht.
   Voreingestellt sind sie ausgeblendet; der Schalter „Festivals ohne Termin
   mitzeigen" holt sie herein.
-- **Lineups gibt es für 5.332 Festivals**, überwiegend aus festivalsunited,
-  festivalhopper und jambase. festivalabroad hat 10.000 Künstlerseiten, die
+- **Lineups gibt es für 4.328 Festivals**, überwiegend aus festivalsunited und
+  festivalhopper. festivalabroad hat 10.000 Künstlerseiten, die
   Auftritte nennen könnten — in einer Stichprobe von acht hatte genau eine
   einen Eintrag. 10.000 Abrufe für schätzungsweise 1.500 Zeilen wären der
   Quelle gegenüber unverhältnismäßig.
 
 - festivalticker zeigt für vergangene Jahrgänge nur je 40 Einträge; mehr gibt
   die Seite nicht her.
-- 292 Einträge haben kein Datum: Die Quellen führen sie ohne bestätigte
-  Neuauflage. Das Feld `Hinweis` nennt dann die letzte gefundene Ausgabe.
-- Zwei festivalticker-Seiten reihen Bandnamen ohne jeden Trenner aneinander
-  (`Quincy Goldie 333 I Fire Schnuppe …`). Sie bleiben ohne Lineup: Eine
-  Aufteilung nach Leerzeichen würde raten und aus „Nebula Allstars" die Band
-  „Nebula" machen. Erfundene Bandnamen wären schlimmer als fehlende.
+- Bei 250 Festivals nennt die Quelle nur die letzte Ausgabe, der nächste
+  Termin ist offen. Das Feld `Hinweis` sagt das und nennt ihr Datum.
+- Zwei festivalticker-Seiten reihen Bandnamen ohne jeden Trenner aneinander.
+  Sie bleiben ohne Lineup: Eine Aufteilung nach Leerzeichen würde raten und aus
+  „Nebula Allstars" die Band „Nebula" machen. Erfundene Bandnamen wären
+  schlimmer als fehlende.
 - Bei reinen Akronymen kann die Mehrheitsregel danebengreifen (`GANS` → `Gans`).
 - Die Geokodierung fragt zuerst mit dem Land aus der Quelle. Fehlt es, sucht
   sie weltweit — und dann kann „Newark" in New Jersey statt in England landen.

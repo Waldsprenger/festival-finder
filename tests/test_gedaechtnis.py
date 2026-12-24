@@ -93,8 +93,9 @@ class TestPackenUndAuspacken:
         assert geo["kiel|DE"] == {"lat": 54.3}      # der neuere Stand gewinnt
 
     def test_der_neuere_stand_einer_quelle_gewinnt(self, server, tmp_path):
-        """Den Stand von festivalticker schreibt ein Lauf von zu Hause ins
-        Projekt — der ältere aus dem Zwischenspeicher darf ihn nicht schlagen."""
+        """Den Stand von festivalticker schrieb bis zum 24. Dezember 2026 ein
+        Lauf von zu Hause ins Projekt — der ältere aus dem Zwischenspeicher
+        durfte ihn nicht schlagen."""
         daten = tmp_path / "hier"
         stand_ablegen(daten, "festivalticker", "2026-12-14")
         stand_ablegen(daten, "wannafest", "2026-11-30")
