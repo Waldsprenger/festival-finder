@@ -304,7 +304,7 @@ class TestAngehalten:
 class TestZugleich:
     """Alle Quellen sammeln zugleich.
 
-    Nacheinander wartete jede auf die vorige — und festivalticker braucht mit
+    Nacheinander wartete jede auf die vorige — und festivalticker brauchte mit
     drei Sekunden Abstand gut 100 Minuten, in denen die übrigen Rechner nichts
     zu tun hatten.
     """

@@ -87,7 +87,8 @@ class TestAusbeute:
 
     def test_kein_einziger_fund_ist_die_schlimmste_stoerung(self):
         """Eine Null ist als Maßstab unbrauchbar (`0 < 0 * 0.8` ist falsch) —
-        deshalb der eigene Fall. Ohne ihn blieb es monatelang stumm."""
+        deshalb der eigene Fall. Ohne ihn blieb es fast zwei Wochen lang
+        stumm."""
         pruefung.ausbeute({"festivalticker": 0}, 900)
         assert any("kein einziger Fund" in w
                    for w in pruefung.ausbeute({"festivalticker": 0}, 900))

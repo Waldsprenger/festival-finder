@@ -9,8 +9,8 @@ arbeitete.
 festivalticker antwortet den Servern von GitHub mit 403; seinen Stand frischt
 nur ein Lauf vom eigenen Rechner auf (`python -m festivalfinder heimlauf`,
 siehe README, „Am 22. August 2026: zu schnell gefragt"). Seit Dezember 2026
-stößt ihn wieder die Windows-Aufgabenplanung an, aber anders als bis August,
-als eine Aufgabe jeden Abend alles holte:
+stößt ihn wieder die Windows-Aufgabenplanung an, aber anders als im August,
+als eine Aufgabe jeden Abend alles holen sollte:
 
 * **Einmal die Woche, vor dem Montagslauf.** Die Aufgabe startet täglich um
   20 Uhr; um 18 Uhr, wie anfangs, war der Rechner selten an. Gearbeitet wird

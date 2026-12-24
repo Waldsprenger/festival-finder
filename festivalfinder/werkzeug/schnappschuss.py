@@ -2,9 +2,9 @@
 
 Bis Dezember 2026 hatte nur festivalticker einen: Die Quelle antwortet dem
 Lauf auf GitHub-Servern mit 403, also legte ein Lauf von zu Hause ab, was er
-geholt hatte, und der Serverlauf las es. Seit dem 22. August 2026 ist das die
-letzte Abschrift dessen, was die Quelle beantwortet hat (siehe README, „Am
-22. August 2026: zu schnell gefragt").
+geholt hatte, und der Serverlauf las es. Vom 22. August bis zum 3. Oktober
+2026 war das die letzte Abschrift dessen, was die Quelle beantwortet hatte
+(siehe README, „Am 22. August 2026: zu schnell gefragt").
 
 Jetzt hat jede Quelle einen Stand, und er springt nicht mehr nur ein, wenn sie
 ganz schweigt, sondern Seite für Seite: Eine Seite, die heute nicht zu holen

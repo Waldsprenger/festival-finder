@@ -6,9 +6,10 @@ die Menüpunkte mitzählte, ein Preis mit zwei Punkten, eine Spielstätte namens
 „Tickets Ticket".
 
 In `tests/seiten/` liegen je Quelle eine oder zwei eingefrorene Seiten (gepackt,
-zusammen 0,5 MB). Sie ändern sich nicht mehr; ändert sich das Ergebnis, war es
-der Code. Von einer angehaltenen Quelle liegt keine bei: Ihre Seiten gehören
-nicht in ein öffentliches Projekt.
+zusammen 0,3 MB); die der fünf Quellen vom Dezember 2026 sind gekürzt. Sie
+ändern sich nicht mehr; ändert sich das Ergebnis, war es der Code. Von einer
+angehaltenen Quelle liegt keine bei: Ihre Seiten gehören nicht in ein
+öffentliches Projekt.
 """
 
 import gzip

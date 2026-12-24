@@ -184,7 +184,8 @@ def ausbeute(funde: dict[str, int], festivals: int,
             # Ohne diesen Fall bleibt die schlimmste Störung stumm: Eine Null
             # ist als Maßstab unbrauchbar (`0 < 0 * 0.8` ist falsch), also
             # meldete der Vergleich nichts — und beim Lauf auf fremden Servern
-            # lieferte festivalticker über Monate nichts, ohne dass es auffiel.
+            # lieferte festivalticker im August 2026 fast zwei Wochen lang
+            # nichts, ohne dass es auffiel.
             einbrueche.append(f"{name}: kein einziger Fund")
         elif frueher and jetzt < frueher * 0.8:
             einbrueche.append(f"{name}: {jetzt} statt {frueher} Funde")

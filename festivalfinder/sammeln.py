@@ -149,7 +149,7 @@ def funde_sammeln(netz: Abrufer, seit: int, *, limit: int = 0,
     quellen = [q for q in quellen if not q.ruht]
 
     # Alle Quellen zugleich, jede in einem eigenen Faden. Nacheinander wartete
-    # jede auf die vorige: festivalticker braucht mit seinem Abstand von drei
+    # jede auf die vorige: festivalticker brauchte mit seinem Abstand von drei
     # Sekunden gut 100 Minuten, in denen die übrigen zehn Rechner nichts zu tun
     # hatten. Rücksicht kostet das keine — der Abstand gilt je Rechner, gleich
     # wie viele Quellen gerade unterwegs sind. Die Reihenfolge der Funde ist

@@ -29,7 +29,7 @@ Rücksicht in fünf Stufen:
 
 Dazu eine **Frist** für den ganzen Lauf: Ist sie um, kommt nur noch, was im
 Zwischenspeicher liegt. Was dann fehlt, ergänzt der letzte gute Stand der
-Quelle (`werkzeug/schnappschuss.py`). Zwischen November und Dezember 2026 brach
+Quelle (`werkzeug/schnappschuss.py`). Im November und Dezember 2026 brach
 jeder vierte Lauf nach sechs Stunden ab, und mit ihm ging alles verloren, was er
 bis dahin gesammelt hatte.
 
@@ -101,8 +101,7 @@ RUHIG_SCHRITT = 0.5
 ABSTAND = 0.25
 #: Rechner, die mehr Abstand brauchen, als ihre Antworten verraten.
 #: festivalticker sperrt bei zu dichter Folge die Adresse, statt um Ruhe zu
-#: bitten. Das kostet nichts, weil alle Quellen zugleich sammeln und
-#: festivalticker ohnehin am längsten braucht.
+#: bitten; seit dem 24. Dezember 2026 fragt dort kein Lauf mehr.
 #: festivalplaner ist das Verzeichnis eines kleinen Verlags; sein erster Lauf
 #: holt 2.700 Seiten am Stück — mit einer Sekunde Abstand eine Dreiviertelstunde.
 #: thatfestivalsite (ruht noch) liefert Seiten zu je anderthalb Megabyte.

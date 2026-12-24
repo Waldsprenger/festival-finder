@@ -9,7 +9,7 @@ ohne dass ein Rechner dafür laufen muss.
 50.810 Acts · [Änderungshistorie](https://github.com/Waldsprenger/festival-finder/commits/main)
 
 ```
-   vierzehn Quellen, davon neun im Lauf
+   vierzehn Quellen, neun davon im Bestand
         │  quellen/          je Quelle eine Datei: Adressen finden, Seite lesen
         ▼
    23.635 Funde              Fund: eingefrorener Datensatz mit festen Feldern
@@ -128,8 +128,8 @@ python -m festivalfinder alles
 
 `requirements.txt` nennt jede Fassung fest, auch die der Pakete, die requests,
 beautifulsoup4 und pillow selbst mitbringen. Bis zum 16. Dezember 2026 holte
-der Lauf jeden Montag das jeweils Neueste; eine neue Fassung kommt jetzt erst
-in den Lauf, wenn sie dort eingetragen ist und die Tests bestanden hat.
+jeder Lauf das jeweils Neueste; eine neue Fassung kommt jetzt erst in den
+Lauf, wenn sie dort eingetragen ist und die Tests bestanden hat.
 
 Ein vollständiger Lauf holt rund 24.000 Detailseiten. Alle Quellen sammeln
 zugleich, jede in dem Abstand, den ihr Rechner verträgt (siehe „Am 22. August
@@ -262,7 +262,7 @@ die Quelle in Fußnote und Impressum aufzunehmen — beides prüfen die Tests.
   höchstens alle vier Wochen, mit einer Sekunde Abstand.
 
 Was jede Quelle beiträgt und wo ihre Fallen liegen, steht im Kopf ihres
-Abschnitts in [quellen/](festivalfinder/quellen/). Drei Beispiele:
+Abschnitts in [quellen/](festivalfinder/quellen/). Sechs Beispiele:
 
 - **festivalsunited** legt jeder Seite ein Datenblatt nach schema.org bei. Der
   Fließtext hat Vorrang — er beschreibt die dargestellte Ausgabe —, das
@@ -400,11 +400,12 @@ die sich kaum ändern. Dazwischen gilt ihr Stand, und das ist keine Störung.
 
 #### Am 22. August 2026: zu schnell gefragt
 
-Bis dahin frischte eine Aufgabe der Windows-Aufgabenplanung den Stand jeden
-Abend vom eigenen Rechner auf und veröffentlichte ihn, wenn er sich geändert
-hatte. Am 22. August beantwortete festivalticker auch von hier jede Anfrage
-mit 403, genau wie die des Servers. Das sah aus wie eine Entscheidung gegen
-diesen Lauf; die Aufgabe und die beiden Skripte dahinter wurden entfernt.
+Am Abend davor war eine Aufgabe der Windows-Aufgabenplanung dazugekommen. Sie
+sollte den Stand jeden Abend vom eigenen Rechner auffrischen und ihn
+veröffentlichen, wenn er sich geändert hatte. Schon beim nächsten Start
+beantwortete festivalticker auch von hier jede Anfrage mit 403, genau wie die
+des Servers. Das sah aus wie eine Entscheidung gegen diesen Lauf; die Aufgabe
+und die beiden Skripte dahinter wurden entfernt.
 
 Es war eine Sperre der Adresse, und der Grund waren wir: zu viele Anfragen in
 zu kurzer Zeit. Bis zu vier Arbeitsfäden fragten gleichzeitig, jeder nur 0,3
@@ -418,8 +419,8 @@ höchstens vier Anfragen je Sekunde im Allgemeinen, bei festivalplaner und
 festivalfinder.eu eine je Sekunde, bei festivalticker eine alle drei Sekunden
 (`ABSTAND_JE_HAUS` in `netz/abrufer.py`). Die Abfragen der
 Weiterleitungen zu den Festivalseiten zählen mit, denn sie stehen ebenfalls
-bei festivalticker. Ein voller Durchgang dort dauert damit gut 100 Minuten
-statt einiger Minuten — das ist der Preis dafür, nicht wieder gesperrt zu
+bei festivalticker. Ein voller Durchgang dort dauerte damit gut 100 Minuten
+statt einiger Minuten — das war der Preis dafür, nicht wieder gesperrt zu
 werden.
 
 Am 3. Oktober 2026 antwortete festivalticker dem eigenen Rechner wieder, und
@@ -431,7 +432,8 @@ Die abgelegte Datei blieb als letzte Abschrift dessen, was die Quelle
 beantwortet hatte: 2.185 Datensätze vom 4. Oktober 2026. Wann diese Daten
 zu alt sind, um sie noch zu zeigen, war lange eine offene Frage; im Dezember
 2026 fiel die Entscheidung: nach acht Wochen. Der Stand vom 4. Oktober trug
-danach nicht mehr, und die Meldung des Laufs sagt seither, was zu tun ist.
+danach nicht mehr, und bis zum 24. Dezember nannte die Meldung des Laufs auch
+den Befehl, der ihn auffrischte.
 Allein von festivalticker kamen zu dem Zeitpunkt 15 der 5.594 kommenden
 Festivals — die übrigen stehen auch in anderen Quellen.
 
@@ -499,7 +501,8 @@ liegen. Seitdem gilt:
 * **Im Projekt liegt kein Stand und keine Seite mehr davon**, auch nicht in
   älteren Commits (siehe „Am 24. Dezember 2026: das Projekt neu angelegt").
   Der Stand reist im Gedächtnis des Serverlaufs. Geblieben sind einzelne
-  Festivals als Beispiele in den Tests und Ortsnamen in `data/geo.json`.
+  Festivals als Beispiele in Tests, Kommentaren und diesem README, Ortsnamen
+  in `data/geo.json` und die Zahl der Funde je Monat in `data/chronik.jsonl`.
 
 Sobald die Schnittstelle angeschlossen ist, fallen Heimlauf, Aufgabe und der
 Leser der Webseiten weg.
@@ -507,7 +510,7 @@ Leser der Webseiten weg.
 #### festival-alarm: beim Serverlauf
 
 festival-alarm bleibt beim Serverlauf. Am 12. und 13. Dezember 2026 war es von
-GitHub aus nicht erreichbar, im Lauf vom 14. Dezember kamen alle 1.406
+GitHub aus nicht erreichbar, im zweiten Lauf vom 14. Dezember kamen alle 1.406
 Detailseiten; seit Dezember erkennt der Leser halbe Jahresseiten, und der
 letzte gute Stand springt ein. Erst wenn es wieder wochenlang ausbleibt, gehört
 es in den Heimlauf.
@@ -535,18 +538,18 @@ Ursachen, drei Antworten im Abrufer:
 
 Und eine halbe Seite galt als ganze. Am 1. Dezember 2026 nannten die
 Jahresseiten von festival-alarm im Lauf 798 statt rund 1.400 Festivals, am
-14. Dezember die für 2027 kein einziges. Beide Male stand kein Fehler im
-Bericht, nur der Einbruch der Funde. Vom eigenen Rechner aus kam dieselbe Seite
-am selben Abend ganz, mit 467 Festivals. festival-alarm läuft auf eZ Publish,
-einem PHP-System; bricht es mitten in einer Seite ab, kann die Antwort trotzdem
-„200 OK" lauten. Seither kann eine Quelle dem Abrufer sagen, woran eine ganze
-Seite zu erkennen ist (`pruefen`). Bei festival-alarm ist das ein `</html>` am
-Ende und, für dieses und das nächste Jahr, mindestens ein Festival. Eine halbe
-Seite fragt der Abrufer noch zweimal, speichert sie nicht und vermerkt sie als
-„unvollständig". Fehlt eine dieser beiden Jahresseiten, auch mit 404, steht
-das als „Liste nicht ladbar" im Bericht. Was dann fehlt, kommt aus dem letzten
-guten Stand der Quelle; sind das mehr als 15 Prozent ihrer Datensätze, meldet
-der Lauf es.
+Morgen des 14. Dezember die für 2027 kein einziges. Beide Male stand kein
+Fehler im Bericht, nur der Einbruch der Funde. Vom eigenen Rechner aus kam
+dieselbe Seite am selben Abend ganz, mit 467 Festivals. festival-alarm läuft
+auf eZ Publish, einem PHP-System; bricht es mitten in einer Seite ab, kann die
+Antwort trotzdem „200 OK" lauten. Seither kann eine Quelle dem Abrufer sagen,
+woran eine ganze Seite zu erkennen ist (`pruefen`). Bei festival-alarm ist das
+ein `</html>` am Ende und, für dieses und das nächste Jahr, mindestens ein
+Festival. Eine halbe Seite fragt der Abrufer noch zweimal, speichert sie nicht
+und vermerkt sie als „unvollständig". Fehlt eine dieser beiden Jahresseiten,
+auch mit 404, steht das als „Liste nicht ladbar" im Bericht. Was dann fehlt,
+kommt aus dem letzten guten Stand der Quelle; sind das mehr als 15 Prozent
+ihrer Datensätze, meldet der Lauf es.
 
 Dazu die **robots.txt**, entschieden im Dezember 2026: Sie wird in jedem Lauf
 neu gelesen und gilt, auch wenn es eine Quelle kostet. Was sie verbietet, wird
@@ -1213,8 +1216,8 @@ Zwei Regeln halten die Aufzeichnung ruhig: Der erste Lauf meldet nichts — ohne
 Vergleichsstand wären alle 13.338 Festivals neu; der Tag, an dem sie begann,
 steht als `beginn` in der Datei, und was dieses Datum trägt, gilt dauerhaft als
 „schon immer da". Und ein Festival, das einen Lauf lang fehlt, ist nicht
-verschwunden: An dem Tag, an dem festivalticker den Serverlauf abwies, fehlten
-1.900 auf einmal; ohne Geduld wären sie am Tag darauf allesamt „neu" gewesen.
+verschwunden: Solange festivalticker den Serverlauf abwies, fehlten rund 800;
+ohne Geduld wären sie bei der Rückkehr allesamt „neu" gewesen.
 
 **Die Merkliste.** Der Stern vor dem Namen einer Karte setzt ein einzelnes
 Festival auf eine Liste über den Schritten; ohne gemerktes Festival ist sie
@@ -1294,10 +1297,11 @@ unter **Settings → Pages → Source** *GitHub Actions* wählen.
 
 **Einmal die Woche**, seit Dezember 2026; bis dahin lief der Lauf jeden Tag.
 Festivals ändern sich nicht täglich, die Quellen trugen aber jeden Tag
-Tausende Abrufe, und jeder vierte Lauf brach nach sechs Stunden ab — mit allem,
-was er bis dahin gesammelt hatte. Jetzt fragt der Lauf ein Siebtel so oft, und
-die Frist von vier Stunden sorgt dafür, dass er fertig wird: Danach wird nichts
-mehr abgerufen, und was fehlt, ergänzt der letzte gute Stand jeder Quelle.
+Tausende Abrufe, und zuletzt brach jeder vierte Lauf nach sechs Stunden ab —
+mit allem, was er bis dahin gesammelt hatte. Jetzt fragt der Lauf ein Siebtel
+so oft, und die Frist von vier Stunden sorgt dafür, dass er fertig wird: Danach
+wird nichts mehr abgerufen, und was fehlt, ergänzt der letzte gute Stand jeder
+Quelle.
 
 Ein Push ändert Code, keine Termine — deshalb wird dabei nicht gesammelt. Das
 erspart den Quellen einen Abruf je Commit; die Seite ist trotzdem gleich
@@ -1324,10 +1328,15 @@ antwortete, trägt der letzte gute Stand.
 Was ein Lauf dem nächsten mitgibt — Bestand, Laufbericht, Stand je Quelle,
 Preis- und Bestandsverlauf, Ortskoordinaten —, packt
 [werkzeug/gedaechtnis.py](festivalfinder/werkzeug/gedaechtnis.py) in eine Datei
-und legt sie mit den Seiten in den Zwischenspeicher von GitHub Actions. Der
-ist nicht öffentlich. Ein Release wäre es: In einem öffentlichen Projekt kann
-jeder seine Dateien herunterladen, und die gesammelten Daten sollen nur auf der
-Seite stehen (siehe unten).
+und legt sie mit den Seiten in den Zwischenspeicher von GitHub Actions. Zum
+Herunterladen bietet GitHub ihn nicht an, anders als die Dateien eines Release:
+Die kann in einem öffentlichen Projekt jeder holen, und die gesammelten Daten
+sollen nur auf der Seite stehen (siehe unten).
+
+Ganz verschlossen ist er nicht: Ein Pull Request von außen kann einen eigenen
+Workflow mitbringen, und der dürfte ihn lesen. Bei jemandem, von dem hier noch
+nichts übernommen wurde, startet er erst nach einer Freigabe durch den Besitzer
+des Projekts. Fremde Workflows also ansehen, bevor man sie freigibt.
 
 Beim Zurückholen wird nichts einfach darübergelegt, sondern zusammengeführt —
 bis Dezember 2026 legte der Zwischenspeicher seine Dateien über die des
@@ -1352,13 +1361,14 @@ GitHub löscht, was im Zwischenspeicher sieben Tage lang niemand angefasst hat.
 Bei einem Lauf je Woche wäre das zu knapp; deshalb holt ihn donnerstags ein
 kurzer Lauf zurück, ohne eine einzige Anfrage bei den Quellen. Ginge er doch
 verloren, beginnen Preis- und Bestandsverlauf von vorn, und für einen Lauf
-fehlt der Stand der Quellen, die gerade nicht antworten.
+fehlt der Stand der Quellen, die gerade nicht antworten. Der von festivalticker
+wäre ganz weg, denn dort fragt kein Lauf mehr.
 
 Wer dagegen vorsorgen will, legt unter **Settings → Secrets and variables →
 Actions** einen Schlüssel namens `GEDAECHTNIS_SCHLUESSEL` an. Dann legt jeder
 Lauf, dessen Sammeln durchkam, das Gedächtnis zusätzlich **verschlüsselt** im
 Release `gedaechtnis` ab (AES-256 über `openssl enc -pbkdf2`), den vorigen Stand
-daneben, und holt es von dort, wenn der Zwischenspeicher leer ist. Ohne
+daneben, und holt es von dort dazu; es gilt jeweils der neuere Stand. Ohne
 Schlüssel gibt es kein Release.
 
 ### Erst prüfen, dann veröffentlichen
@@ -1420,8 +1430,8 @@ gibt es das Projekt deshalb neu, unter demselben Namen und derselben Adresse:
 GitHub schaltet zeitgesteuerte Läufe in öffentlichen Projekten ab, sobald 60
 Tage lang **niemand ins Projekt geschrieben hat**. Die Läufe selbst zählen
 dabei nicht: Ein Projekt kann täglich bauen und trotzdem als verlassen gelten.
-Für diese Seite ist das keine graue Theorie — an ihr wird über den Herbst
-gearbeitet, wenn die Lineups kommen, und im Frühjahr oft monatelang nicht.
+Für diese Seite ist das keine graue Theorie: Vom 5. Oktober bis zum 14. Dezember
+2026, siebzig Tage lang, schrieb nur die Chronik ins Projekt.
 
 Dagegen steht die **Chronik**: Der Lauf trägt einmal im Monat eine Zeile in
 [data/chronik.jsonl](data/chronik.jsonl) nach und schiebt sie ins Projekt.
@@ -1440,9 +1450,10 @@ Zwei Dinge, die dabei zu beachten sind:
   Token umstellt, baut sich eine.
 * **Der Lauf prüft sich selbst.** Ob ein Commit der Actions-Kennung wirklich
   als „Aktivität" zählt, sagt GitHub nirgends verbindlich zu. Deshalb rechnet
-  jeder Lauf aus, wie lange der letzte Schreibvorgang her ist, und meldet es in
-  der Zusammenfassung; über 40 Tagen wird daraus eine Warnung. GitHub kündigt
-  die Abschaltung zwar auch per E-Mail an, aber die liest man leicht weg.
+  jeder Lauf außer dem am Donnerstag aus, wie lange der letzte Schreibvorgang
+  her ist, und meldet es in der Zusammenfassung; über 40 Tagen wird daraus eine
+  Warnung. GitHub kündigt die Abschaltung zwar auch per E-Mail an, aber die
+  liest man leicht weg.
 
 Was daran hängt, ist mehr als der Bestand einer Woche: Steht der Zeitplan,
 fasst niemand mehr den Zwischenspeicher an, und nach sieben Tagen verschwindet
@@ -1460,13 +1471,13 @@ Tabellen weiter, unter `data/`.
 
 `lauf.json` ist der Zustandsbericht des letzten Laufs: Funde je Quelle,
 Festivals gesamt, Einbruchsmeldungen, nicht ladbare Seiten je Rechnername und
-die Hinweise der Leser. Er steht dort, weil das Protokoll eines fremden Servers
-niemandem zugänglich ist — und genau dort blieb eine Störung monatelang
-verborgen: **festivalticker lieferte beim Lauf auf GitHub-Servern nichts**, vom
-eigenen Rechner aus dagegen 1.966 Festivals. Der Verdacht fiel auf die
-Rechenzentrums-Adressen; die veröffentlichte Fassung hatte deshalb rund 800
-Festivals weniger als ein Lauf zu Hause, bis der Lauf den Stand von zu Hause
-mitbrachte.
+die Hinweise der Leser. Er steht dort, weil niemand das Protokoll eines fremden
+Servers liest — und genau dort blieb im August 2026 eine Störung fast zwei
+Wochen lang verborgen: **festivalticker lieferte beim Lauf auf GitHub-Servern
+nichts**, vom eigenen Rechner aus dagegen 1.966 Festivals. Der Verdacht fiel
+auf die Rechenzentrums-Adressen; die veröffentlichte Fassung hatte deshalb rund
+800 Festivals weniger als ein Lauf zu Hause, bis der Lauf den Stand von zu
+Hause mitbrachte.
 
 Der Wächter schwieg dabei, weil eine Null als Maßstab unbrauchbar ist:
 `0 < 0 * 0.8` ist falsch, also verglich er nichts mehr. Jetzt meldet er jede
@@ -1498,7 +1509,7 @@ einmal falsch in den Daten:
 | `tests/netz/test_abrufer.py` | Abstand je Rechner; 403, 429 und Netzfehler: was der Lauf daraus macht; Frist, robots.txt |
 | `tests/netz/test_robots.py` | robots.txt nach RFC 9309: Sterne, Dollar, längste Regel, eigene Gruppe |
 | `tests/netz/test_unveraendert.py` | was gleich blieb, bleibt liegen: Stand der Quelle, bedingte Anfrage (304), Frist von vier bis sechs Wochen, Aufräumen |
-| `tests/quellen/test_korpus.py` | alle Leser an 20 echten, eingefrorenen Seiten |
+| `tests/quellen/test_korpus.py` | die Leser an 20 echten, eingefrorenen Seiten, fünf davon gekürzt |
 | `tests/quellen/test_eigenheiten.py` | was einzelne Quellen anders machen als alle anderen |
 | `tests/bund/test_stufen.py` | die acht Stufen, jede mit ihrer Sicherung |
 | `tests/bund/test_bandnamen.py` | Kürzel abschalten, ohne dass es abfärbt |
@@ -1529,8 +1540,9 @@ auffallen, bevor er sich in die veröffentlichten Daten schreibt.
 **An echten Seiten statt an Schnipseln.** Handgeschriebene Testschnipsel halten
 fest, was gemeint war — nicht, was die Quellen schicken. Genau dort sassen die
 letzten Fehler. In `tests/seiten/` liegen deshalb je Quelle ein bis zwei echte
-Seiten, eingefroren und gepackt (zusammen 0,5 MB); nur von festivalticker, das
-angehalten ist, liegt keine mehr bei. Jede wird gelesen und das Ergebnis
+Seiten, eingefroren und gepackt (zusammen 0,3 MB). Die der fünf Quellen vom
+Dezember 2026 sind auf das gekürzt, was ihr Leser braucht; von festivalticker,
+das angehalten ist, liegt keine mehr bei. Jede wird gelesen und das Ergebnis
 gegen dieselben Regeln geprüft, die auch der Lauf anlegt; dazu kommt jede Seite
 noch einmal leer, abgeschnitten, ohne Auszeichnung und als bloßer Satz. Ein
 Leser darf dann nichts finden — abstürzen oder etwas erfinden darf er nicht.
@@ -1753,10 +1765,9 @@ Sekunden gedeckelt. Eine Bitte um Ruhe zählt dabei **nicht** als Fehlversuch:
 Sonst wären nach drei Bitten die drei regulären Versuche aufgebraucht und die
 Seite fiele still heraus.
 
-Nebenbei bestätigte derselbe Lauf, dass festivalticker den Serverlauf wieder
-bedient — 1.971 Funde, kein mitgebrachter Stand nötig. Die Sperre von gestern
-war keine dauerhafte Entscheidung, sondern vermutlich dieselbe Ungeduld von
-unserer Seite.
+Nebenbei kam derselbe Lauf bei festivalticker durch: 1.971 Funde, kein
+mitgebrachter Stand nötig. Von Dauer war das nicht. Noch am selben Tag
+antwortete die Seite wieder mit 403, und für den Serverlauf blieb es dabei.
 
 ### Was der Lauf vom 4. Oktober 2026 fand
 
@@ -1834,10 +1845,11 @@ Und schneller wurde, was nicht jeden Tag neu sein muss:
 Gemessen und offen gelassen: Liest ein Lauf alles aus dem Zwischenspeicher,
 dauert er gut sieben Minuten, und neun Zehntel davon gehen an den HTML-Parser
 von Python (30 ms je Seite bei festivalsunited). Im vollen Lauf fällt das
-nicht ins Gewicht — festivalticker braucht mit seinem Abstand ohnehin 110
-Minuten, und gelesen wird nebenher. Das Paket `lxml` würde den Parser etwa
-verdreifachen, ist aber eine zusätzliche Abhängigkeit und müsste gegen alle
-24.231 Funde geprüft werden; es ist deshalb nicht eingebaut.
+nicht ins Gewicht: Er wartet vor allem auf die Abstände zwischen den Abrufen —
+allein bei festivalticker waren es damals 110 Minuten —, und gelesen wird
+nebenher. Das Paket `lxml` würde den Parser etwa dreimal so schnell machen, ist
+aber eine zusätzliche Abhängigkeit und müsste gegen alle 24.231 Funde geprüft
+werden; es ist deshalb nicht eingebaut.
 
 ### Was nachweislich in Ordnung ist
 
@@ -1855,7 +1867,7 @@ und ohne Befund:
 ## Wenn etwas mittendrin abbricht
 
 Ein Lauf kann jederzeit enden: Stromausfall, geschlossener Deckel, ein
-abgebrochener Prozess. Drei Stellen sind darauf vorbereitet, weil an ihnen
+abgebrochener Prozess. Vier Stellen sind darauf vorbereitet, weil an ihnen
 etwas hängt, das sich nicht wiederbeschaffen lässt.
 
 * **JSON wird erst daneben geschrieben und dann an seinen Platz gerückt.**

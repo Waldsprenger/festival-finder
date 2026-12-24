@@ -8,9 +8,9 @@ festivalticker je wieder, wann hat eine Quelle aufgehört zu liefern?
 Sie wird mitversioniert, und das aus einem zweiten Grund: **GitHub schaltet
 zeitgesteuerte Läufe in öffentlichen Projekten ab, wenn 60 Tage lang niemand
 ins Projekt geschrieben hat.** Die Läufe selbst zählen dabei nicht — nur ein
-Schreibvorgang im Projekt. Über den Herbst wird an dieser Seite ohnehin
-gearbeitet, im Frühjahr oft monatelang nicht; genau dann fiele der wöchentliche
-Lauf aus, und mit ihm alles, was er trägt.
+Schreibvorgang im Projekt. Vom 5. Oktober bis zum 14. Dezember 2026, siebzig
+Tage lang, schrieb hier niemand außer der Chronik; ohne sie drohte der Lauf
+auszufallen, und mit ihm alles, was er trägt.
 
 Eine Zeile im Monat ist die kleinste ehrliche Antwort darauf. Ein leerer
 Commit täte es technisch auch, wäre aber genau das: leer. Was hier steht, hat

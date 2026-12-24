@@ -2,8 +2,8 @@
 
 Entschieden im Dezember 2026: Probleme kommen als Issue, und das erreicht
 per Mail. Vorher stand jede Warnung im Bericht des Laufs, den niemand las:
-festivalticker lieferte auf GitHub über Monate nichts, und der Bestand vom
-1. Dezember 2026 ging mit einem Viertel weniger Festivals hinaus.
+festivalticker lieferte auf GitHub fast zwei Wochen lang nichts, und der
+Bestand vom 1. Dezember 2026 ging mit einem Viertel weniger Festivals hinaus.
 
 Eine Meldung je Problemlage, nicht je Lauf. Solange dieselben Probleme
 bestehen, bleibt das Issue offen und still; kommt eines dazu oder fällt eines

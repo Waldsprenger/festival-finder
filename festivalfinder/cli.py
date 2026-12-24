@@ -477,9 +477,9 @@ def befehl_alles(args) -> int:
     # Ein Push ändert Code, keine Termine: Dann fällt nur das Sammeln weg.
     #
     # Wie jeder Schritt ausging, steht nach jedem Schritt in `schritte.json`.
-    # Der Lauf auf GitHub sichert sein Gedächtnis nur, wenn das Sammeln
-    # durchkam; bricht er mittendrin ab, fehlt der Eintrag — und ein alter
-    # gälte nicht, weil die Datei zu Beginn geleert wird.
+    # Der Lauf auf GitHub legt sein Gedächtnis nur dann auch ins Release, wenn
+    # das Sammeln durchkam; bricht er mittendrin ab, fehlt der Eintrag — und ein
+    # alter gälte nicht, weil die Datei zu Beginn geleert wird.
     fehler = 0
     schritte: dict[str, str] = {}
     schreib_json(SCHRITTE, schritte)

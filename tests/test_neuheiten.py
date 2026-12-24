@@ -147,8 +147,8 @@ class TestOhneRueckblickgrenze:
 
 class TestRuhe:
     def test_eine_quelle_die_einen_tag_schweigt_macht_nichts_neu(self):
-        """An dem Tag, an dem festivalticker den Serverlauf abwies, fehlten
-        1.900 Festivals auf einmal."""
+        """Solange festivalticker den Serverlauf abwies, fehlten rund 800
+        Festivals."""
         neuheiten.verfolgen([fest(), fest(name="Zweit")], heute="2026-08-24")
         neuheiten.verfolgen([fest(name="Zweit")], heute="2026-08-25")
         zahlen = neuheiten.verfolgen([fest(), fest(name="Zweit")], heute="2026-08-26")

@@ -25,9 +25,9 @@ Zwei Regeln halten das ruhig:
   jedes der 13.338 Festivals neu. Der Tag, an dem die Aufzeichnung begann,
   steht als `beginn` in der Datei; alles, was dieses Datum trägt, gilt als
   „schon immer da" — dauerhaft, nicht nur beim ersten Mal.
-* **Ein Festival, das einen Lauf lang fehlt, ist nicht verschwunden.** An dem
-  Tag, an dem festivalticker den Serverlauf abwies, fehlten 1.900 auf einmal.
-  Ohne Geduld wären sie am Tag darauf allesamt „neu" gewesen.
+* **Ein Festival, das einen Lauf lang fehlt, ist nicht verschwunden.** Solange
+  festivalticker den Serverlauf abwies, fehlten rund 800. Ohne Geduld wären
+  sie bei der Rückkehr allesamt „neu" gewesen.
 """
 
 from datetime import date

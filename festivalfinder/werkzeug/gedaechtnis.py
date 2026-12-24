@@ -31,10 +31,11 @@ Ausgepackt wird nur, was hierher gehört, nur, was sich lesen lässt, und nie
 sonst nicht in `data/`.
 
 Wo die Datei liegt, entscheidet der Workflow: im Zwischenspeicher von GitHub
-Actions, der nicht öffentlich ist, und auf Wunsch verschlüsselt in einem
-Release. Unverschlüsselt gehört sie in kein Release — das kann in einem
-öffentlichen Projekt jeder herunterladen, und entschieden ist, dass außer dem
-Laufbericht keine Rohdaten mehr öffentlich sind.
+Actions, den GitHub nicht zum Herunterladen anbietet (wie verschlossen er ist,
+steht im README unter „Das Gedächtnis des Laufs"), und auf Wunsch verschlüsselt
+in einem Release. Unverschlüsselt gehört sie in kein Release — das kann in
+einem öffentlichen Projekt jeder herunterladen, und entschieden ist, dass außer
+dem Laufbericht keine Rohdaten mehr öffentlich sind.
 """
 
 import gzip

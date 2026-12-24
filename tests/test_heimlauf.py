@@ -213,7 +213,7 @@ class TestEinrichten:
     def wert(self, pfad: str) -> str:
         return self.aufgabe().find(pfad, NS).text
 
-    def test_taeglich_um_achtzehn_uhr(self):
+    def test_taeglich_um_zwanzig_uhr(self):
         assert self.wert("t:Triggers/t:CalendarTrigger/t:StartBoundary") == "2026-12-15T20:00:00"
         assert self.wert("t:Triggers/t:CalendarTrigger/t:ScheduleByDay/t:DaysInterval") == "1"
 

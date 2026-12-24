@@ -72,9 +72,9 @@ def verfolgen(festivals: list[Festival], heute: str | None = None) -> dict[str, 
             geaendert += 1
 
     # Ein Festival, das in diesem Lauf fehlt, ist nicht unbedingt verschwunden:
-    # An dem Tag, an dem festivalticker den Serverlauf abwies, fehlten 800 auf
-    # einmal. Ihre Geschichte einfach zu löschen hieße, den Startpreis beim
-    # nächsten Auftauchen neu zu erfinden.
+    # Solange festivalticker den Serverlauf abwies, fehlten rund 800. Ihre
+    # Geschichte einfach zu löschen hieße, den Startpreis beim nächsten
+    # Auftauchen neu zu erfinden.
     for k, alt in vorher.items():
         if k not in verlauf and tage_her(alt.get("stand", ""), heute) <= GEDULD_TAGE:
             verlauf[k] = alt

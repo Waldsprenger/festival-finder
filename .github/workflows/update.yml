@@ -2,11 +2,12 @@ name: Wöchentliche Aktualisierung
 
 # Läuft auf GitHub-Servern - unabhängig davon, ob der eigene Rechner an ist.
 #
-# Einmal die Woche, montags früh, mit --frisch: Jede Seite wird neu geholt, und
-# was der Lauf nicht angefasst hat, fliegt aus dem Zwischenspeicher. Bis
-# Dezember 2026 lief das täglich. Festivals ändern sich nicht täglich, die
-# Quellen trugen aber jeden Tag Tausende Abrufe, und jeder vierte Lauf brach
-# nach sechs Stunden ab. Entschieden wurde: lieber eine Woche alt als halb.
+# Einmal die Woche, montags früh, mit --frisch: Jede Seite, die sich geändert
+# haben kann, wird neu geholt, und was seit einer Woche kein Lauf angefasst
+# hat, fliegt aus dem Zwischenspeicher. Bis Dezember 2026 lief das täglich.
+# Festivals ändern sich nicht täglich, die Quellen trugen aber jeden Tag
+# Tausende Abrufe, und zuletzt brach jeder vierte Lauf nach sechs Stunden ab.
+# Entschieden wurde: lieber eine Woche alt als halb.
 #
 # Donnerstags ein kurzer Lauf ohne einen einzigen Abruf: Er holt nur den
 # Zwischenspeicher zurück. GitHub löscht, was sieben Tage lang niemand
