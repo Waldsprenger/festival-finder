@@ -1,10 +1,10 @@
 """Der Ablauf des Sammellaufs — nicht die Kunst der einzelnen Quelle.
 
 Geprüft wird hier, was `sammeln.py` selbst entscheidet: dass ein Parsefehler
-das Festival kostet und nicht den Lauf, dass eine schweigende Quelle ihren
-mitgebrachten Stand bekommt — und dass ein Lauf, der jede Seite von der Platte
-nimmt, diesen Stand nicht neu datiert. Dazu, Seite für Seite, wann ein
-Datensatz aus einem früheren Lauf einspringen darf und wann nicht mehr.
+das Festival kostet und nicht den Lauf, dass eine schweigende oder umgebaute
+Quelle ihren mitgebrachten Stand bekommt — und dass ein Lauf, der jede Seite
+von der Platte nimmt, diesen Stand nicht neu datiert. Dazu, Seite für Seite,
+wann ein Datensatz aus einem früheren Lauf einspringen darf und wann nicht mehr.
 """
 
 import threading
@@ -63,6 +63,18 @@ class TestEinlesen:
         netz = netz_mit(["a"])                     # b antwortet nicht
         funde, _ = sammeln.funde_sammeln(netz, 2026, quellen=[Verzeichnis()])
         assert [f.name for f in funde] == ["Fest a"]
+
+    def test_ein_fehler_beim_abruf_kostet_nur_seine_seite(self, ordner):
+        class Bricht(StillerAbrufer):
+            def fetch(self, url, retries=3, pruefen=None):
+                if url.endswith("/a"):
+                    raise UnicodeError("label too long")
+                return super().fetch(url, retries, pruefen)
+
+        netz = Bricht({"https://ft.test/b": "<html>x</html>"})
+        funde, ergebnis = sammeln.funde_sammeln(netz, 2026, quellen=[Verzeichnis()])
+        assert [f.name for f in funde] == ["Fest b"]
+        assert ergebnis.parsefehler == {"festivalticker": 1}
 
 
 class TestMitgebrachterStand:
@@ -218,6 +230,78 @@ class TestLetzterGuterStand:
         netz.geholt["ft.test"] = 1
         _, ergebnis = sammeln.funde_sammeln(netz, 2026, quellen=[Andere()])
         assert ergebnis.stand == {"wannafest": date.today().isoformat()}
+
+
+class Liste(Quelle):
+    """Eine Quelle, die alle ihre Festivals auf einmal nennt, wie festileaks."""
+
+    name = "wannafest"
+    startseite = "https://ft.test/"
+
+    def __init__(self, *kennungen):
+        self.kennungen = kennungen
+
+    def sammeldatei(self, netz, seit):
+        return [fund(self.name, f"https://ft.test/{k}", f"Fest {k}") for k in self.kennungen]
+
+
+class TestSammelquelle:
+    """Eine Liste ist die ganze Antwort ihrer Quelle — oder gar keine."""
+
+    def test_was_nicht_mehr_darin_steht_geht(self, ordner):
+        vorrat_anlegen("a", "b", "c")
+        funde, ergebnis = sammeln.funde_sammeln(netz_mit([]), 2026, quellen=[Liste("a", "b")])
+        assert namen(funde) == ["Fest a", "Fest b"]
+        assert ergebnis.uebernommen == {}
+
+    def test_eine_auffallend_kurze_liste_raeumt_den_stand_nicht_ab(self, ordner):
+        vorrat_anlegen("a", "b", "c")
+        funde, ergebnis = sammeln.funde_sammeln(netz_mit([]), 2026, quellen=[Liste("a")])
+        assert namen(funde) == ["Fest a", "Fest b", "Fest c"]
+        assert ergebnis.uebernommen == {"wannafest": 2}
+
+    def test_festileaks_ohne_liste_behaelt_den_letzten_stand(self, ordner):
+        (quelle,) = (q for q in alle() if q.name == "festileaks")
+        schnappschuss.schreiben("festileaks", [
+            fund("festileaks", "https://festileaks.com/festival/pitfest/2027/", "Pitfest")])
+        netz = StillerAbrufer()                    # die Agenda antwortet nicht
+        funde, ergebnis = sammeln.funde_sammeln(netz, 2026, quellen=[quelle])
+        assert len(netz.gefragt) == 1 and "/agenda-ajax/" in netz.gefragt[0]
+        assert namen(funde) == ["Pitfest"]
+        assert ergebnis.mitgebracht == {"festileaks": date.today().isoformat()}
+
+
+class TestGescheiterteQuelle:
+    """Hat eine Quelle ihre Übersicht umgebaut, scheitert ihr Leser schon daran,
+    bevor er ein einziges Festival sieht. Bis Weihnachten 2026 wäre damit der
+    ganze Lauf abgebrochen."""
+
+    @pytest.mark.parametrize("stelle", ["sammeldatei", "adressen"])
+    def test_ihr_stand_springt_ein_und_die_uebrigen_laufen_weiter(self, ordner, stelle):
+        def umgebaut(self, netz, seit):
+            raise KeyError("href")
+
+        quelle = type("Umgebaut", (Quelle,), {"name": "wannafest", stelle: umgebaut})()
+        vorrat_anlegen("c", stand=vor_tagen(7))
+        netz = netz_mit(["a", "b"])
+        funde, ergebnis = sammeln.funde_sammeln(netz, 2026, quellen=[quelle, Verzeichnis()])
+        assert namen(funde) == ["Fest a", "Fest b", "Fest c"]
+        assert ergebnis.mitgebracht == {"wannafest": vor_tagen(7)}
+        # Still darf das nicht bleiben
+        assert ergebnis.parsefehler == {"wannafest": 1}
+        assert netz.meldungen == ["wannafest: Lesen gescheitert: KeyError: 'href'"]
+        (warnung,) = pruefung.rueckgriffe(ergebnis)
+        assert warnung.startswith("wannafest: ließ sich nicht lesen")
+
+    def test_ohne_stand_bleibt_sie_leer(self, ordner):
+        class Umgebaut(Quelle):
+            name = "wannafest"
+
+            def adressen(self, netz, seit):
+                raise KeyError("href")
+
+        funde, ergebnis = sammeln.funde_sammeln(netz_mit([]), 2026, quellen=[Umgebaut()])
+        assert funde == [] and ergebnis.funde == {"wannafest": 0}
 
 
 class Selten(Andere):

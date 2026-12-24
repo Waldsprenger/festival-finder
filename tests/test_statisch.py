@@ -7,7 +7,7 @@ Namen, und damit galt `lauf` für die ganze Funktion als lokal: Der Aufruf oben
 warf einen `UnboundLocalError`, und zwar erst nach achtzig Minuten Sammeln.
 
 Kein Test hat das gemerkt, weil `befehl_sammeln` keinen hat — die Funktion
-holt zwölf Verzeichnisse ab, das lässt sich nicht sinnvoll nachstellen. Ein
+holt alle Verzeichnisse ab, das lässt sich nicht sinnvoll nachstellen. Ein
 Blick auf den Quelltext hätte gereicht: pyflakes meldet genau diesen Fall.
 """
 

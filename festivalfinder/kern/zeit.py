@@ -6,17 +6,19 @@ Termine in drei Formen:
 
     2026-08-19, 2026-08-19T18:00      Datenblätter (schema.org)
     19.08.2026                        deutschsprachige Quellen
-    August 19, 2026 / 19 Aug 2026     englischsprachige Quellen
+    August 19, 2026 / 19 Aug 2026     englischsprachige Quellen, ebenso das
+                                      niederländische „19 augustus 2026"
 """
 
 import re
 from datetime import date
 
 #: Monatsnamen deutsch und englisch, erkannt an den ersten drei Buchstaben:
-#: „Aug", „Aug.", „August", „Mär", „March".
+#: „Aug", „Aug.", „August", „Mär", „March". Niederländisch weichen nur „maart"
+#: und „mei" davon ab.
 _MONATE = {
     1: ("januar", "january"), 2: ("februar", "february"),
-    3: ("maerz", "märz", "march"), 4: ("april",), 5: ("mai", "may"),
+    3: ("maerz", "märz", "march", "maart"), 4: ("april",), 5: ("mai", "may", "mei"),
     6: ("juni", "june"), 7: ("juli", "july"), 8: ("august",),
     9: ("september",), 10: ("oktober", "october"), 11: ("november",),
     12: ("dezember", "december"),
@@ -61,7 +63,7 @@ def aus_deutsch(wert) -> date | None:
 
 
 def aus_englisch(wert) -> date | None:
-    """„August 19, 2026" oder „19 Aug 2026"."""
+    """„August 19, 2026" oder „19 Aug 2026", auch „19 augustus 2026"."""
     text = str(wert or "").strip()
     for muster, jahr, monat, tag in ((_MONAT_ZUERST, 3, 1, 2), (_TAG_ZUERST, 3, 2, 1)):
         if (m := muster.match(text)):

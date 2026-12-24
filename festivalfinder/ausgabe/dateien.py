@@ -7,7 +7,7 @@ weiter lesen können: Gegen ihn prüft die Schranke vor dem Veröffentlichen. Di
 Zwei Funktionen, weil zwei Schritte: **`bestand()` gehört zum Sammeln** und
 schreibt das einzige Ergebnis, das ein Lauf hinterlässt. **`tabellen()` gehört
 zum Bauen** und leitet daraus ab. Ein Bauschritt, der nur den Code betrifft,
-kommt damit ohne einen neuen Abruf bei zwölf Quellen aus: Er liest den Bestand
+kommt damit ohne einen neuen Abruf bei allen Quellen aus: Er liest den Bestand
 des letzten Laufs und erzeugt alles Übrige neu.
 """
 

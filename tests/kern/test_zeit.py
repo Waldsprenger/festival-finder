@@ -28,6 +28,11 @@ class TestLesen:
         assert zeit.aus_englisch("19 Aug 2026") == date(2026, 8, 19)
         assert zeit.aus_englisch("Aug. 19 2026") == date(2026, 8, 19)
 
+    def test_niederlaendisch_steht_wie_englisch(self):
+        """So schreibt festileaks seine Termine."""
+        assert zeit.aus_englisch("19 augustus 2026") == date(2026, 8, 19)
+        assert zeit.aus_englisch("5 mei 2027") == date(2027, 5, 5)
+
     @pytest.mark.parametrize("wert", ["", None, "demnächst", "Sommer 2026"])
     def test_was_kein_datum_ist_gibt_none(self, wert):
         assert zeit.aus_iso(wert) is None
@@ -46,6 +51,12 @@ class TestMonatsnamen:
         assert zeit.monat_nummer("August") == zeit.monat_nummer("Aug") == 8
         assert zeit.monat_nummer("March") == zeit.monat_nummer("Mär") == 3
         assert zeit.monat_nummer("Dez.") == 12
+
+    def test_niederlaendisch(self):
+        """„maart" und „mei" beginnen anders als im Deutschen und Englischen."""
+        namen = ("januari februari maart april mei juni juli augustus september "
+                 "oktober november december")
+        assert [zeit.monat_nummer(n) for n in namen.split()] == list(range(1, 13))
 
     def test_ein_leerer_name_ist_kein_januar(self):
         """Der alte Vergleich über startswith() traf bei "" den ersten Eintrag."""

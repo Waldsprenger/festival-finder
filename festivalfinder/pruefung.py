@@ -42,6 +42,7 @@ ARTEN = {
     "leer": "kein einziger Fund",
     "teils": "aus früheren Läufen",
     "schweigt": "hat nicht geantwortet",
+    "unlesbar": "ließ sich nicht lesen",
     "offen": "gibt aber wieder Daten heraus",
     "einbruch": " statt ",
 }
@@ -226,7 +227,7 @@ def ausbeute(funde: dict[str, int], festivals: int,
 
 
 def rueckgriffe(ergebnis) -> list[str]:
-    """Wo eine Quelle heute nicht geantwortet hat und frühere Läufe einspringen.
+    """Wo eine Quelle heute nichts beitrug und frühere Läufe einspringen.
 
     Für Quellen in `schnappschuss.MITGEBEN` ist das der Normalfall: Ihren
     Stand bringt ein Lauf von zu Hause, und gemeldet wird nur sein Alter. Bei
@@ -243,7 +244,11 @@ def rueckgriffe(ergebnis) -> list[str]:
             continue                      # planmäßig nicht gefragt oder angehalten
         if name in ergebnis.mitgebracht:
             if name not in schnappschuss.MITGEBEN:
-                warnungen.append(f"{name}: hat nicht geantwortet - eingesprungen "
+                # Schweigen gibt sich meist von selbst. Kam dagegen etwas an,
+                # woran der Leser scheiterte, muss jemand den Leser anpassen.
+                grund = ("ließ sich nicht lesen, vermutlich umgebaut"
+                         if ergebnis.parsefehler.get(name) else "hat nicht geantwortet")
+                warnungen.append(f"{name}: {grund} - eingesprungen "
                                  f"ist ihr Stand vom {ergebnis.mitgebracht[name]} "
                                  f"mit {n} Datensätzen")
             continue

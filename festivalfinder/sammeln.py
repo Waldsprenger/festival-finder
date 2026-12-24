@@ -82,10 +82,10 @@ def einlesen(netz: Abrufer, quelle: Quelle, urls: list[str],
             fertig += 1
             if fertig % 100 == 0:
                 zeile(f"  {quelle.name}: {fertig}/{len(urls)}")
-            html = auftrag.result()
-            if not html:
-                continue
             try:
+                html = auftrag.result()
+                if not html:
+                    continue
                 f = quelle.lesen(netz, url, html)
             except Exception as exc:
                 # Ein Fehler kostet dieses Festival, nicht den Lauf. Gezählt
@@ -215,18 +215,27 @@ def _eine_quelle(netz: Abrufer, quelle: Quelle, seit: int, limit: int,
             return behalten
 
     beantwortet: set[str] = set()
-    if type(quelle).sammeldatei is not Quelle.sammeldatei:
-        # Quellen mit einer Sammeldatei haben keine Adressen je Festival. Ihre
-        # Datei ist die ganze Antwort: Was darin fehlt, gibt es dort nicht mehr.
-        gefunden = quelle.sammeldatei(netz, seit) or []
-        zeile(f"  {name}: {len(gefunden)} Datensätze aus einer Datei")
-        if gefunden:
-            beantwortet = {f.url for f in vorrat.funde}
-    else:
-        urls = quelle.adressen(netz, seit)
-        zeile(f"  {name}: {len(urls)} Detailseiten")
-        gefunden = einlesen(netz, quelle, urls[:limit] if limit else urls,
-                            ergebnis.parsefehler, beantwortet)
+    try:
+        if type(quelle).sammeldatei is not Quelle.sammeldatei:
+            # Quellen mit einer Liste oder Datei haben keine Adressen je
+            # Festival. Sie ist die ganze Antwort: Was darin fehlt, gibt es
+            # dort nicht mehr.
+            gefunden = quelle.sammeldatei(netz, seit) or []
+            zeile(f"  {name}: {len(gefunden)} Datensätze aus Liste oder Datei")
+            if gefunden:
+                beantwortet = {f.url for f in vorrat.funde}
+        else:
+            urls = quelle.adressen(netz, seit)
+            zeile(f"  {name}: {len(urls)} Detailseiten")
+            gefunden = einlesen(netz, quelle, urls[:limit] if limit else urls,
+                                ergebnis.parsefehler, beantwortet)
+    except Exception as exc:
+        # Hat eine Quelle ihre Übersicht umgebaut, scheitert ihr Leser schon
+        # daran. Das kostet diese Quelle, nicht den Lauf: Ihr letzter Stand
+        # springt ein, als hätte sie geschwiegen.
+        ergebnis.parsefehler[name] = ergebnis.parsefehler.get(name, 0) + 1
+        netz.melde(f"{name}: Lesen gescheitert: {type(exc).__name__}: {exc}")
+        gefunden = []
 
     # Ein Teillauf ergänzt nichts — er wäre sonst so groß wie ein voller. Nur
     # wenn er gar nichts bekam, springt der Stand ein wie bisher.
@@ -261,10 +270,10 @@ def _eine_quelle(netz: Abrufer, quelle: Quelle, seit: int, limit: int,
 
     if dazu:
         ergebnis.mitgebracht[name] = ergebnis.stand[name] = vorrat.stand
-        zeile(f"  {name} antwortet nicht - Stand vom {vorrat.stand} "
+        zeile(f"  {name} liefert nichts - Stand vom {vorrat.stand} "
               f"mit {len(dazu)} Datensätzen")
     elif vorrat.funde:
         ergebnis.verfallen[name] = vorrat.stand
-        zeile(f"  {name} antwortet nicht - und ihr Stand vom {vorrat.stand} ist "
+        zeile(f"  {name} liefert nichts - und ihr Stand vom {vorrat.stand} ist "
               f"älter als {schnappschuss.HOECHSTALTER_TAGE} Tage")
     return dazu

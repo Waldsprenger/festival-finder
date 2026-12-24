@@ -14,6 +14,7 @@ eine eigene Schnittstelle hergibt (README, „Nicht erfasst").
 """
 
 from .basis import Quelle
+from .festileaks import Festileaks
 from .festivalabroad import FestivalAbroad
 from .festivalalarm import FestivalAlarm
 from .festivalfinder_eu import FestivalFinderEu
@@ -41,6 +42,7 @@ BAUPLAN = [
     TousLesFestivals,
     FestivalFlyer,
     FestivalFinderEu,
+    Festileaks,
     # Weltweit. Sie stehen hinten, weil die deutschsprachigen Quellen die
     # gewohnte Schreibweise deutscher Festivals führen.
     FestivalAbroad,

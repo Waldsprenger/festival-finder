@@ -44,7 +44,7 @@ class Quelle:
         raise NotImplementedError
 
     def sammeldatei(self, netz: Abrufer, seit: int) -> list[Fund] | None:
-        """Quellen, die alles in einer Datei liefern, überschreiben das."""
+        """Quellen, die alles in einer Liste oder Datei führen, überschreiben das."""
         return None
 
     def wieder_offen(self, netz: Abrufer, seit: int) -> bool | None:

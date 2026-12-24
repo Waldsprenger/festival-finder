@@ -108,8 +108,12 @@ ABSTAND = 0.25
 #: festivalfinder.eu bat am 21. Dezember 2026 so beharrlich um Ruhe, dass 40
 #: Trefferlisten liegen blieben; mit einer Sekunde Abstand dauern ihre gut
 #: 2.000 Seiten eine gute halbe Stunde.
+#: festileaks pflegt eine Gemeinschaft von Freiwilligen, und jede Seite der
+#: Liste ist dort eine Datenbankabfrage; bei gut 20 Seiten kostet die Sekunde
+#: nichts.
 ABSTAND_JE_HAUS = {"www.festivalticker.de": 3.0, "www.festivalplaner.de": 1.0,
-                   "www.thatfestivalsite.com": 1.0, "www.festivalfinder.eu": 1.0}
+                   "www.thatfestivalsite.com": 1.0, "www.festivalfinder.eu": 1.0,
+                   "festileaks.com": 1.0}
 #: Sekunden bis zum Verbindungsaufbau: Wer in zehn Sekunden keine Verbindung
 #: annimmt, nimmt sie auch in 45 nicht an.
 WARTEN_VERBINDUNG = 10

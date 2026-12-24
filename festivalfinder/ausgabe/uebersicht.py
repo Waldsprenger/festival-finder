@@ -21,7 +21,7 @@ def esc(v) -> str:
 
 
 def kuerzel() -> dict[str, str]:
-    """Zwei Buchstaben je Quelle — eindeutig, auch bei zwölf.
+    """Zwei Buchstaben je Quelle — eindeutig, so viele es auch sind.
 
     Die meisten Namen beginnen mit „festival"; die ersten beiden Buchstaben
     ergäben also achtmal „FE". Genommen wird deshalb der erste Buchstabe plus

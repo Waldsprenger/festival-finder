@@ -1,7 +1,7 @@
 """robots.txt so lesen, wie RFC 9309 es vorschreibt.
 
 Pythons eigener Leser kennt weder `*` noch `$` und nimmt die erste passende
-Regel statt der längsten. Drei der zwölf Quellen schreiben Muster wie
+Regel statt der längsten. Drei der Quellen schreiben Muster wie
 „Disallow: /festival/*/termin-melden" (Stand Dezember 2026).
 """
 

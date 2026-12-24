@@ -1,6 +1,6 @@
 # Festival-Übersicht weltweit
 
-Vierzehn Festivalverzeichnisse, zu einem weltweiten Bestand zusammengeführt, plus
+Fünfzehn Festivalverzeichnisse, zu einem weltweiten Bestand zusammengeführt, plus
 eine statische Webseite, die daraus Schritt für Schritt nach Ort, Zeitraum,
 Entfernung, Preis, Größe, Bands und Genre filtert. Ein Datenlauf hält beides aktuell,
 ohne dass ein Rechner dafür laufen muss.
@@ -9,7 +9,7 @@ ohne dass ein Rechner dafür laufen muss.
 50.810 Acts · [Änderungshistorie](https://github.com/Waldsprenger/festival-finder/commits/main)
 
 ```
-   vierzehn Quellen, neun davon im Bestand
+   fünfzehn Quellen, neun davon im Bestand
         │  quellen/          je Quelle eine Datei: Adressen finden, Seite lesen
         ▼
    23.635 Funde              Fund: eingefrorener Datensatz mit festen Feldern
@@ -55,6 +55,7 @@ nichts voneinander.
 | `festivalfinder/quellen/touslesfestivals.py` | Frankreich, mit Anschrift und Koordinaten; ruht bis zur Zustimmung |
 | `festivalfinder/quellen/festivalflyer.py` | Großbritannien und Irland |
 | `festivalfinder/quellen/festivalfinder_eu.py` | Klassik, Theater, Osteuropa |
+| `festivalfinder/quellen/festileaks.py` | Niederlande, Belgien und die großen Festivals Europas, aus der Agendaliste |
 | `festivalfinder/quellen/festivalabroad.py` | weltweit, mit Koordinaten und Genres |
 | `festivalfinder/quellen/technoairlines.py` | Techno und Elektro weltweit; ruht bis zur Zustimmung |
 | `festivalfinder/quellen/thatfestivalsite.py` | Australien und die großen Festivals weltweit; ruht bis zur Zustimmung |
@@ -175,6 +176,7 @@ Doppelklick öffnen.
 | festivalticker.de | alle Listenseiten: Jahres-, Monats-, Länder- und Statusarchive; angehalten seit dem 24. Dezember 2026 | 1.971 | 1.966 |
 | festival-alarm.com | Jahresseiten **und** die Regionsseiten je Land | 935 | 930 |
 | festivalhopper.de | `sitemap-festivals.xml`, Jahrgang steht in der Adresse | 746 | 705 |
+| festileaks.com | die Liste der Agenda, 20 Festivals je Seite; seit Dezember 2026 | 21 | 409 |
 | festivalflyer.com | die Startseite, mehr ist nicht erreichbar; ruht seit Oktober 2026 | 12 | 1 |
 | festivalinfo.nl | 13 Monatsseiten, je Festival ein Datenblatt; ruht bis zur Zustimmung | 13 | – |
 | technoairlines.com | Festivalkarten der Sitemap, Jahrgang steht in der Adresse; ruht bis zur Zustimmung | 892 | – |
@@ -183,9 +185,10 @@ Doppelklick öffnen.
 
 Die zweiten Wege sind nachgemessen, nicht geraten: Über die Länderseiten von
 festivalsunited sind 30 Detailseiten erreichbar, die in der Sitemap fehlen —
-darunter das Exit Festival in Novi Sad. Eine Quelle, die alles auf einer
-Seite oder in einer Datei führt, liest `sammeldatei` auf einmal, statt jede
-Seite einzeln abzurufen (festivalinfo, aus der Monatsansicht).
+darunter das Exit Festival in Novi Sad. Eine Quelle, die alles in einer Liste
+oder Datei führt, liest `sammeldatei` auf einmal, statt jede Festivalseite
+einzeln abzurufen (festivalinfo aus der Monatsansicht, festileaks aus der Liste
+seiner Agenda).
 
 Eine Quelle kann **ruhen**: `ruht` in ihrer Datei nennt den Grund, der Lauf
 fragt sie nicht mehr, zählt ihre Null nicht als Einbruch und vermerkt sie in
@@ -262,7 +265,7 @@ die Quelle in Fußnote und Impressum aufzunehmen — beides prüfen die Tests.
   höchstens alle vier Wochen, mit einer Sekunde Abstand.
 
 Was jede Quelle beiträgt und wo ihre Fallen liegen, steht im Kopf ihres
-Abschnitts in [quellen/](festivalfinder/quellen/). Sechs Beispiele:
+Abschnitts in [quellen/](festivalfinder/quellen/). Sieben Beispiele:
 
 - **festivalsunited** legt jeder Seite ein Datenblatt nach schema.org bei. Der
   Fließtext hat Vorrang — er beschreibt die dargestellte Ausgabe —, das
@@ -291,6 +294,17 @@ Abschnitts in [quellen/](festivalfinder/quellen/). Sechs Beispiele:
   Ort nennt, wird übergangen. Die Sitemap nennt die Seiten ohne „www."; der
   Lauf fragt gleich unter der Adresse, auf die sonst jede Anfrage umgeleitet
   würde.
+- **festileaks** ist die Agenda einer niederländischen Festivalgemeinde. Gelesen
+  wird nur ihre Liste, denn die Seiten der Festivals beantwortet der Server mit
+  404, obwohl sie im Browser zu sehen sind. Die Liste nennt Name, Termin und
+  Ort, dazu **höchstens drei Acts** je Festival; vom Rest steht dort nur die Zahl
+  („+294 meer"). Wo keine andere Quelle ein Line-up hat, bleibt es also bei
+  dreien. Städte heißen niederländisch („Neurenberg") und werden übersetzt. Jede
+  Seite sagt, wie viele Festivals es insgesamt sind; kommt eine nicht
+  vollständig an, gilt der letzte gute Stand, ebenso, wenn mehr als zwanzig
+  Festivals fehlen oder ohne Termin oder Ort ankommen. Die robots.txt gibt die
+  Liste frei, und der Disclaimer verbietet das Auslesen nicht (geprüft im
+  Dezember 2026). Widerspricht der Betreiber, fällt die Quelle heraus.
 
 **Nicht erfasst** — geprüft wurden neunzehn weitere Adressen und im Dezember
 2026 noch einmal dreißig, jede mit robots.txt und einem Blick auf ihren Aufbau;
@@ -317,7 +331,6 @@ sechzehn davon am 24. Dezember ein zweites Mal:
 | howler.co.za | Bedingungen verbieten Roboter |
 | pollstar.com, mixmag.asia | Nachrichten und Magazine, kein Verzeichnis |
 | indiehoy.com | lesbar, aber eine Konzertagenda für Argentinien: Unter 164 Terminen stehen rund zehn Festivals, die meisten großen davon kennt der Bestand schon |
-| festileaks.com | lesbar, aber noch nicht eingebaut. Bis zum 24. Dezember 2026 stand hier, die robots.txt sperre die Agenda; das war falsch: Die Seite holt ihre Liste unter einer erlaubten Adresse, und der Disclaimer äußert sich zum Auslesen nicht |
 | festival-abroad.com, thatfestivalsite.com.au | gibt es nicht; gemeint waren festivalabroad.com und thatfestivalsite.com |
 | festapp.io, festivalnetworks.com | die Betreiber haben im Dezember 2026 widersprochen; nicht wieder aufnehmen |
 | jambase.com | Seiten laut Bedingungen nicht automatisch lesbar; die Schnittstelle nur, wenn ihre Daten nicht öffentlich herunterzuladen sind — bei einer Seite ohne Server ist jede Angabe in `data.js` herunterladbar. Geklärt wird das mit dem Betreiber |
@@ -360,6 +373,11 @@ Quelle ganz schweigt, sondern Seite für Seite: Was heute nicht zu holen war —
 Zeitüberschreitung, 429, Frist des Laufs —, behält den Datensatz vom letzten
 Mal. Keine Sperre wird dabei umgangen; die Daten stammen aus Abrufen, die die
 Seite selbst beantwortet hat.
+
+Bei einer Quelle, die ihre Festivals nur in einer Liste nennt, geht das nicht
+Seite für Seite: Fehlt eine einzige Seite der Agenda von festileaks, gilt der
+Abruf als gescheitert, und der ganze letzte Stand springt ein. Sonst sähe es so
+aus, als gäbe es die Festivals dieser Seite nicht mehr.
 
 Am 21. Dezember 2026 bat festivalfinder.eu so beharrlich um Ruhe, dass 40
 Trefferlisten liegen blieben; ihre 400 Festivals kamen aus dem Lauf vom
@@ -420,8 +438,8 @@ warten, wie es bei jambase hilft, konnte hier also nichts ausrichten.
 
 Seither hält der Abrufer zu jedem Rechner einen **Mindestabstand** ein,
 gezählt von Beginn zu Beginn und gleich, wie viele Fäden gerade fragen:
-höchstens vier Anfragen je Sekunde im Allgemeinen, bei festivalplaner und
-festivalfinder.eu eine je Sekunde, bei festivalticker eine alle drei Sekunden
+höchstens vier Anfragen je Sekunde im Allgemeinen, bei festivalplaner, festileaks
+und festivalfinder.eu eine je Sekunde, bei festivalticker eine alle drei Sekunden
 (`ABSTAND_JE_HAUS` in `netz/abrufer.py`). Die Abfragen der
 Weiterleitungen zu den Festivalseiten zählen mit, denn sie stehen ebenfalls
 bei festivalticker. Ein voller Durchgang dort dauerte damit gut 100 Minuten
@@ -642,10 +660,13 @@ verschiedener Quellen und treffen sich erst beim Zusammenführen.
 
 **Zweitnamen.** Was kein Buchstabenvergleich findet, steht in
 [data/festival_aliase.json](data/festival_aliase.json): „Carnival of Cultures"
-ist der Berliner „Karneval der Kulturen", und „Die Schagernacht München" ist
-ein Tippfehler in genau dem Wort, das den Namen ausmacht. Die Liste lässt sich
-ohne Codeänderung erweitern; der Name wird schon beim Einlesen ersetzt, sodass
-alle Stufen und die Anzeige dieselbe Schreibweise sehen.
+ist der Berliner „Karneval der Kulturen", „Spoorpark Live" heißt ab 2027 „Live
+At Spoorpark", und „Die Schagernacht München" ist ein Tippfehler in genau dem
+Wort, das den Namen ausmacht. Die Liste lässt sich ohne Codeänderung erweitern;
+der Name wird schon beim Einlesen ersetzt, sodass alle Stufen und die Anzeige
+dieselbe Schreibweise sehen. Verglichen wird der ganze Name samt Artikel: Bis
+Weihnachten 2026 fiel der weg, und „The Fest", ein Punkfestival in Florida, stand
+als „DAS FEST Karlsruhe" auf der Seite.
 
 **Acht Stufen** führen die Einträge zusammen. Die ersten sechs verlangen
 verschiedene Quellen — dieselbe Quelle führt kein Festival zweimal, wohl aber
@@ -655,8 +676,8 @@ Ausnahme davon:
 | Stufe | Kriterium | Fängt ab |
 |---|---|---|
 | 1 | Name + Jahr + Stadt exakt — außer eine Quelle nennt selbst zwei weit entfernte Termine, oder die Länder unterscheiden sich bei weit entferntem oder fehlendem Termin | den Normalfall; getrennt bleiben Bo-Mit-Rock im März und im September, „Bergenfest" (NO) und „Bergen Live" (NL) |
-| 2 | eindeutige Quellenpaare zu Name + Jahr, Termine höchstens 14 Tage auseinander | abweichende Ortsschreibweisen („Stemwede" / „Wehdem", „Kattowitz" / „Katowice") |
-| 3 | gleicher Starttermin + Ort + gemeinsamer Namensteil | „Kosmos Festival" gegen „Kosmos Festival Chemnitz" |
+| 2 | eindeutige Quellenpaare zu Name + Jahr, Termine höchstens 14 Tage auseinander, kein anderes Land — außer bei derselben offiziellen Adresse | abweichende Ortsschreibweisen („Stemwede" / „Wehdem", „Kattowitz" / „Katowice") |
+| 3 | gleicher Starttermin, dazu derselbe Name **oder** gleicher Ort und gemeinsamer Namensteil | „Kosmos Festival" gegen „Kosmos Festival Chemnitz" |
 | 4 | überlappender Zeitraum + Ort **oder Spielstätte**, Name steckt im anderen, kein Beiprogramm („Road to", „Warm-up", „Afterparty") | um einen Tag versetzte Termine (Neuborn Open Air), Gemeinde gegen Spielstätte (Thallichtenberg / Burg Lichtenberg) |
 | 5 | ähnliche Schreibweise (82 %), gleicher Ort, überlappender Zeitraum | „SonneMondSterne", „Elbriot", „Szigit" |
 | 6 | gleicher Name, eine Quelle ohne Termin, gleicher Ort **oder dieselbe offizielle Adresse** | Übersichtsseiten ohne bestätigtes Datum |
@@ -668,9 +689,23 @@ Festival* seine 30 Auftrittsorte zu einem Eintrag. Stufe 2 verzichtet auf den
 Ortsvergleich — sie lebt davon, dass die Quellen den Ort verschieden genau
 angeben — und prüft dafür den Termin: Ohne diese Frist verband sie das *Campus
 Festival* in Dresden mit dem in Debrecen und das *Sommer im Park* in Vellmar
-mit dem in Gera; eines der beiden verschwand jeweils aus der Liste. Der Starttermin schützt
-Stufe 3: „Winter Wutzrock" im Februar und „Wutzrock" im August teilen Stadt und
-Namen, sind aber zwei Feste. In Stufe 4 genügt ein Überlapp, dafür muss ein
+mit dem in Gera; eines der beiden verschwand jeweils aus der Liste. Seit
+Weihnachten 2026 fragt sie auch nach dem Land: *Country To Country* läuft in
+Rotterdam und einen Tag später in Berlin. An den Daten vom Oktober trennte das
+elf Paare, jedes zu Recht — so hing das *Fest Jazz* aus der Bretagne am *Montreux
+Jazz Festival*. Irrt sich eine Quelle beim Land, steht ein Fest dafür einmal zu
+oft da; das ist das kleinere Übel. Schwerer als das Land wiegt nur dieselbe
+offizielle Adresse: Das Kreuzfahrtfestival *70000 Tons Of Metal* legt in Florida
+ab und auf den Bahamas an.
+
+Der Starttermin schützt Stufe 3: „Winter Wutzrock" im Februar und „Wutzrock" im
+August teilen Stadt und Namen, sind aber zwei Feste. Heißen zwei Einträge gleich
+und beginnen am selben Tag, fragt sie weder nach Ort noch nach Land. In den
+Daten vom Oktober betraf das zwei Paare aus zwei Ländern: Beim *Third Eye
+Festival* in Berlin nennt eine Quelle die Niederlande, das *Yard Festival* in
+Portugal und das in Stockholm sind dagegen wirklich zwei.
+
+In Stufe 4 genügt ein Überlapp, dafür muss ein
 Name vollständig im anderen stecken — ein gemeinsames Wort allein reicht nicht,
 sonst träfen sich „METAStadt Open Air Wien" und „Afrika Tage Wien" über die
 Stadt im Namen. Stufe 6 sucht über den Namen statt über den Jahrgang, den
@@ -681,7 +716,10 @@ Karten ohne Termin, ohne Stadt, ohne Preis. Sie nennen aber die offizielle
 Adresse, und `kosmosfestival.fi` gehört genau einem Fest; führt dieselbe
 Adresse zu mehreren Städten, bleibt der Eintrag lieber stehen. Und nennt ein
 terminloser Eintrag weder Ort noch Adresse — 2.493 tun das —, zählt allein der
-Name, aber nur, wenn er im ganzen Land auf eine einzige Stadt zeigt.
+Name, aber nur, wenn er im ganzen Land auf eine einzige Stadt zeigt. Zwei
+Schreibweisen gelten dabei als eine Stadt: „Antwerp" und „Antwerpen". Ein Ort,
+der zu keiner Ausgabe passt, zählt wie keiner: festivism nennt oft den Bezirk
+oder den Bundesstaat, „Queensland" etwa für Woodford.
 
 Stufe 7 lässt zum Schluss auch zwei Einträge derselben Quelle zusammen. Das ist
 die ausdrückliche Ausnahme von der Regel, dass eine Quelle kein Fest doppelt
@@ -1545,7 +1583,7 @@ oder das Gedächtnis neu begann: Von ihr kommt auch nichts mehr.
 pip install -r requirements.txt && python -m pytest tests -q
 ```
 
-1.127 Tests in rund 15 Sekunden, ohne Netz und ohne Datenbestand. Sie halten
+1.198 Tests in rund 15 Sekunden, ohne Netz und ohne Datenbestand. Sie halten
 fest, warum die Regeln so aussehen, wie sie aussehen — fast jeder Fall stand
 einmal falsch in den Daten:
 
@@ -1592,12 +1630,14 @@ auffallen, bevor er sich in die veröffentlichten Daten schreibt.
 **An echten Seiten statt an Schnipseln.** Handgeschriebene Testschnipsel halten
 fest, was gemeint war — nicht, was die Quellen schicken. Genau dort sassen die
 letzten Fehler. In `tests/seiten/` liegen deshalb je Quelle ein bis zwei echte
-Seiten, eingefroren und gepackt (zusammen 0,3 MB). Die der fünf Quellen vom
+Seiten, eingefroren und gepackt (zusammen 0,3 MB). Die der sechs Quellen vom
 Dezember 2026 sind auf das gekürzt, was ihr Leser braucht; von festivalticker,
 das angehalten ist, liegt keine mehr bei. Jede wird gelesen und das Ergebnis
 gegen dieselben Regeln geprüft, die auch der Lauf anlegt; dazu kommt jede Seite
 noch einmal leer, abgeschnitten, ohne Auszeichnung und als bloßer Satz. Ein
 Leser darf dann nichts finden — abstürzen oder etwas erfinden darf er nicht.
+Die Listen von festivalinfo und festileaks tragen viele Festivals je Seite;
+geprüft werden sie deshalb für sich, in `test_eigenheiten.py`.
 
 ## Wenn eine Quelle sich ändert
 
@@ -1608,7 +1648,9 @@ und meldet, wenn eine um mehr als ein Fünftel einbricht. Ebenso gemeldet wird,
 wie viele Detailseiten ein Leser gar nicht verarbeiten konnte: Ein einzelner
 unerwarteter Wert kostet dieses Festival, nicht den Lauf — aber er soll
 auffallen. Ein Preis wie „8.900.00" im Datenblatt hat auf diese Weise 26
-Einträge gekostet, bis er auffiel.
+Einträge gekostet, bis er auffiel. Und scheitert ein Leser schon an der
+Übersicht seiner Quelle, springt deren letzter Stand ein; die übrigen Quellen
+laufen weiter, und die Meldung sagt, dass die Seite vermutlich umgebaut wurde.
 
 **Und der Lauf prüft sein eigenes Ergebnis.** Nicht „wie beim letzten Mal",
 sondern „in sich stimmig": Passt das Jahr zum Termin, liegt das Ende nicht vor

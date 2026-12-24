@@ -257,10 +257,11 @@ def test_die_adressen_abgeschalteter_quellen():
 class Ergebnis:
     """So viel von `sammeln.Ergebnis`, wie `rueckgriffe` liest."""
 
-    def __init__(self, funde, uebernommen, mitgebracht=None, takt=None, aeltester=None):
+    def __init__(self, funde, uebernommen, mitgebracht=None, takt=None, aeltester=None,
+                 parsefehler=None):
         self.funde, self.uebernommen = funde, uebernommen
         self.mitgebracht, self.takt = mitgebracht or {}, takt or {}
-        self.aeltester = aeltester or {}
+        self.aeltester, self.parsefehler = aeltester or {}, parsefehler or {}
 
 
 class TestRueckgriffe:
@@ -278,6 +279,14 @@ class TestRueckgriffe:
             {"festivalalarm": 1391}, {"festivalalarm": 1391},
             mitgebracht={"festivalalarm": "2026-12-07"}))
         assert any("hat nicht geantwortet" in w for w in warnungen)
+
+    def test_ein_umbau_heisst_nicht_schweigen(self):
+        """Schweigen gibt sich meist von selbst, an einem Umbau muss jemand arbeiten."""
+        warnungen = pruefung.rueckgriffe(Ergebnis(
+            {"festileaks": 408}, {"festileaks": 408},
+            mitgebracht={"festileaks": "2026-12-28"}, parsefehler={"festileaks": 1}))
+        assert warnungen == ["festileaks: ließ sich nicht lesen, vermutlich umgebaut - "
+                             "eingesprungen ist ihr Stand vom 2026-12-28 mit 408 Datensätzen"]
 
     def test_was_von_zu_hause_kommt_darf_schweigen(self, monkeypatch):
         """Den Stand frischt ein Lauf von zu Hause auf — ihr Schweigen ist gewollt."""
@@ -329,6 +338,10 @@ class TestSchluessel:
          "trägt nach 56 Tagen nicht mehr", "festivalticker:verfallen"),
         ("jambase: 400 von 1000 Datensätzen aus früheren Läufen, der älteste vom "
          "2026-11-30", "jambase:teils"),
+        ("festileaks: hat nicht geantwortet - eingesprungen ist ihr Stand vom "
+         "2026-12-28 mit 408 Datensätzen", "festileaks:schweigt"),
+        ("festileaks: ließ sich nicht lesen, vermutlich umgebaut - eingesprungen ist "
+         "ihr Stand vom 2026-12-28 mit 408 Datensätzen", "festileaks:unlesbar"),
         ("festivalflyer: ruht, gibt aber wieder Daten heraus", "festivalflyer:offen"),
     ])
     def test_je_art_ein_schluessel(self, warnung, schluessel):

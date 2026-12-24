@@ -3,7 +3,7 @@
 Pythons eigener Leser (`urllib.robotparser`) kennt weder `*` noch `$` in den
 Pfaden und nimmt die erste passende Regel statt der längsten. „Disallow:
 /festival/*" hielte er für einen Pfad, der wörtlich so heißt — und erlaubte
-damit alles, was darunter liegt. Drei der zwölf Quellen schreiben solche Regeln
+damit alles, was darunter liegt. Drei der Quellen schreiben solche Regeln
 (Stand Dezember 2026). Keine davon trifft die Seiten, die der Lauf liest; das
 soll aber ein Leser feststellen, der die Regeln versteht.
 

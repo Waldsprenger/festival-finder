@@ -11,7 +11,8 @@ festivalplaner kam im Dezember 2026 dazu, mit vergangenen Ausgaben unter
 eigener Adresse, leeren Doppeln und Adressen mit zwei Schemata. Die stehen hier,
 bevor sie in den Daten stehen. Wer zugleich dazukam, aber ruht, bis sein
 Betreiber zustimmt, liest hier trotzdem schon: festivalinfo, technoairlines,
-touslesfestivals und thatfestivalsite.
+touslesfestivals und thatfestivalsite. festileaks folgte an Weihnachten: eine
+Liste auf Niederländisch, Seite für Seite.
 """
 
 import json
@@ -23,6 +24,7 @@ import pytest
 from festivalfinder.kern.orte import ist_land
 from festivalfinder.kern.text import valid_band
 from festivalfinder.quellen import alle
+from festivalfinder.quellen.festileaks import listenseite, termin
 from festivalfinder.quellen.festivalinfo import monate, monatsseite
 from festivalfinder.quellen.festivalticker import bands as ft_bands
 from festivalfinder.quellen.thatfestivalsite import acts as tfs_acts
@@ -299,6 +301,234 @@ class TestFestivalinfo:
         assert LESER["festivalinfo"].ruht
         assert LESER["festivalinfo"].wieder_offen(netz, 2026) is None
         assert not netz.gefragt
+
+
+FL_HEUTE = date(2026, 12, 25)
+
+
+def fl_seite(nr: int) -> str:
+    """Die Adresse einer Listenseite, gefragt am ersten Weihnachtstag 2026."""
+    return listenseite(date(2026, 12, 1), nr)
+
+
+def fl_eintrag(titel: str = "X", tage: str = "10 juni 2027", ort: str = "Utrecht, Nederland",
+               flagge: str = "nl Nederland", pfad: str = "/festival/x/2027/",
+               lineup: str = "") -> str:
+    """Ein Eintrag der Agendaliste, auf das Nötige gekürzt."""
+    kuerzel, _, land = flagge.partition(" ")
+    bild = f'<img alt="{land}" src="/media/flags/{kuerzel}.png">' if flagge else ""
+    return ('<div class="festivals-list-item">'
+            f'<a class="festival-item article" href="{pfad}">'
+            f'<span class="festival-title">{titel} </span>'
+            f'<span class="festival-date"> {tage} </span>'
+            f'<span class="festival-location"><div class="flag">{bild}</div>'
+            f'<span>{ort}</span></span></a><div class="line-up-names">{lineup}</div></div>')
+
+
+def fl_liste(*eintraege: str, gesamt: int | None = None) -> str:
+    """Eine Seite der Agendaliste mit der Zählung, die sie selbst mitbringt."""
+    zahl = len(eintraege) if gesamt is None else gesamt
+    return "".join(eintraege) + f'<input type="hidden" id="totalres-val" value="{zahl}">'
+
+
+def fl_feste(ab: int, bis: int) -> list[str]:
+    """Fortlaufend benannte Einträge, jeder mit eigener Adresse."""
+    return [fl_eintrag(f"Fest {i}", pfad=f"/festival/fest-{i}/2027/") for i in range(ab, bis)]
+
+
+def fl_agenda(anzahl: int) -> dict[str, str]:
+    """So viele Festivals, zu je 20 auf die Seiten der Agenda verteilt."""
+    return {fl_seite(i // 20 + 1): fl_liste(*fl_feste(i, min(i + 20, anzahl)), gesamt=anzahl)
+            for i in range(0, anzahl, 20)}
+
+
+class TestFestileaks:
+    @staticmethod
+    def lesen(seiten: dict[str, str] | StillerAbrufer, seit: int = 2026):
+        netz = seiten if isinstance(seiten, StillerAbrufer) else StillerAbrufer(seiten)
+        return LESER["festileaks"].liste_lesen(netz, seit, FL_HEUTE)
+
+    def eintrag(self, **felder):
+        """Was der Leser aus einem einzelnen Eintrag macht."""
+        (f,) = self.lesen({fl_seite(1): fl_liste(fl_eintrag(**felder))})
+        return f
+
+    def test_die_agendaliste(self):
+        funde = {f.name: f for f in self.lesen({fl_seite(1): seite("festileaks_liste.html.gz")})}
+        assert set(funde) == {
+            "Strandopening", "All Day Long ZeeZout Special", "Pitfest", "Rock im Park",
+            "Bergenfest", "Heartland Festival", "Festival De Nimes", "Festival De Achtertuin"}
+        f = funde["Rock im Park"]
+        assert (f.von, f.bis) == (date(2027, 6, 4), date(2027, 6, 6))
+        assert (f.stadt, f.land) == ("Nürnberg", "DE"), "dort steht „Neurenberg“"
+        assert f.lineup == ("Bring Me the Horizon", "Evanescence", "Parkway Drive")
+        assert f.url == "https://festileaks.com/festival/rock-im-park/2027/"
+        assert (funde["Bergenfest"].stadt, funde["Bergenfest"].land) == ("Bergen", "NO")
+        assert funde["Pitfest"].lineup == (), "die Bitte um ein Line-up ist kein Act"
+
+    def test_jeder_fund_ist_sauber(self):
+        """Was die echten Seiten der übrigen Quellen bestehen müssen
+        (test_korpus.py), gilt auch hier."""
+        for f in self.lesen({fl_seite(1): seite("festileaks_liste.html.gz")}):
+            assert f.name == f.name.strip() and not re.search(r"\b20\d\d$", f.name)
+            assert not f.land or ist_land(f.land)
+            assert not re.search(r"[(),]", f.stadt)
+            assert f.von and f.bis >= f.von and f.jahr == str(f.von.year)
+            assert all(valid_band(a) for a in f.lineup)
+            assert not (f.preis or f.ort or f.webseite), "das nennt die Liste nicht"
+            assert not f.abgesagt
+
+    @pytest.mark.parametrize("text, von, bis", [
+        ("31 december 2026", (2026, 12, 31), (2026, 12, 31)),
+        ("13-16 januari 2027", (2027, 1, 13), (2027, 1, 16)),
+        ("31 maart - 4 april 2027", (2027, 3, 31), (2027, 4, 4)),
+        ("29 april – 1 mei 2027", (2027, 4, 29), (2027, 5, 1)),
+        ("30 december - 2 januari 2027", (2026, 12, 30), (2027, 1, 2)),
+        ("30 december 2026 - 2 januari 2027", (2026, 12, 30), (2027, 1, 2)),
+        ("13 juni - 11 september 2027", (2027, 6, 13), (2027, 9, 11)),
+    ])
+    def test_termine(self, text, von, bis):
+        assert termin(text) == (date(*von), date(*bis))
+
+    @pytest.mark.parametrize("text", [
+        "", "Datum onbekend", "juni 2027", "31 februari 2027",
+        "25 juli - 10 juni 2027", "16-13 januari 2027", "x - 10 juni 2027"])
+    def test_was_kein_termin_ist(self, text):
+        """„25 juli - 10 juni" ist verschrieben und kein Fest über elf Monate."""
+        assert termin(text) == (None, None)
+
+    def test_ohne_termin_bleibt_die_ausgabe(self):
+        """Sie steht hinten im Pfad — „strandopening-2026" ist nur der Name, unter
+        dem die Seite einmal angelegt wurde."""
+        f = self.eintrag(tage="", pfad="/festival/strandopening-2026/2027/")
+        assert (f.von, f.jahr) == (None, "2027")
+        assert f.hinweis == "Termin noch nicht veröffentlicht"
+
+    @pytest.mark.parametrize("ort, flagge, stadt, land", [
+        ("Groningen, Nederland", "nl Nederland", "Groningen", "NL"),
+        ("Bergen (NO), Noorwegen", "no Noorwegen", "Bergen", "NO"),
+        ("Chicago, Illinois, Verenigde Staten", "us Verenigde Staten", "Chicago", "US"),
+        ("Denemarken", "dk Denemarken", "", "DK"),
+        ("Nijmegen", "", "Nijmegen", ""),
+        ("", "", "", ""),
+        ("Parijs, Frankrijk", "fr Frankrijk", "Paris", "FR"),
+        ("Den Bosch, Nederland", "nl Nederland", "'s-Hertogenbosch", "NL"),
+        ("Luik, België", "be België", "Lüttich", "BE"),
+        ("Liège, België", "be België", "Lüttich", "BE"),
+    ])
+    def test_ort_und_land(self, ort, flagge, stadt, land):
+        f = self.eintrag(ort=ort, flagge=flagge)
+        assert (f.stadt, f.land) == (stadt, land)
+
+    @pytest.mark.parametrize("marke, abgesagt", [
+        ("Uitverkocht", False), ("Featured", False), ("Cancelled", True)])
+    def test_die_marke_gehoert_nicht_zum_namen(self, marke, abgesagt):
+        f = self.eintrag(titel=f'Pitfest <span class="label festival-status">{marke}</span>')
+        assert (f.name, f.abgesagt) == ("Pitfest", abgesagt)
+
+    def test_die_zahl_der_uebrigen_acts_ist_kein_act(self):
+        f = self.eintrag(lineup='<a href="/artist/toto/">Toto</a>, <a href="/artist/sch/">SCH</a>'
+                                ' <span class="line-up-more">+294 meer</span>')
+        assert f.lineup == ("Toto", "SCH")
+
+    def test_eine_preisverleihung_ist_kein_act(self):
+        """Beim Eurosonic Noorderslag steht sie dort unter den Acts."""
+        f = self.eintrag(lineup='<a href="/artist/toto/">Toto</a>, '
+                                '<a href="/artist/popprijs/">Popprijs</a>')
+        assert f.lineup == ("Toto",)
+
+    def test_alle_seiten_bis_zur_letzten(self):
+        netz = StillerAbrufer(fl_agenda(45))
+        assert len(self.lesen(netz)) == 45
+        assert netz.gefragt == [fl_seite(1), fl_seite(2), fl_seite(3)]
+        assert not netz.meldungen
+
+    def test_keine_seite_hinter_einer_vollen_letzten(self):
+        netz = StillerAbrufer(fl_agenda(40))
+        assert len(self.lesen(netz)) == 40
+        assert netz.gefragt == [fl_seite(1), fl_seite(2)]
+
+    def test_eine_fehlende_seite_laesst_den_stand_stehen(self):
+        """Eine Sammelquelle liefert ihre ganze Antwort: Die Festivals der
+        fehlenden Seite fielen sonst aus dem Bestand."""
+        seiten = fl_agenda(45)
+        del seiten[fl_seite(2)]
+        netz = StillerAbrufer(seiten)
+        assert self.lesen(netz) == []
+        assert len(netz.meldungen) == 1 and "Agendaseite 2" in netz.meldungen[0]
+
+    @pytest.mark.parametrize("html", [
+        fl_liste(fl_eintrag(), gesamt=45), fl_liste(), "<html><body>Onderhoud</body></html>"])
+    def test_eine_halbe_seite_zaehlt_nicht(self, html):
+        """Ihre eigene Zählung verrät es. Auch eine leere Liste ist keine
+        Antwort: Kommende Festivals stehen dort immer."""
+        netz = StillerAbrufer({**fl_agenda(45), fl_seite(1): html})
+        assert self.lesen(netz) == []
+        assert "nicht vollständig" in netz.meldungen[0]
+
+    def test_wer_auf_die_naechste_seite_rueckt_steht_einmal_da(self):
+        """Kommt während des Lesens ein Festival dazu, schiebt es die übrigen
+        weiter: Das letzte der ersten Seite steht dann auch auf der zweiten."""
+        netz = StillerAbrufer({**fl_agenda(21), fl_seite(2): fl_liste(*fl_feste(19, 21), gesamt=22)})
+        assert len(self.lesen(netz)) == 21
+        assert netz.meldungen == ["21 von 22 Festivals der Agenda gelesen: https://festileaks.com"]
+
+    def test_was_auf_eine_gelesene_seite_rueckt_wird_vermisst(self):
+        """Fällt währenddessen eines weg, rücken die übrigen vor: Das erste der
+        zweiten Seite steht dann auf der ersten, und die ist schon gelesen."""
+        netz = StillerAbrufer({**fl_agenda(41), fl_seite(2): fl_liste(*fl_feste(21, 41), gesamt=40)})
+        assert "Fest 20" not in {f.name for f in self.lesen(netz)}
+        assert netz.meldungen == ["40 von 41 Festivals der Agenda gelesen: https://festileaks.com"]
+
+    @pytest.mark.parametrize("unlesbar", [
+        '<div class="festivals-list-item"><span class="festival-title">Y</span></div>',
+        fl_eintrag("Y", pfad="//[y/2027/")])
+    def test_ein_unlesbarer_eintrag_kostet_nur_sich_selbst(self, unlesbar):
+        """Der eine hat keine Adresse, an der des anderen scheitert der Leser."""
+        netz = StillerAbrufer({fl_seite(1): fl_liste(fl_eintrag("Pitfest"), unlesbar)})
+        assert [f.name for f in self.lesen(netz)] == ["Pitfest"]
+        assert netz.meldungen[-1].startswith("1 von 2 Festivals der Agenda gelesen")
+
+    @pytest.mark.parametrize("klasse", ["festival-title", "festival-date", "festival-location"])
+    def test_nach_einem_umbau_gilt_die_liste_nicht(self, klasse):
+        """Sonst überschriebe sie den guten Stand mit Festivals ohne Termin oder
+        Ort, und keine Meldung verriete es: Ihre Zahl stimmte ja."""
+        seiten = {adresse: html.replace(f'"{klasse}"', '"umbenannt"')
+                  for adresse, html in fl_agenda(45).items()}
+        with pytest.raises(ValueError, match="nur 0 von 45 Festivals der Agenda"):
+            self.lesen(seiten)
+
+    @pytest.mark.parametrize("ohne", [{"tage": ""}, {"ort": "", "flagge": ""}])
+    def test_ein_paar_ohne_termin_oder_ort_sind_kein_umbau(self, ohne, monkeypatch):
+        """Zwei von 408 hatten im Dezember 2026 keinen Ort."""
+        monkeypatch.setattr("festivalfinder.quellen.festileaks.LUECKEN", 2)
+
+        def mit(anzahl: int) -> dict[str, str]:
+            luecken = [fl_eintrag(pfad=f"/festival/luecke-{i}/2027/", **ohne)
+                       for i in range(anzahl)]
+            return {fl_seite(1): fl_liste(*luecken, *fl_feste(anzahl, 5))}
+
+        assert len(self.lesen(mit(2))) == 5
+        with pytest.raises(ValueError, match="nur 2 von 5"):
+            self.lesen(mit(3))
+
+    def test_eine_unmoegliche_zahl_beendet_die_runde(self, monkeypatch):
+        monkeypatch.setattr("festivalfinder.quellen.festileaks.HOECHSTENS", 2)
+        netz = StillerAbrufer(fl_agenda(45))
+        assert self.lesen(netz) == []
+        assert len(netz.gefragt) == 2
+        assert "das kann nicht stimmen" in netz.meldungen[0]
+
+    def test_gefragt_wird_ab_dem_monatsersten_ohne_grenzen(self):
+        """Mit den Grenzen der Regler für Preis und Größe fehlten im Dezember
+        2026 vier Festivals."""
+        adresse = fl_seite(1)
+        assert "event_startdate=2026-12-01&event_enddate=2028-12-31&" in adresse
+        assert "&weekender=true&soldout=true&cancelled=true&" in adresse
+        assert not re.search("ticketprice|cap_", adresse)
+        netz = StillerAbrufer()
+        self.lesen(netz, seit=2028)
+        assert netz.gefragt == [listenseite(date(2028, 1, 1), 1)]
 
 
 TA = "https://www.technoairlines.com/festival/electric-island-toronto-on-canada-2027"

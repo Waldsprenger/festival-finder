@@ -1,6 +1,6 @@
 """Aus einer abgerufenen Seite das herausholen, was maschinenlesbar ist.
 
-Drei Wege, die sich alle zwölf Quellen teilen: der Elementbaum, die Sitemap
+Drei Wege, die sich die Quellen teilen: der Elementbaum, die Sitemap
 und das Datenblatt nach schema.org. Reine Funktionen ohne Netz — was hier
 hineingeht, ist bereits abgerufen.
 """
