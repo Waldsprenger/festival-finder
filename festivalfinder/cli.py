@@ -15,6 +15,7 @@
 Für den Lauf auf GitHub (nicht für zu Hause: das Packen räumt den Seitencache):
 
     python -m festivalfinder gedaechtnis packen|auspacken DATEI
+    python -m festivalfinder gedaechtnis pruefen
     python -m festivalfinder meldung --status success --ordner meldung
 """
 
@@ -141,7 +142,7 @@ def befehl_sammeln(args) -> int:
     # naturgemäß weniger.
     warnungen = [] if args.limit else [
         *pruefung.ausbeute(ergebnis.funde, len(festivals), ergebnis.mitgebracht,
-                           ergebnis.verfallen),
+                           ergebnis.verfallen, {q.name for q in alle() if q.angehalten}),
         *pruefung.rueckgriffe(ergebnis)]
     for warnung in warnungen:
         print(f"  ! {warnung}", file=sys.stderr)
@@ -374,10 +375,12 @@ def befehl_symbole(args) -> int:
 
 
 def befehl_gedaechtnis(args) -> int:
-    """gedaechtnis packen DATEI | gedaechtnis auspacken DATEI"""
+    """gedaechtnis packen DATEI | gedaechtnis auspacken DATEI | gedaechtnis pruefen"""
+    if args.ziel == ["pruefen"]:
+        return _gedaechtnis_pruefen()
     if len(args.ziel) != 2 or args.ziel[0] not in ("packen", "auspacken"):
-        print("Aufruf: gedaechtnis packen DATEI | gedaechtnis auspacken DATEI",
-              file=sys.stderr)
+        print("Aufruf: gedaechtnis packen DATEI | gedaechtnis auspacken DATEI | "
+              "gedaechtnis pruefen", file=sys.stderr)
         return 2
     was, datei = args.ziel[0], Path(args.ziel[1])
     if was == "packen":
@@ -400,6 +403,26 @@ def befehl_gedaechtnis(args) -> int:
         print(f"  {name:<38} {wie}")
     _spuren_tilgen()
     return 1 if "unlesbar" in ergebnis.values() else 0
+
+
+def _gedaechtnis_pruefen() -> int:
+    """Kam das Gedächtnis des letzten Laufs zurück? Wenn nicht, endet der Lauf
+    auf GitHub hier, bevor er sammelt oder baut.
+
+    Maßstab ist das Inhaltsverzeichnis, das beim Auspacken liegen bleibt, nicht
+    der Bestand: Bricht ein Neuanfang beim Sammeln ab, gibt es noch keinen, und
+    der nächste Lauf soll trotzdem dort weitermachen.
+    """
+    if verzeichnis := lies_json(DATA / gedaechtnis.VERZEICHNIS):
+        print(f"Gedächtnis vom {verzeichnis.get('stand', '?')} ist da")
+        return 0
+    # Damit das Issue sagen kann, woran es lag (werkzeug/meldung.py)
+    schreib_json(SCHRITTE, {meldung.GEDAECHTNIS: meldung.FEHLT})
+    # In einer Zeile: Was nach einem Umbruch käme, zeigte GitHub nicht an
+    print(f"::error::{meldung.OHNE_GEDAECHTNIS} Zuerst diesen Lauf wiederholen "
+          "(„Re-run jobs“). Hilft das nicht, steht im README unter „Das Gedächtnis "
+          "des Laufs“, was zu tun ist.")
+    return 1
 
 
 def _spuren_tilgen() -> None:
@@ -547,7 +570,8 @@ def main(argv=None) -> int:
                "schrift": befehl_schrift, "symbole": befehl_symbole, "orte": befehl_orte,
                "gedaechtnis": befehl_gedaechtnis, "meldung": befehl_meldung}
     ap.add_argument("befehl", nargs="?", default="alles", choices=list(befehle))
-    ap.add_argument("ziel", nargs="*", help="für gedaechtnis: packen|auspacken DATEI")
+    ap.add_argument("ziel", nargs="*",
+                    help="für gedaechtnis: packen|auspacken DATEI oder pruefen")
     args = ap.parse_args(argv)
     if args.protokoll:
         heimlauf.protokoll_umleiten(Path(args.protokoll), drehen=args.woechentlich)

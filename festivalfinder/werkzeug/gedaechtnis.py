@@ -26,6 +26,10 @@ auch über neuere. Jetzt reisen sie gepackt, und beim Auspacken gilt:
   die seitdem kein Lauf mehr anfasste, gehen beim Packen (beides über
   `python -m festivalfinder gedaechtnis`).
 
+Kommt gar keines zurück, endet der Lauf auf GitHub, bevor er sammelt oder baut
+(`python -m festivalfinder gedaechtnis pruefen`): Finge er von vorn an, verdeckte
+sein neues Gedächtnis das gute, das vielleicht nur gerade nicht zu erreichen war.
+
 Ausgepackt wird nur, was hierher gehört, nur, was sich lesen lässt, und nie
 über einen Pfad aus dem Archiv: Ein Eintrag „../.github/workflows/x.yml" bliebe
 sonst nicht in `data/`.
@@ -105,11 +109,15 @@ def packen(ziel: Path, daten: Path = DATA, quellen: set[str] | None = None) -> d
               for p in sorted((daten / "schnappschuss").glob("*.json.gz"))
               if _quelle_des_standes(p.name) in quellen]
     verzeichnis = {"stand": _jetzt(), "dateien": namen}
-    ziel.parent.mkdir(parents=True, exist_ok=True)
-    with tarfile.open(ziel, "w:gz") as tar:
+    # Erst fertig packen, dann an seinen Platz: Abgelegt wird auch nach einem
+    # Fehlschlag, und ein halbes Archiv verdeckte das letzte gute
+    puffer = io.BytesIO()
+    with tarfile.open(fileobj=puffer, mode="w:gz") as tar:
         _eintrag(tar, VERZEICHNIS, json.dumps(verzeichnis, indent=1).encode("utf-8"))
         for name in namen:
             _eintrag(tar, name, (daten / name).read_bytes())
+    ziel.parent.mkdir(parents=True, exist_ok=True)
+    schreib_bytes(ziel, puffer.getvalue())
     schreib_json(daten / VERZEICHNIS, verzeichnis)
     return verzeichnis
 

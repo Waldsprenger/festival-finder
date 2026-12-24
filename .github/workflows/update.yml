@@ -9,16 +9,22 @@ name: Wöchentliche Aktualisierung
 # Tausende Abrufe, und zuletzt brach jeder vierte Lauf nach sechs Stunden ab.
 # Entschieden wurde: lieber eine Woche alt als halb.
 #
-# Donnerstags ein kurzer Lauf ohne einen einzigen Abruf: Er holt nur den
-# Zwischenspeicher zurück. GitHub löscht, was sieben Tage lang niemand
-# angefasst hat - bei einem Lauf je Woche wäre das zu knapp.
+# Donnerstags und samstags ein kurzer Lauf ohne einen einzigen Abruf: Er holt
+# nur den Zwischenspeicher zurück. GitHub löscht, was sieben Tage lang niemand
+# angefasst hat - bei einem Lauf je Woche wäre das zu knapp. Zweimal, weil auch
+# ein Montag ausfallen kann: Von Donnerstag zu Donnerstag wären es genau sieben
+# Tage.
 #
 # Ein Push ist die dritte Laufart: Er ändert Code, keine Termine. Gebaut und
 # veröffentlicht wird aus dem Bestand des letzten Laufs, gesammelt wird nicht.
+#
+# Kommt das Gedächtnis des letzten Laufs nicht zurück, bricht ein Lauf ab,
+# montags wie nach einem Push, statt von vorn anzufangen. Neu anfangen lässt
+# sich nur von Hand, mit eigenem Haken.
 on:
   schedule:
     - cron: "17 3 * * 1"        # montags 03:17 UTC (04:17 bzw. 05:17 deutscher Zeit)
-    - cron: "17 3 * * 4"        # donnerstags: nur den Zwischenspeicher wachhalten
+    - cron: "17 3 * * 4,6"      # donnerstags und samstags: nur den Zwischenspeicher wachhalten
   workflow_dispatch:             # zusätzlich jederzeit von Hand startbar
     inputs:
       frisch:
@@ -27,6 +33,11 @@ on:
         default: true
       rueckgang:
         description: "Auch veröffentlichen, wenn deutlich weniger Festivals kommen"
+        type: boolean
+        default: false
+      neuanfang:
+        # Wörtlich auch in festivalfinder/werkzeug/meldung.py und im README
+        description: "Auch sammeln, wenn das Gedächtnis des letzten Laufs fehlt"
         type: boolean
         default: false
   push:
@@ -49,10 +60,13 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # Donnerstags: den Zwischenspeicher einmal anfassen, sonst nichts. Dieselbe
-  # Pfadliste wie unten - sonst gilt er als ein anderer.
+  # Donnerstags und samstags: den Zwischenspeicher einmal anfassen, sonst
+  # nichts. Dieselbe Pfadliste wie unten - sonst gilt er als ein anderer. Wer
+  # die Liste ändert, findet das bisherige Gedächtnis nicht wieder. Was ein Lauf
+  # dem nächsten zusätzlich mitgeben soll, gehört deshalb nicht hierher, sondern
+  # in DATEIEN in festivalfinder/werkzeug/gedaechtnis.py.
   wachhalten:
-    if: github.event.schedule == '17 3 * * 4'
+    if: github.event.schedule == '17 3 * * 4,6'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -72,7 +86,7 @@ jobs:
           restore-keys: festival-gedaechtnis-
 
   build:
-    if: github.event.schedule != '17 3 * * 4'
+    if: github.event.schedule != '17 3 * * 4,6'
     runs-on: ubuntu-latest
     # GitHub bricht nach sechs Stunden ab. Vorher soll der Lauf noch sichern,
     # melden und veröffentlichen können.
@@ -82,7 +96,12 @@ jobs:
       # ist. Der Schlüssel selbst steht nur in den Schritten, die ihn brauchen.
       MIT_RELEASE: ${{ secrets.GEDAECHTNIS_SCHLUESSEL != '' }}
     steps:
+      # Den Zweig nennen, sonst nähme ein wiederholter Lauf („Re-run jobs") den
+      # Commit von damals: Er fragte auch eine Quelle, die inzwischen ruht,
+      # veröffentlichte alten Code und könnte die Chronik nicht einreichen.
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.ref }}
 
       - uses: actions/setup-python@v7
         with:
@@ -104,7 +123,6 @@ jobs:
       # nicht einfach über die Dateien des Projekts gelegt, sondern unten mit
       # ihnen zusammengeführt (festivalfinder/werkzeug/gedaechtnis.py).
       - name: Zwischenspeicher zurückholen
-        id: speicher
         uses: actions/cache/restore@v6
         with:
           path: |
@@ -119,6 +137,9 @@ jobs:
           key: festival-gedaechtnis-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: festival-gedaechtnis-
 
+      # Ein beschädigtes Gedächtnis beendet den Lauf, auch mit dem Haken für den
+      # Neuanfang: Darunter liegt womöglich noch ein heiles, und das neue
+      # verdeckte es.
       - name: Gedächtnis auspacken
         run: python -m festivalfinder gedaechtnis auspacken gedaechtnis/gedaechtnis.tar.gz
 
@@ -148,12 +169,28 @@ jobs:
             echo "::warning::$datei ließ sich nicht entschlüsseln oder auspacken"
           done
 
+      # Ohne Gedächtnis kein Lauf. Finge ein Sammellauf von vorn an, weil der
+      # Zwischenspeicher einmal nicht antwortet, verdeckte sein neues Gedächtnis
+      # das gute: Zurückgeholt wird immer das jüngste, und was niemand anfasst,
+      # löscht GitHub nach sieben Tagen. Die Schranke vor dem Veröffentlichen
+      # hielte ihn nicht auf, denn ihr fehlte der Vergleich.
+      #
+      # Scheitert dieser Schritt, bleibt die Laufart unbestimmt. An ihr hängen
+      # Packen und Ablegen weiter unten - beides fällt dann mit aus.
+      - name: Gedächtnis prüfen
+        run: |
+          if [ "${{ inputs.neuanfang }}" = "true" ]; then
+            echo "Von Hand so gestartet: Das Gedächtnis darf fehlen"
+          else
+            python -m festivalfinder gedaechtnis pruefen
+          fi
+
       # Drei Laufarten. Ein Push laesst nur das Sammeln weg - erzeugt aber
       # alles Uebrige neu: data.js, geo.js und orte.js sind nicht
-      # mitversioniert, Schrift und Symbole schon. Fehlt der Bestand des
-      # letzten Laufs, gibt es nichts zu bauen: dann bricht er ab. Bis
-      # Dezember 2026 startete er stattdessen den vollen Lauf - und das
-      # schon, wenn nur der Zwischenspeicher einmal nicht antwortete.
+      # mitversioniert, Schrift und Symbole schon. Ist das Gedächtnis da, aber
+      # noch ohne Bestand - ein Neuanfang brach beim Sammeln ab -, gibt es
+      # nichts zu bauen: dann bricht er ab. Bis Dezember 2026 startete er ohne
+      # Bestand stattdessen den vollen Lauf.
       #
       # Die Frist von vier Stunden gilt dem Sammeln: Danach wird nichts mehr
       # abgerufen, und was fehlt, ergänzt der letzte gute Stand jeder Quelle.
@@ -163,7 +200,7 @@ jobs:
         run: |
           if [ "${{ github.event_name }}" = "push" ]; then
             if [ ! -s data/festivals.json ]; then
-              echo "::error::Kein Bestand aus dem letzten Lauf - ein Push sammelt nicht. Zuerst diesen Lauf wiederholen (Re-run jobs): Oft hat nur der Zwischenspeicher nicht geantwortet. Fehlt der Bestand dann noch, den Montag abwarten oder den vollen Lauf von Hand starten."
+              echo "::error::Kein Bestand zum Bauen: Das Gedächtnis ist da, aber seit dem Neuanfang kam noch kein Lauf mit dem Sammeln durch. Ein Push sammelt nicht - den Montag abwarten oder den vollen Lauf von Hand starten."
               exit 1
             fi
             befehl="alles --ohne-sammeln"
@@ -211,24 +248,21 @@ jobs:
       # steht im Stand je Quelle, und der Bestand ist nur neu, wenn er
       # hinausging. Falsches kommt so nicht ins Gedächtnis.
       #
-      # Ein Lauf ohne Sammeln legt nur ab, wenn der Zwischenspeicher leer war
-      # und der Bestand aus dem Release kam. Sonst hätte der Lauf am
-      # Donnerstag bis zum nächsten Montag nichts wachzuhalten.
+      # Nur ein Lauf, der sammelt, legt ab. Ein Push hat nichts Neues, und ob
+      # der Zwischenspeicher leer ist oder nur gerade nicht antwortet, kann er
+      # nicht unterscheiden: Käme der Bestand dann aus dem Release, verdeckte
+      # sein Gedächtnis das gute.
       #
       # Beim Packen gehen auch die Seiten in cache/, die seit dem 21. Dezember
       # 2026 kein Lauf anfasste - darunter, was von festapp, festivalnetworks
       # und jambase übrig sein kann. Das Aufräumen am Ende des Sammelns
       # erreicht sie nur, wenn der Lauf ganz durchkommt.
       - name: Gedächtnis packen
-        if: >-
-          always() && (steps.art.outputs.sammeln == 'ja'
-          || (steps.art.outputs.sammeln == 'nein' && steps.speicher.outputs.cache-matched-key == ''))
+        if: always() && steps.art.outputs.sammeln == 'ja'
         run: python -m festivalfinder gedaechtnis packen gedaechtnis/gedaechtnis.tar.gz
 
       - name: Zwischenspeicher ablegen
-        if: >-
-          always() && (steps.art.outputs.sammeln == 'ja'
-          || (steps.art.outputs.sammeln == 'nein' && steps.speicher.outputs.cache-matched-key == ''))
+        if: always() && steps.art.outputs.sammeln == 'ja'
         uses: actions/cache/save@v6
         with:
           path: |

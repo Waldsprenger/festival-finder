@@ -1291,7 +1291,7 @@ unter **Settings → Pages → Source** *GitHub Actions* wählen.
 | Wann | Was |
 |---|---|
 | montags 03:17 UTC | `alles --frisch --frist 240`: jede Seite neu abrufen, die sich geändert haben kann, danach verwaisten Cache löschen |
-| donnerstags 03:17 UTC | nur den Zwischenspeicher zurückholen, damit GitHub ihn nicht löscht |
+| donnerstags und samstags 03:17 UTC | nur den Zwischenspeicher zurückholen, damit GitHub ihn nicht löscht |
 | bei jedem Push auf `main` | `alles --ohne-sammeln`: aus dem Bestand des letzten Laufs neu erzeugen und veröffentlichen |
 | von Hand unter *Actions* | wie montags; ohne Haken bei *Alles neu abrufen* nur Veraltetes |
 
@@ -1310,9 +1310,7 @@ ein Ergebnis hinterlässt — `data/festivals.json` — und alles Weitere daraus
 abgeleitet wird: `data.js`, `geo.js`, `orte.js`, `plz.js`, die Einzelseite.
 Fehlt der Bestand, bricht der Lauf ab, und die Seite bleibt, wie sie ist: Ein
 Push fragt keine Quelle, auch nicht, wenn der Zwischenspeicher einmal nicht
-antwortet. Dann genügt es, denselben Lauf zu wiederholen (*Re-run jobs*).
-Gesammelt wird montags oder von Hand, und von Hand startet deshalb auch der
-allererste Lauf.
+antwortet. Gesammelt wird montags oder von Hand.
 
 Neu gefragt wird jede Seite, die sich geändert haben kann, weil die Quellen
 still korrigieren: Ein verschobener Termin käme sonst erst an, wenn die Seite
@@ -1350,7 +1348,7 @@ Projekts, auch über neuere:
   zum 24. Dezember 2026 ein Lauf von zu Hause ins Projekt — der ältere aus dem
   Zwischenspeicher durfte ihn nicht schlagen.
 * Aus dem Archiv kommt nur, was nach `data/` gehört, und nur, was sich lesen
-  lässt. Eine halbe Datei bleibt draußen.
+  lässt. Eine halbe Datei bleibt draußen, und der Lauf endet.
 * Was noch von den drei Quellen stammen kann, die im Dezember 2026 herausfielen,
   geht beim Auspacken wie beim Packen (`spuren_tilgen`, siehe „Die Quellen").
   Beim Packen gehen auch die Seiten, die seit dem 21. Dezember 2026 kein Lauf
@@ -1358,17 +1356,49 @@ Projekts, auch über neuere:
   wo fast der ganze Seitencache älter ist.
 
 GitHub löscht, was im Zwischenspeicher sieben Tage lang niemand angefasst hat.
-Bei einem Lauf je Woche wäre das zu knapp; deshalb holt ihn donnerstags ein
-kurzer Lauf zurück, ohne eine einzige Anfrage bei den Quellen. Ginge er doch
-verloren, beginnen Preis- und Bestandsverlauf von vorn, und für einen Lauf
-fehlt der Stand der Quellen, die gerade nicht antworten. Der von festivalticker
-wäre ganz weg, denn dort fragt kein Lauf mehr.
+Bei einem Lauf je Woche wäre das zu knapp; deshalb holt ihn donnerstags und
+samstags ein kurzer Lauf zurück, ohne eine einzige Anfrage bei den Quellen.
+Zweimal, weil auch ein Montag ausfallen kann: Von Donnerstag zu Donnerstag wären
+es genau sieben Tage. Ginge das Gedächtnis doch verloren, begännen Preis- und
+Bestandsverlauf von vorn, vergangene Ausgaben, die keine Quelle mehr führt,
+fehlten ganz, und für einen Lauf fehlte der Stand der Quellen, die gerade nicht
+antworten. Der von festivalticker käme gar nicht wieder, denn dort fragt kein Lauf
+mehr.
 
-Wer dagegen vorsorgen will, legt unter **Settings → Secrets and variables →
+**Von selbst fängt deshalb kein Lauf von vorn an.** Kommt kein Gedächtnis zurück,
+endet er, bevor er sammelt oder baut: Er veröffentlicht nichts und legt nichts ab.
+Am Lauf steht dann ein Fehler, und wenn er sammeln sollte, erklärt ein Issue
+Schritt für Schritt, was zu tun ist (siehe „Wenn der Lauf Hilfe braucht"). Bis zum
+24. Dezember 2026 hätte ein Sammellauf stattdessen neu begonnen, und dafür hätte
+genügt, dass der Zwischenspeicher einmal nicht antwortet. Die Schranke hätte ihn
+nicht aufgehalten, denn ohne den alten Bestand fehlt ihr der Vergleich, und sein
+neues Gedächtnis hätte das gute verdeckt: Zurückgeholt wird immer das jüngste.
+
+1. **Wiederholen** (*Re-run jobs*), am selben oder am nächsten Tag. Meist genügt
+   das. Der Lauf nimmt dabei den neuesten Code von `main`; nur die Schritte des
+   Workflows sind noch die von damals.
+2. **Nachsehen.** Steht unter *Actions → Caches* noch ein `festival-gedaechtnis-…`
+   und kommt trotzdem nicht zurück, fängt man nicht neu an, sondern sucht die
+   Ursache. Das kann eine geänderte Pfadliste im Workflow sein: Unter einer
+   anderen Liste findet GitHub den alten Eintrag nicht wieder.
+3. **Neu anfangen**, nur wenn dort keines mehr steht und auch im Release keine
+   Kopie liegt (siehe unten). Dazu startet man den Lauf von Hand mit dem Haken bei
+   *Auch sammeln, wenn das Gedächtnis des letzten Laufs fehlt*. So beginnt auch
+   der allererste Lauf in einem neuen Projekt.
+
+Endet der Lauf auch beim zweiten Mal bei „Gedächtnis auspacken", ist der jüngste
+Eintrag beschädigt. Der Haken hilft dann mit Absicht nicht, denn darunter liegt
+womöglich noch ein heiler. Man löscht den jüngsten unter *Actions → Caches* und
+wiederholt den Lauf. Genauso nimmt man einen verfrühten Neuanfang zurück. Beides
+eilt: Wachgehalten wird immer nur der jüngste Eintrag, den älteren löscht GitHub
+nach sieben Tagen.
+
+Wer dem Verlust vorbeugen will, legt unter **Settings → Secrets and variables →
 Actions** einen Schlüssel namens `GEDAECHTNIS_SCHLUESSEL` an. Dann legt jeder
 Lauf, dessen Sammeln durchkam, das Gedächtnis zusätzlich **verschlüsselt** im
 Release `gedaechtnis` ab (AES-256 über `openssl enc -pbkdf2`), den vorigen Stand
-daneben, und holt es von dort dazu; es gilt jeweils der neuere Stand. Ohne
+daneben, und holt es von dort dazu; es gilt jeweils der neuere Stand. Wer einen
+verfrühten Neuanfang zurücknimmt, löscht deshalb auch dort die neue Kopie. Ohne
 Schlüssel gibt es kein Release.
 
 ### Erst prüfen, dann veröffentlichen
@@ -1387,11 +1417,12 @@ nicht hinausgeht, soll nichts aufzeichnen, was die Seite nie gezeigt hat.
 
 ### Wenn der Lauf Hilfe braucht
 
-Steht im Bericht eine Warnung, ist ein Schritt gescheitert oder der Bestand
-zurückgehalten, öffnet der Lauf ein Issue mit dem Label `lauf` und weist es
-dem Besitzer des Projekts zu ([werkzeug/meldung.py](festivalfinder/werkzeug/meldung.py)).
-Das gilt für Läufe, die sammeln sollten; scheitert ein Push, etwa weil der
-Bestand fehlt, steht es nur unter *Actions*.
+Steht im Bericht eine Warnung, ist ein Schritt gescheitert, der Bestand
+zurückgehalten oder das Gedächtnis nicht zurückgekommen, öffnet der Lauf ein
+Issue mit dem Label `lauf` und weist es dem Besitzer des Projekts zu
+([werkzeug/meldung.py](festivalfinder/werkzeug/meldung.py)).
+Das gilt für Läufe, die sammeln sollten; scheitert ein Push, etwa weil das
+Gedächtnis fehlt, steht es nur unter *Actions*.
 Erst die Zuweisung macht ihn zum Beteiligten: Das erste Issue, im Probelauf vom
 14. Dezember 2026 noch im Vorgängerprojekt, gehörte niemandem und erreichte
 niemanden, denn wer ein Projekt nicht beobachtet, hört von neuen Issues nichts.
@@ -1450,16 +1481,17 @@ Zwei Dinge, die dabei zu beachten sind:
   Token umstellt, baut sich eine.
 * **Der Lauf prüft sich selbst.** Ob ein Commit der Actions-Kennung wirklich
   als „Aktivität" zählt, sagt GitHub nirgends verbindlich zu. Deshalb rechnet
-  jeder Lauf außer dem am Donnerstag aus, wie lange der letzte Schreibvorgang
-  her ist, und meldet es in der Zusammenfassung; über 40 Tagen wird daraus eine
-  Warnung. GitHub kündigt die Abschaltung zwar auch per E-Mail an, aber die
-  liest man leicht weg.
+  jeder Lauf außer denen am Donnerstag und Samstag aus, wie lange der letzte
+  Schreibvorgang her ist, und meldet es in der Zusammenfassung; über 40 Tagen
+  wird daraus eine Warnung. GitHub kündigt die Abschaltung zwar auch per E-Mail
+  an, aber die liest man leicht weg.
 
 Was daran hängt, ist mehr als der Bestand einer Woche: Steht der Zeitplan,
 fasst niemand mehr den Zwischenspeicher an, und nach sieben Tagen verschwindet
 mit ihm das Gedächtnis des Laufs — auch die Aufzeichnung, seit wann wir welches
-Festival kennen. Sie beginnt danach von vorn: `beginn` steht auf dem Tag der
-Wiederaufnahme, es wird also nichts fälschlich als neu gemeldet, aber die Zeit
+Festival kennen. Der erste Lauf danach bricht ab und meldet sich; neu angefangen
+wird nur von Hand (siehe „Das Gedächtnis des Laufs"). `beginn` steht dann auf dem
+Tag des Neuanfangs, es wird also nichts fälschlich als neu gemeldet, aber die Zeit
 davor ist als Vergleichsmaßstab verloren, wenn nicht das verschlüsselte Release
 einspringt.
 
@@ -1486,7 +1518,9 @@ Bericht nennt dazu die Fehlerart samt Statuscode (`www.festivalticker.de
 HTTPError 403`), denn 403 ist etwas anderes als 429: das eine ist zu achten,
 das andere wäre unsere eigene Ungeduld. Ganz sauber trennt das nicht —
 festivalticker antwortet auch auf Ungeduld mit 403. Dagegen hilft nur der
-Mindestabstand, bevor es so weit kommt.
+Mindestabstand, bevor es so weit kommt. Nicht gemeldet wird nur eine angehaltene
+Quelle, die schon im Lauf davor nichts mehr hatte, weil ihr Stand verfallen ist
+oder das Gedächtnis neu begann: Von ihr kommt auch nichts mehr.
 
 ## Tests
 
@@ -1494,7 +1528,7 @@ Mindestabstand, bevor es so weit kommt.
 pip install -r requirements.txt && python -m pytest tests -q
 ```
 
-1.096 Tests in rund 15 Sekunden, ohne Netz und ohne Datenbestand. Sie halten
+1.120 Tests in rund 15 Sekunden, ohne Netz und ohne Datenbestand. Sie halten
 fest, warum die Regeln so aussehen, wie sie aussehen — fast jeder Fall stand
 einmal falsch in den Daten:
 
@@ -1525,7 +1559,8 @@ einmal falsch in den Daten:
 | `tests/test_pruefung.py` | Selbstprüfung, Einbruchsmeldung, Schranke vor dem Veröffentlichen |
 | `tests/test_werkzeug.py` | Preisgeschichte und der Stand je Quelle |
 | `tests/test_heimlauf.py` | der wöchentliche Heimlauf: dass er zurzeit steht, Takt bis zum Samstag, Ruhe nach einer Absage, nur der Stand wird veröffentlicht, die Aufgabe |
-| `tests/test_gedaechtnis.py` | das Gedächtnis des Serverlaufs: der neuere Stand gewinnt, nichts landet außerhalb von `data/`, was von den drei entfernten Quellen stammen kann, geht |
+| `tests/test_gedaechtnis.py` | das Gedächtnis des Serverlaufs: der neuere Stand gewinnt, nichts landet außerhalb von `data/`, was von den drei entfernten Quellen stammen kann, geht, ein gescheitertes Packen lässt das letzte liegen, und ohne Gedächtnis endet der Lauf |
+| `tests/test_workflow.py` | der Ablauf auf GitHub: Das Gedächtnis wird geprüft, bevor gesammelt oder gebaut wird; fehlt es, legt der Lauf auch keines ab und meldet sich |
 | `tests/test_meldung.py` | ein Issue je Problemlage: öffnen, kommentieren, schließen |
 | `tests/test_neuheiten.py` | seit wann wir was kennen — und wann das schweigt |
 | `tests/test_chronik.py` | genau eine Zeile je Monat, auch nach einer Pause |

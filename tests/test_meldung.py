@@ -8,7 +8,10 @@ das am Fingerabdruck — den Schlüsseln der Probleme, nicht ihrem Wortlaut.
 import json
 from datetime import date
 
+import pytest
+
 from festivalfinder import cli
+from festivalfinder.quellen import alle
 from festivalfinder.werkzeug import meldung
 
 OK = {"Festivaldaten": "ok", "Webseite": "ok"}
@@ -37,6 +40,21 @@ class TestProbleme:
         """Dann ist der Bericht der von letzter Woche und zählt nicht."""
         liste = meldung.probleme({"warnungen": ["alt: kein einziger Fund"]}, {}, "failure")
         assert [k for k, _ in liste] == ["lauf:abbruch"]
+
+    def test_ohne_gedaechtnis(self):
+        """Ein Problem, nicht zwei: Dass der Lauf auch nicht bis zum Ende des
+        Sammelns kam, versteht sich dann."""
+        (schluessel, text), = meldung.probleme({}, {"Gedächtnis": "fehlt"}, "failure")
+        assert schluessel == "gedaechtnis:fehlt"
+        assert text.startswith(meldung.OHNE_GEDAECHTNIS)
+        # Erst wiederholen, dann nachsehen, und nur zuletzt der Haken
+        assert text.index("Re-run jobs") < text.index("Caches") < text.index(meldung.HAKEN)
+
+    def test_was_ein_neuanfang_kostet(self):
+        """Den Stand einer angehaltenen Quelle holt kein Lauf wieder: Genau die
+        nennt der Text, keine zu wenig und keine, die wieder gefragt wird."""
+        genannt = {q.name for q in alle() if q.name in meldung.SO_GEHT_ES_WEITER}
+        assert genannt == {q.name for q in alle() if q.angehalten}
 
     def test_gescheitert_ohne_gescheiterten_schritt(self):
         assert [k for k, _ in meldung.probleme({}, OK, "failure")] == ["lauf:fehler"]
@@ -80,6 +98,10 @@ class TestText:
         assert "- jambase: 700 statt 1000 Funde" in text
         assert "<!-- fingerabdruck: jambase:einbruch|schranke -->" in text
 
+    def test_folgezeilen_gehoeren_zum_selben_punkt(self):
+        text = meldung.text([("x", "Was tun:\n1. eins\n2. zwei"), ZWEI[1]], "")
+        assert "\n- Was tun:\n  1. eins\n  2. zwei\n- Zurückgehalten" in text
+
     def test_die_entwarnung(self):
         text = meldung.text([], "", date(2026, 12, 28))
         assert text.startswith("Wieder in Ordnung")
@@ -87,9 +109,29 @@ class TestText:
 
 
 class TestBefehl:
-    def test_vom_bericht_zur_aktion(self, tmp_path, monkeypatch):
+    @pytest.fixture(autouse=True)
+    def eigene_daten(self, tmp_path, monkeypatch):
         monkeypatch.setattr(cli, "DATA", tmp_path)
         monkeypatch.setattr(cli, "SCHRITTE", tmp_path / "schritte.json")
+
+    def test_vom_fehlenden_gedaechtnis_zum_issue(self, tmp_path):
+        """Und wieder zu, sobald derselbe Lauf mit Gedächtnis durchkommt."""
+        ordner = tmp_path / "meldung"
+        cli.main(["gedaechtnis", "pruefen"])
+        cli.main(["meldung", "--status", "failure", "--ordner", str(ordner)])
+        assert (ordner / "aktion").read_text(encoding="utf-8") == "oeffnen"
+        text = (ordner / "text.md").read_text(encoding="utf-8")
+        assert "1 Problem\n" in text and "Re-run jobs" in text and meldung.HAKEN in text
+
+        (tmp_path / "vorher.txt").write_text(text, encoding="utf-8")
+        weiter = ["--ordner", str(ordner), "--offen", "--vorher", str(tmp_path / "vorher.txt")]
+        cli.main(["meldung", "--status", "failure", *weiter])
+        assert (ordner / "aktion").read_text(encoding="utf-8") == "nichts"
+        (tmp_path / "schritte.json").write_text(json.dumps(OK), encoding="utf-8")
+        cli.main(["meldung", "--status", "success", *weiter])
+        assert (ordner / "aktion").read_text(encoding="utf-8") == "schliessen"
+
+    def test_vom_bericht_zur_aktion(self, tmp_path):
         (tmp_path / "schritte.json").write_text(json.dumps(OK), encoding="utf-8")
         (tmp_path / "lauf.json").write_text(json.dumps(
             {"warnungen": ["jambase: 700 statt 1000 Funde"]}), encoding="utf-8")

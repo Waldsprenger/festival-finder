@@ -18,7 +18,7 @@ import pytest
 from festivalfinder import cli
 from festivalfinder.kern.festival import Festival
 from festivalfinder.netz.abrufer import ZETTEL
-from festivalfinder.werkzeug import gedaechtnis, neuheiten, preisverlauf
+from festivalfinder.werkzeug import gedaechtnis, meldung, neuheiten, preisverlauf
 
 
 @pytest.fixture(autouse=True)
@@ -347,6 +347,63 @@ class TestVorsicht:
         assert lies(daten / "festivals.json") == [{"name": "Heil"}]
 
 
+def test_ein_gescheitertes_packen_laesst_das_letzte_liegen(tmp_path, monkeypatch):
+    """Abgelegt wird auch nach einem Fehlschlag. Ein halbes Archiv verdeckte dann
+    das letzte gute, und der nächste Lauf finge ohne Bestand an."""
+    daten, ziel = tmp_path / "data", tmp_path / "ablage" / "gedaechtnis.tar.gz"
+    schreib(daten / "festivals.json", [{"name": "Fest"}])
+    gedaechtnis.packen(ziel, daten)
+    vorher, echt = ziel.read_bytes(), gedaechtnis._eintrag
+
+    def platte_voll(tar, name, roh):
+        if name != gedaechtnis.VERZEICHNIS:
+            raise OSError("Platte voll")
+        echt(tar, name, roh)
+
+    monkeypatch.setattr(gedaechtnis, "_eintrag", platte_voll)
+    with pytest.raises(OSError):
+        gedaechtnis.packen(ziel, daten)
+    assert ziel.read_bytes() == vorher
+    assert [p.name for p in ziel.parent.iterdir()] == [ziel.name]
+
+
+class TestPruefen:
+    """Ohne Gedächtnis kein Lauf auf GitHub. Finge er von vorn an, verdeckte sein
+    neues Gedächtnis das gute, das vielleicht nur gerade nicht zu erreichen war."""
+
+    @pytest.fixture
+    def rechner(self, tmp_path, monkeypatch):
+        daten = tmp_path / "rechner"
+        daten.mkdir()
+        monkeypatch.setattr(cli, "DATA", daten)
+        monkeypatch.setattr(cli, "SCHRITTE", daten / "schritte.json")
+        return daten
+
+    def test_mit_gedaechtnis_geht_es_weiter(self, server, rechner):
+        gedaechtnis.auspacken(server, rechner)
+        assert cli.main(["gedaechtnis", "pruefen"]) == 0
+        assert not (rechner / "schritte.json").exists()
+
+    def test_ohne_endet_der_lauf_und_sagt_warum(self, rechner, capsys):
+        assert cli.main(["gedaechtnis", "pruefen"]) == 1
+        zeile, = capsys.readouterr().out.splitlines()
+        # Eine Zeile: Was nach einem Umbruch käme, zeigte GitHub nicht mehr an
+        assert zeile.startswith(f"::error::{meldung.OHNE_GEDAECHTNIS} ")
+        assert "Re-run jobs" in zeile and "„Das Gedächtnis des Laufs“" in zeile
+        assert lies(rechner / "schritte.json") == {"Gedächtnis": "fehlt"}
+
+    def test_eines_ohne_bestand_genuegt(self, rechner, tmp_path):
+        """Der Neuanfang brach beim Sammeln ab: Gepackt ist der Stand der Quellen,
+        ein Bestand noch nicht. Der nächste Lauf macht dort weiter."""
+        abgebrochen = tmp_path / "abgebrochen"
+        stand_ablegen(abgebrochen, "wannafest", "2026-12-28")
+        archiv_datei = tmp_path / "abgebrochen.tar.gz"
+        gedaechtnis.packen(archiv_datei, abgebrochen)
+        gedaechtnis.auspacken(archiv_datei, rechner)
+        assert not (rechner / "festivals.json").exists()
+        assert cli.main(["gedaechtnis", "pruefen"]) == 0
+
+
 class TestBefehl:
     def test_ohne_gedaechtnis_gilt_was_da_ist(self, tmp_path, capsys, monkeypatch):
         # Der Befehl tilgt auch hier — aber nicht in den echten Daten
@@ -356,6 +413,16 @@ class TestBefehl:
 
     def test_falscher_aufruf(self):
         assert cli.main(["gedaechtnis", "irgendwas"]) == 2
+
+    def test_eine_unlesbare_datei_darin_ist_ein_fehler(self, tmp_path, monkeypatch):
+        """Der Lauf endet dann, statt ohne sie weiterzumachen."""
+        daten, echt = tmp_path / "data", gedaechtnis.auspacken
+        monkeypatch.setattr(gedaechtnis, "DATA", daten)
+        monkeypatch.setattr(gedaechtnis, "auspacken", lambda datei: echt(datei, daten))
+        datei = tmp_path / "halb.tar.gz"
+        archiv(datei, {gedaechtnis.VERZEICHNIS: b'{"stand": "2999-01-01T00:00:00Z"}',
+                       "festivals.json": b'[{"name": "Hal'})
+        assert cli.main(["gedaechtnis", "auspacken", str(datei)]) == 1
 
     def test_ein_kaputtes_archiv_ist_ein_fehler_kein_absturz(self, tmp_path):
         datei = tmp_path / "kaputt.tar.gz"

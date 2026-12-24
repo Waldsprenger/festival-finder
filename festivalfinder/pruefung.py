@@ -140,7 +140,8 @@ STAND = DATA / "quellen_stand.json"
 
 def ausbeute(funde: dict[str, int], festivals: int,
              mitgebracht: dict[str, str] | None = None,
-             verfallen: dict[str, str] | None = None) -> list[str]:
+             verfallen: dict[str, str] | None = None,
+             angehalten: set[str] = frozenset()) -> list[str]:
     """Vergleicht die Ausbeute mit dem letzten Lauf und meldet Einbrüche.
 
     Ein Fünftel weniger gilt als Einbruch; kleinere Schwankungen sind normal,
@@ -149,16 +150,26 @@ def ausbeute(funde: dict[str, int], festivals: int,
     `verfallen` nennt Quellen, die nichts lieferten und deren Stand zu alt
     war, um einzuspringen. Für sie steht statt „kein einziger Fund" da, was zu
     tun ist.
+
+    `angehalten` nennt Quellen, die kein Lauf mehr fragt. Verfällt ihr Stand,
+    steht das ein Mal da. Danach haben sie nichts und bekommen auch nichts mehr,
+    ebenso, wenn das Gedächtnis von vorn anfing. Stünde es jede Woche da, bliebe
+    das Issue für immer offen. Verschwindet ihr Stand vor der Zeit, ist das
+    dagegen ein Verlust, der auffallen muss.
     """
     vorher = lies_json(STAND, {}) or {}
     mitgebracht = mitgebracht or {}
     verfallen = verfallen or {}
+    #: Angehaltene, die schon im letzten Lauf nichts mehr hatten
+    leer = {name for name in angehalten if not vorher.get("quellen", {}).get(name)}
     #: Hinweise auf das Alter eines mitgebrachten Standes
     alterung: list[str] = []
     #: Einbrüche gegenüber dem letzten Lauf
     einbrueche: list[str] = []
 
     for name, datum in verfallen.items():
+        if name in leer:
+            continue
         tage = schnappschuss.alter_in_tagen(datum)
         rat = (" - auffrischen mit: python -m festivalfinder heimlauf"
                if name in schnappschuss.MITGEBEN else "")
@@ -178,6 +189,8 @@ def ausbeute(funde: dict[str, int], festivals: int,
 
     for name, jetzt in funde.items():
         if name in mitgebracht or name in verfallen:
+            continue
+        if not jetzt and name in leer:
             continue
         frueher = vorher.get("quellen", {}).get(name)
         if not jetzt:

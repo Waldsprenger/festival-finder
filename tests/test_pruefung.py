@@ -93,6 +93,20 @@ class TestAusbeute:
         assert any("kein einziger Fund" in w
                    for w in pruefung.ausbeute({"festivalticker": 0}, 900))
 
+    def test_eine_angehaltene_quelle_hat_nach_einem_neuanfang_nichts(self):
+        """Und bekommt nichts mehr. Als Einbruch bliebe das Issue für immer offen
+        und der Maßstab für den ganzen Bestand auf dem ersten Wert stehen."""
+        for gesamt in (12000, 11000, 10000, 9000):
+            assert pruefung.ausbeute({"festivalticker": 0, "wannafest": 1000}, gesamt,
+                                     angehalten={"festivalticker"}) == []
+
+    def test_verliert_eine_angehaltene_ihren_stand_faellt_das_auf(self):
+        """Er kommt nicht wieder, denn gefragt wird sie nicht mehr."""
+        pruefung.ausbeute({"festivalticker": 1900}, 900, angehalten={"festivalticker"})
+        for _ in range(2):
+            assert pruefung.ausbeute({"festivalticker": 0}, 900, angehalten={"festivalticker"}) == [
+                "festivalticker: kein einziger Fund"]
+
     def test_der_alte_massstab_bleibt_bei_einem_einbruch_stehen(self):
         """Sonst gilt der schlechte Wert ab morgen als normal."""
         pruefung.ausbeute({"festivalticker": 1000}, 900)
@@ -290,6 +304,15 @@ class TestVerfallen:
                                       {"festivalticker": "2026-10-04"})
         assert len(warnungen) == 1
         assert "heimlauf" in warnungen[0] and "kein einziger Fund" not in warnungen[0]
+
+    def test_bei_einer_angehaltenen_steht_es_ein_mal_da(self):
+        """Auffrischen kann den Stand niemand. Stünde es jede Woche da, ginge das
+        Issue nie wieder zu."""
+        wer = {"festivalticker"}
+        pruefung.ausbeute({"festivalticker": 1900}, 900, angehalten=wer)
+        berichte = [pruefung.ausbeute({"festivalticker": 0}, 900, {},
+                                      {"festivalticker": "2026-10-04"}, wer) for _ in range(3)]
+        assert [len(b) for b in berichte] == [1, 0, 0]
 
 
 class TestSchluessel:
