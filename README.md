@@ -99,7 +99,6 @@ Der Service Worker und die gebündelte Einzelseite lesen genau diese Liste.
 |---|---|
 | `site/index.html` | das Gerüst: sieben Schritte, Ergebnis, Rückmeldung, Fuß |
 | `site/style.css` | Aussehen, inklusive der Regeln fürs Telefon |
-| `site/js/config.js` | einzige Einstellung: Kennung für die Zugriffszählung |
 | `site/js/i18n.js` | rund 300 Texte in dreizehn Sprachen |
 | `site/js/daten.js` | `window.DATA`, Spaltennamen, abgeleitete Register, Geodaten nachladen |
 | `site/js/text.js` | `fold` nach den Regeln aus `data/faltung.json`, Formatierung |
@@ -113,7 +112,7 @@ Der Service Worker und die gebündelte Einzelseite lesen genau diese Liste.
 | `site/js/wunsch.js` | gemerkte Suchen und was seit dem letzten Besuch dazukam |
 | `site/js/merkliste.js` | einzelne Festivals merken, wiederfinden, teilen, als Kalenderdatei |
 | `site/js/aehnlich.js` | ähnliche Festivals: kommende mit vielen derselben Bands |
-| `site/js/oberflaeche.js` | Hilfetexte, Installation, Zählung, Rückmeldung, Rechtstexte |
+| `site/js/oberflaeche.js` | Hilfetexte, Installation, Rückmeldung, Rechtstexte |
 | `site/js/start.js` | die Verdrahtung |
 | `site/data.js` | die Festivals, von `ausgabe/daten_js.py` bei jedem Lauf erzeugt |
 | `site/geo.js` | Orte, Postleitzahlen, Kartenumrisse — ändern sich selten, bleiben im Speicher |
@@ -1154,16 +1153,23 @@ ebenfalls vollständig. Neuer Code erscheint so beim zweiten Aufruf nach der
 Code auf Daten vom letzten Lauf treffen und alter Code auf neue Daten: Spalten
 kommen deshalb nur hinten dazu, und eine fehlende Spalte heißt „keine Angabe".
 
+Im Speicher liegen nur Dateien der Seite, nichts vom Besucher. Ein geteilter
+Link trägt die Suche samt Wohnort hinter der Raute, und bis Weihnachten 2026
+legte der Service Worker die Seite unter der vollen Adresse ab: Der Link blieb
+auf dem Gerät liegen, und die Seite kam übers Netz statt mit der übrigen Hülle.
+Jetzt zählt nur die Adresse ohne Raute und, beim Aufruf einer Seite, ohne
+Abfrageteil.
+
 Ortsverzeichnis und
 Postleitzahlen werden auf drei Nachkommastellen gekürzt — 110 Meter genügen für
 einen Wohnort, den ein Umkreisfilter in Kilometern auswertet.
 
-Dazu: dreizehn Sprachen ([js/i18n.js](site/js/i18n.js), 299 Schlüssel), Hilfetexte an
-jedem Regler, Installation als App mit Offline-Betrieb, Rückmeldung per
-`mailto` und eine Zugriffszählung, die nur startet, wenn in
-[js/config.js](site/js/config.js) eine GoatCounter-Kennung steht **und** die Seite
-eigenständig über HTTPS läuft. Der Stand bleibt im GoatCounter-Konto; die Seite
-zeigt ihn nirgends.
+Dazu: dreizehn Sprachen ([js/i18n.js](site/js/i18n.js), 298 Schlüssel), Hilfetexte an
+jedem Regler, Installation als App mit Offline-Betrieb und Rückmeldung per
+`mailto`. Besuche zählt die Seite nicht. Bis Weihnachten 2026 meldete sie jeden
+Aufruf an GoatCounter; seither fragt sie nur noch einen fremden Server,
+Nominatim, und auch den nur, wenn kein eigenes Verzeichnis den gesuchten Ort
+kennt.
 
 **Welche Sprachen.** Genau die Landessprachen der zwanzig Länder mit den
 meisten Festivals (Oktober 2026: DE, US, GB, NL, FR, ES, AU, CH, CA, BE, IT,
@@ -1584,7 +1590,7 @@ oder das Gedächtnis neu begann: Von ihr kommt auch nichts mehr.
 pip install -r requirements.txt && python -m pytest tests -q
 ```
 
-1.201 Tests in rund 15 Sekunden, ohne Netz und ohne Datenbestand. Sie halten
+1.206 Tests in rund 15 Sekunden, ohne Netz und ohne Datenbestand. Sie halten
 fest, warum die Regeln so aussehen, wie sie aussehen — fast jeder Fall stand
 einmal falsch in den Daten:
 
@@ -1606,11 +1612,11 @@ einmal falsch in den Daten:
 | `tests/bund/test_verluste.py` | beim Zusammenführen geht keine Quelladresse verloren |
 | `tests/bund/test_vergangen.py` | vergangene Ausgaben 500 Tage behalten: nichts doppelt, nichts von ruhenden Quellen |
 | `tests/ausgabe/test_daten_js.py` | die Prüfung der Zahlenreihen vor dem Ausliefern |
-| `tests/ausgabe/test_pwa.py` | der Service Worker: die Hülle nur als Ganzes, Prüfsumme über jedes Byte |
+| `tests/ausgabe/test_pwa.py` | der Service Worker: die Hülle nur als Ganzes, Prüfsumme über jedes Byte, kein geteilter Link im Speicher |
 | `tests/ausgabe/test_verorten.py` | vier Ränge auf dem Weg zur Koordinate |
 | `tests/seite/test_sprachdatei.py` | Anführungszeichen, dreizehn Sprachen, Platzhalter, Schlüssel |
 | `tests/seite/test_aufbau.py` | Kette, Felder, Sortierung, Karte, Module, Faltung |
-| `tests/seite/test_rechtstexte.py` | Datenschutz, Fußnote und Impressum gegen die Daten, die es wirklich gibt, und den Dienst, der die Seite ausliefert |
+| `tests/seite/test_rechtstexte.py` | Datenschutz, Fußnote und Impressum gegen das, was die Seite wirklich tut: Daten und Quellen, fremde Server, was auf dem Gerät bleibt, wer sie ausliefert |
 | `tests/test_sammeln.py` | der Ablauf des Laufs: alle Quellen zugleich, Parsefehler, Schweigen, Zwischenspeicher, letzter guter Stand, Takt |
 | `tests/test_pruefung.py` | Selbstprüfung, Einbruchsmeldung, Schranke vor dem Veröffentlichen |
 | `tests/test_werkzeug.py` | Preisgeschichte und der Stand je Quelle |

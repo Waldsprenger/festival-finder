@@ -62,7 +62,17 @@ class TestServiceWorker:
     def test_nur_die_festivaldaten_gehen_mit_frist_ans_netz(self):
         text = self.text()
         assert 'const DATEN = ["./data.js"];' in text
-        assert "HUELLE.has(anfrage.url)" in text
+        assert "HUELLE.has(ort)" in text
+
+    def test_ein_geteilter_link_landet_nicht_im_speicher(self):
+        """Hinter der Raute trägt er die Suche samt Wohnort. Bis Weihnachten 2026
+        blieb er nach dem Öffnen im Speicher liegen, und die Seite kam am Schutz
+        der Hülle vorbei übers Netz."""
+        text = self.text()
+        assert "url.hash = '';" in text
+        assert "if (anfrage.mode === 'navigate') url.search = '';" in text
+        assert "speicher.match(ort)" in text and "speicher.put(ort," in text
+        assert "speicher.put(anfrage" not in text
 
     def test_neu_geladen_wird_am_browserspeicher_vorbei(self):
         """Sonst landete eine minutenalte Fassung im neuen Speicher."""

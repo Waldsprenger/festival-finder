@@ -15,9 +15,17 @@ import re
 
 import pytest
 
+from festivalfinder.ausgabe import pwa
 from festivalfinder.pfade import BASE, DATA, SITE
 
 DATENSCHUTZ = (SITE / "datenschutz.html").read_text(encoding="utf-8")
+
+
+def abschnitt(titel: str) -> str:
+    """Ein Abschnitt des Datenschutztexts. Wo die Zeilen umbrechen, ist gleich."""
+    teile = DATENSCHUTZ.split(f"<h2>{titel}</h2>", 1)
+    assert len(teile) == 2, f"Abschnitt „{titel}“ fehlt im Datenschutztext"
+    return " ".join(teile[1].split("<h2>", 1)[0].split())
 
 
 def genannte_zahl(muster: str) -> int:
@@ -85,8 +93,7 @@ def test_kein_versprechen_von_nur_dach():
     solange danebensteht, dass es noch mehr gibt. Ohne diesen Zusatz wäre es
     wieder die alte, falsche Aussage.
     """
-    abschnitt = DATENSCHUTZ.split("<h2>Ortssuche</h2>", 1)[1].split("<h2>", 1)[0]
-    assert "weitere Postleitzahlen" in abschnitt, \
+    assert "weitere Postleitzahlen" in abschnitt("Ortssuche"), \
         "der Abschnitt nennt nur die DACH-Postleitzahlen"
 
 
@@ -139,14 +146,101 @@ def test_der_betreiber_des_servers_steht_im_text():
     assert "actions/deploy-pages@" in ablauf, \
         "die Seite liegt nicht mehr bei GitHub Pages: Datenschutztext nachziehen"
 
-    abschnitt = DATENSCHUTZ.split("<h2>Server-Logdateien</h2>", 1)[1].split("<h2>", 1)[0]
-    abschnitt = " ".join(abschnitt.split())     # wo die Zeilen umbrechen, ist gleich
+    logdateien = abschnitt("Server-Logdateien")
     for worte in ("GitHub Pages", "speichert GitHub Ihre IP-Adresse",
                   "github-general-privacy-statement"):
-        assert worte in abschnitt, f"„{worte}“ fehlt im Abschnitt „Server-Logdateien“"
+        assert worte in logdateien, f"„{worte}“ fehlt im Abschnitt „Server-Logdateien“"
 
-    dauer = DATENSCHUTZ.split("<h2>Speicherdauer</h2>", 1)[1].split("<h2>", 1)[0]
-    assert "GitHub" in dauer, "die Speicherdauer verschweigt, was GitHub speichert"
+    assert "GitHub" in abschnitt("Speicherdauer"), \
+        "die Speicherdauer verschweigt, was GitHub speichert"
+
+
+#: Ein Kommentar im Skript, im Stil oder in der Seite. „/*" zählt nur nach einem
+#: Zwischenraum, sonst risse 'image/*' alles bis zum nächsten Kommentarende mit.
+#: Ein Zeilenkommentar muss allein stehen: „//" steckt auch in jeder Adresse.
+KOMMENTAR = re.compile(r"(?<!\S)/\*.*?\*/|<!--.*?-->|^[ \t]*//[^\n]*", re.S | re.M)
+
+#: Der Rechner in einer Adresse. Ohne Protokoll zählt „//" nur direkt nach
+#: Anführungszeichen, Klammer oder Gleichheitszeichen, sonst träfe es auch
+#: Kommentare. Ein leerer Name heißt: Das Skript setzt ihn erst beim Laufen ein.
+ADRESSE = re.compile(r"""(?:(?:https?|wss?):|(?<=['"`(=]))//([^/\\'"`\s?#()<>]*)""", re.I)
+
+#: Fremde Rechner, deren Adresse in einem Skript steht: Abschnitt im
+#: Datenschutztext und das Wort, mit dem er sie nennt
+FREMDE = {
+    "nominatim.openstreetmap.org": ("Ortssuche", "Nominatim"),
+    "www.google.com": ("Externe Links", "Google Maps"),
+}
+
+
+def rechner_in(text: str) -> set[str]:
+    """Jeder Rechner, dessen Adresse im Text steht, Kommentare ausgenommen."""
+    return set(ADRESSE.findall(KOMMENTAR.sub("", text)))
+
+
+def fremde_rechner() -> set[str]:
+    """Jeder fremde Rechner, den ein Skript, ein Stil, eine Seite oder der
+    Service Worker nennt.
+
+    Gewöhnliche Links zählen nicht: Dort geht nichts hin, bevor jemand klickt.
+    Die Datendateien enthalten nur solche, und die Einzelseite ist aus denselben
+    Teilen gebaut; beide bleiben deshalb außen vor.
+    """
+    texte = [pwa.SW]
+    texte += [datei.read_text(encoding="utf-8")
+              for datei in [*(SITE / "js").glob("*.js"), *SITE.glob("*.css")]]
+    texte += [re.sub(r"<a\b[^>]*>", "", seite.read_text(encoding="utf-8"))
+              for seite in SITE.glob("*.html") if seite.name != "artifact.html"]
+    return set().union(*map(rechner_in, texte))
+
+
+def test_uebliche_schreibweisen_einer_adresse_fallen_auf():
+    """Die Prüfung unten taugt nur, wenn sie eine Adresse auch erkennt."""
+    schreibweisen = [
+        "fetch('https://x.de/a')", "fetch(`https://${rechner}/a`)",
+        "fetch('https://' + rechner)", "navigator.sendBeacon(\"//x.de/a\")",
+        "new WebSocket('wss://x.de/a')", "s.src = 'HTTPS://x.de/a.js'",
+        "<script src=//x.de/a.js>", "<img srcset='https://x.de/a.png 2x'>",
+        "<form action=\"https://x.de/a\">", "<p style=\"background:url(//x.de/a.png)\">",
+        "@import 'https://x.de/a.css';", "src: url( https://x.de/a.woff2 )",
+        "feld.accept = 'image/*';\nfetch('https://x.de/a');\n/* Kommentar */",
+    ]
+    assert not [s for s in schreibweisen if not rechner_in(s)]
+    assert not rechner_in("/* https://x.de */\n  // https://x.de\n<!-- https://x.de -->")
+
+
+def test_jeder_fremde_server_steht_im_text():
+    """Wohin die Seite etwas schickt, gehört in den Datenschutztext.
+
+    Bis Weihnachten 2026 lud sie das Zählskript von GoatCounter. Dass es von
+    einem weiteren Rechner kam und bei jedem Besuch in den Gerätespeicher sah,
+    stand nirgends — der Text versprach das Gegenteil. Seither zählt die Seite
+    nicht mehr, und das steht dort auch.
+    """
+    assert fremde_rechner() == set(FREMDE), \
+        "die Seite nennt andere Rechner als FREMDE (ein Kommentar hinter Code zählt mit)"
+    for rechner, (titel, wort) in FREMDE.items():
+        assert wort in abschnitt(titel), f"{rechner}: „{wort}“ fehlt unter „{titel}“"
+    assert "keine Besuche gezählt" in abschnitt("Grundsatz: Verarbeitung im Browser")
+
+
+def test_die_kopie_auf_dem_geraet_steht_im_text():
+    """Der Service Worker legt beim ersten Besuch die ganze Seite ab, ohne zu
+    fragen. Davon stand bis Weihnachten 2026 kein Wort im Text."""
+    oberflaeche = (SITE / "js" / "oberflaeche.js").read_text(encoding="utf-8")
+    assert "serviceWorker.register(" in KOMMENTAR.sub("", oberflaeche), \
+        "kein Service Worker mehr: Abschnitt zur Kopie streichen"
+    assert "ersten Besuch" in abschnitt("Kopie der Seite auf Ihrem Gerät")
+    for titel in ("Grundsatz: Verarbeitung im Browser", "Speicherdauer"):
+        assert "Kopie der Seite" in abschnitt(titel), f"„{titel}“ verschweigt die Kopie"
+
+
+def test_die_speicherdauer_kennt_die_mails():
+    """„Wir speichern keine personenbezogenen Daten" stand da, während jede
+    Rückmeldung samt Absenderadresse in einem Postfach landet."""
+    dauer = abschnitt("Speicherdauer")
+    assert "Rückmeldeformular" in dauer and "Absenderadresse" in dauer
+    assert "keine personenbezogenen Daten" not in dauer
 
 
 #: Was die Seite im Gerätespeicher ablegt: Schlüssel → Abschnitt im
@@ -183,13 +277,12 @@ def test_der_lokale_speicher_steht_im_text():
     """
     gefunden = speicherschluessel()
     assert gefunden, "kein Speicherschlüssel gefunden — Schreibweise geändert?"
-    dauer = DATENSCHUTZ.split("<h2>Speicherdauer</h2>", 1)[1].split("<h2>", 1)[0]
+    dauer = abschnitt("Speicherdauer")
     for schluessel in sorted(gefunden):
         assert schluessel in GERAETESPEICHER, \
             f"{schluessel} wird gespeichert, ist aber nicht beschrieben"
-        abschnitt, wort = GERAETESPEICHER[schluessel]
-        assert f"<h2>{abschnitt}</h2>" in DATENSCHUTZ, \
-            f"{schluessel}: Abschnitt „{abschnitt}“ fehlt im Datenschutztext"
+        titel, wort = GERAETESPEICHER[schluessel]
+        assert abschnitt(titel), f"{schluessel}: „{titel}“ ist leer"
         assert wort in dauer, \
             f"die Speicherdauer verschweigt, dass {wort} den Tab überlebt"
 

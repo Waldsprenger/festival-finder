@@ -15,7 +15,7 @@ ZIEL = SITE / "artifact.html"
 
 
 def lies(name: str) -> str:
-    """Eine Datei aus site/; was fehlt (config.js), bleibt leer."""
+    """Eine Datei aus site/; was fehlt (geo.js vor dem Bau), bleibt leer."""
     pfad = SITE / name
     return pfad.read_text(encoding="utf-8") if pfad.exists() else ""
 

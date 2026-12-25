@@ -1,5 +1,5 @@
-/* Was um die Kette herum liegt: Hilfetexte, Installation, Zählung,
-   Rückmeldung, Rechtstexte.
+/* Was um die Kette herum liegt: Hilfetexte, Installation, Rückmeldung,
+   Rechtstexte.
 
    Alles davon ist für sich genommen klein und hat mit dem Suchen nichts zu
    tun — zusammen war es ein Drittel der alten app.js. */
@@ -118,35 +118,6 @@
     }
   }
 
-  /* ---------------- Zugriffszählung ----------------
-     Eine statische Seite kann sich nicht selbst zählen. Ist in config.js eine
-     GoatCounter-Kennung hinterlegt, meldet die Seite den Aufruf dorthin — ohne
-     Cookies, ohne Zugriff auf den Gerätespeicher. Ohne Kennung passiert gar
-     nichts.
-
-     Die Seite selbst zeigt keinen Zählerstand, auch nicht auf Umwegen: Der
-     Stand steht ausschließlich im GoatCounter-Konto hinter der Anmeldung. */
-
-  function zaehler() {
-    const code = ((window.CONFIG && window.CONFIG.zaehler) || '').trim();
-    const eigenstaendig = window.top === window.self;
-    const echteAdresse = location.protocol === 'https:' &&
-                         location.hostname !== 'localhost';
-    // Eingebettet sperrt die Sicherheitsrichtlinie den Aufruf, lokal zählt
-    // GoatCounter ohnehin nicht - dann unterbleibt auch der Hinweis.
-    const zaehlt = Boolean(code) && eigenstaendig && echteAdresse;
-
-    const hinweis = $('zaehler-hinweis');
-    if (hinweis) hinweis.hidden = !zaehlt;
-    if (!zaehlt) return;
-
-    const s = document.createElement('script');
-    s.async = true;
-    s.src = 'https://gc.zgo.at/count.js';
-    s.dataset.goatcounter = `https://${code}.goatcounter.com/count`;
-    document.head.append(s);
-  }
-
   /* ---------------- Rückmeldung ----------------
      Die veröffentlichte Fassung darf keine fremden Server aufrufen, ein
      Formularversand scheidet damit aus. Der Text wird lokal zusammengesetzt
@@ -262,5 +233,5 @@
   }
 
   window.FF = window.FF || {};
-  FF.oberflaeche = { hilfe, pwa, zaehler, rueckmeldung, rechtstexte };
+  FF.oberflaeche = { hilfe, pwa, rueckmeldung, rechtstexte };
 })();

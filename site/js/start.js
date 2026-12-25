@@ -423,7 +423,6 @@
     datumsHinweis(false);
     FF.oberflaeche.hilfe();
     FF.oberflaeche.pwa();
-    FF.oberflaeche.zaehler();
     FF.oberflaeche.rueckmeldung(t, datenstand);
     FF.oberflaeche.rechtstexte(t);
     FF.bandtrefferZeichnen();

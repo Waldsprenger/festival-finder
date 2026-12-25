@@ -131,16 +131,29 @@ self.addEventListener('activate', (e) => {
   })());
 });
 
+// Unter welcher Adresse etwas im Speicher liegt. Was hinter der Raute steht,
+// gehört nicht dazu: Dort trägt ein geteilter Link die Suche samt Wohnort. Bis
+// Weihnachten 2026 blieb er so im Speicher liegen, und die Seite kam übers Netz
+// statt mit der übrigen Hülle. Beim Aufruf einer Seite fällt auch der
+// Abfrageteil weg: Sie liest ihn nicht, und andere hängen dort Kennungen an.
+function ablage(anfrage) {
+  const url = new URL(anfrage.url);
+  url.hash = '';
+  if (anfrage.mode === 'navigate') url.search = '';
+  return url.href;
+}
+
 async function ausliefern(anfrage, nebenher) {
   const speicher = await caches.open(CACHE);
-  const abgelegt = await speicher.match(anfrage);
+  const ort = ablage(anfrage);
+  const abgelegt = await speicher.match(ort);
   // Versioniertes ändert sich nie, die Hülle nur mit einem neuen Service Worker
-  if (abgelegt && (versioniert(anfrage.url) || HUELLE.has(anfrage.url))) return abgelegt;
+  if (abgelegt && (versioniert(ort) || HUELLE.has(ort))) return abgelegt;
   // Am Zwischenspeicher des Browsers vorbei: GitHub Pages erlaubt ihm zehn
   // Minuten, und so lange käme sonst die alte data.js zurück. Ist nichts neu,
   // antwortet der Server knapp mit 304.
   const ausDemNetz = fetch(anfrage, { cache: 'no-cache' }).then(async (res) => {
-    if (res && res.ok) await speicher.put(anfrage, res.clone()).catch(() => {});
+    if (res && res.ok) await speicher.put(ort, res.clone()).catch(() => {});
     return res;
   });
   // Nach der Frist läuft der Abruf weiter und legt ab, was kommt — der
@@ -153,8 +166,8 @@ async function ausliefern(anfrage, nebenher) {
   ]);
 }
 
-// Nur eigene Dateien: Ein Zählimpuls trägt bei jedem Aufruf eine neue Adresse
-// und würde den Speicher sonst Aufruf für Aufruf füllen.
+// Nur eigene Dateien: Fremde Server fragt die Seite nur bei der Ortssuche, und
+// da steht die Eingabe in der Adresse - die gehört nicht in den Speicher.
 self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET') return;
   if (new URL(e.request.url).origin !== self.location.origin) return;
