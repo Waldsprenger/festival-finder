@@ -290,3 +290,107 @@ def test_der_lokale_speicher_steht_im_text():
 def test_die_suche_nach_speicherschluesseln_findet_alle():
     """Die Prüfung oben taugt nur, wenn sie die Schlüssel auch findet."""
     assert speicherschluessel() == set(GERAETESPEICHER)
+
+
+#: Was zu einer gemerkten Suche und zu einem gemerkten Festival auf dem Gerät
+#: liegt: Feld im Skript → Wortlaut im Datenschutztext
+ABGELEGT = {
+    "Gemerkte Suchen": {
+        "name": "Name", "filter": "den Filter", "gesehen": "ein Datum",
+        "zeit": "Zeitraum", "entfernung": "Entfernungsgrenzen", "preis": "Preisgrenzen",
+        "groesse": "Größen", "bands": "Bands", "genre": "Genres", "home": "Ihren Wohnort",
+        "lat": "seine Koordinaten", "lon": "seine Koordinaten", "land": "das Land",
+        "label": "Straße und Hausnummer"},
+    "Merkliste und Kalenderdatei": {
+        "n": "dessen Namen", "v": "Termin, Stadt", "b": "Termin, Stadt",
+        "s": "Stadt und Land", "l": "Stadt und Land"},
+}
+
+
+def skript(datei: str) -> str:
+    """Ein Skript der Seite, ohne seine Kommentare."""
+    return KOMMENTAR.sub("", (SITE / "js" / datei).read_text(encoding="utf-8"))
+
+
+def felder(datei: str, davor: str) -> set[str]:
+    """Die Feldnamen des Objekts, das im Skript auf dieses Muster folgt."""
+    teile = re.split(davor + r"(?=\{)", skript(datei), flags=re.S)
+    assert len(teile) == 2, \
+        f"{datei}: „{davor}“ passt {len(teile) - 1}-mal statt einmal — Schreibweise geändert?"
+    tiefe, namen = 0, [""]
+    for zeichen in teile[1]:
+        tiefe += (zeichen in "{[(") - (zeichen in "}])")
+        if not tiefe:
+            break
+        if tiefe == 1 and zeichen == ",":
+            namen.append("")
+        elif tiefe == 1:
+            namen[-1] += zeichen
+    return {name.strip("{ \n").split(":")[0].rstrip() for name in namen} - {""}
+
+
+def abgelegte_felder() -> dict[str, set[str]]:
+    """Dieselben Felder, aus den Skripten gelesen: was beim Merken entsteht, was
+    ein Link mitbringt und was die Seite später noch hineinschreibt. Zeitraum,
+    Preis und die übrigen Teile des Filters zählen als Ganzes, nur der Wohnort
+    wird aufgeschlüsselt."""
+    suche = (felder("wunsch.js", r"listen\.unshift\(")
+             | felder("wunsch.js", r"function ausLink\(\) \{.*?return ")
+             | set(re.findall(r"\beintrag\.(\w+) = ", skript("wunsch.js")))
+             | felder("wunsch.js", r"function einpacken\(\) \{\s*return ")
+             | felder("wunsch.js", r"\bhome: state\.home && "))
+    return {
+        "Gemerkte Suchen": suche - {"v"},       # nur die Fassung des Formats
+        "Merkliste und Kalenderdatei":
+            felder("merkliste.js", r"liste\.map\(\(\{[^}]*\}\) => \("),
+    }
+
+
+def test_jedes_abgelegte_feld_steht_im_text():
+    """Der Text zählt auf, was zu einer gemerkten Suche und zu einem gemerkten
+    Festival auf dem Gerät liegt. Bis Weihnachten 2026 fehlten das Datum, seit
+    dem die Seite Neues meldet, und die Hausnummer."""
+    gefunden = abgelegte_felder()
+    for titel, woerter in ABGELEGT.items():
+        assert gefunden[titel] == set(woerter), \
+            f"„{titel}“: andere Felder als in ABGELEGT — Tabelle und Datenschutztext nachziehen"
+        for feld, wort in woerter.items():
+            assert wort in abschnitt(titel), f"„{titel}“ verschweigt „{wort}“ ({feld})"
+
+
+#: Was das Öffnen eines geteilten Links ablegt: Skript → der Aufruf darin, der
+#: Abschnitt im Datenschutztext und was dort stehen muss
+GETEILT = {
+    "wunsch.js": ("uebernehmen(geteilt)", "Gemerkte Suchen",
+                  ("Öffnen Sie selbst einen solchen Link", "ohne Rückfrage",
+                   "Wohnort des Absenders", "der Tag des Öffnens", "mit demselben Namen")),
+    "merkliste.js": ("sichern()", "Merkliste und Kalenderdatei",
+                     ("Öffnen Sie selbst einen solchen Link", "ohne Rückfrage")),
+}
+
+
+def test_was_ein_geteilter_link_ablegt_steht_im_text():
+    """Wer einen geteilten Link öffnet, hat die Suche oder die Festivals danach
+    auf dem Gerät, ohne gefragt zu werden. Der Text sprach bis Weihnachten 2026
+    nur vom eigenen Merken."""
+    for datei, (aufruf, titel, woerter) in GETEILT.items():
+        rumpf = re.search(r"function geteiltesUebernehmen\(\) \{(.*?)\n  \}", skript(datei), re.S)
+        assert rumpf and aufruf in rumpf[1] and "confirm(" not in rumpf[1], \
+            f"{datei} übernimmt geteilte Links jetzt anders: „{titel}“ nachziehen"
+        for wort in woerter:
+            assert wort in abschnitt(titel), f"„{titel}“ verschweigt „{wort}“"
+    assert "l.name !== eintrag.name" in skript("wunsch.js"), \
+        "eine eigene Suche gleichen Namens bleibt jetzt stehen: den Satz dazu streichen"
+    assert "deren Link Sie geöffnet haben" in abschnitt("Grundsatz: Verarbeitung im Browser"), \
+        "der Grundsatz verschweigt Suchen aus geteilten Links"
+
+
+def test_wo_nichts_mitgehen_soll_bleibt_die_herkunft_aus():
+    """Beim PayPal-Knopf gehen laut Text keine Daten über den Besucher mit, bei
+    der Anreise nur der Ort des Festivals. Ohne „noreferrer" nennt der Browser
+    dem Ziel die Seite, von der der Klick kommt."""
+    seite = (SITE / "index.html").read_text(encoding="utf-8")
+    knoepfe = re.findall(r"<a\b[^>]*paypal\.me[^>]*>", seite)
+    anreise = re.findall(r"www\.google\.com/maps.{,200}", skript("liste.js"), re.S)
+    assert knoepfe and anreise, "Link nicht gefunden — Schreibweise geändert?"
+    assert not [link for link in knoepfe + anreise if "noreferrer" not in link]

@@ -1590,7 +1590,7 @@ oder das Gedächtnis neu begann: Von ihr kommt auch nichts mehr.
 pip install -r requirements.txt && python -m pytest tests -q
 ```
 
-1.206 Tests in rund 15 Sekunden, ohne Netz und ohne Datenbestand. Sie halten
+1.209 Tests in rund 15 Sekunden, ohne Netz und ohne Datenbestand. Sie halten
 fest, warum die Regeln so aussehen, wie sie aussehen — fast jeder Fall stand
 einmal falsch in den Daten:
 
