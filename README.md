@@ -1584,7 +1584,7 @@ oder das Gedächtnis neu begann: Von ihr kommt auch nichts mehr.
 pip install -r requirements.txt && python -m pytest tests -q
 ```
 
-1.200 Tests in rund 15 Sekunden, ohne Netz und ohne Datenbestand. Sie halten
+1.201 Tests in rund 15 Sekunden, ohne Netz und ohne Datenbestand. Sie halten
 fest, warum die Regeln so aussehen, wie sie aussehen — fast jeder Fall stand
 einmal falsch in den Daten:
 
@@ -1610,7 +1610,7 @@ einmal falsch in den Daten:
 | `tests/ausgabe/test_verorten.py` | vier Ränge auf dem Weg zur Koordinate |
 | `tests/seite/test_sprachdatei.py` | Anführungszeichen, dreizehn Sprachen, Platzhalter, Schlüssel |
 | `tests/seite/test_aufbau.py` | Kette, Felder, Sortierung, Karte, Module, Faltung |
-| `tests/seite/test_rechtstexte.py` | Datenschutz, Fußnote und Impressum gegen die Daten, die es wirklich gibt |
+| `tests/seite/test_rechtstexte.py` | Datenschutz, Fußnote und Impressum gegen die Daten, die es wirklich gibt, und den Dienst, der die Seite ausliefert |
 | `tests/test_sammeln.py` | der Ablauf des Laufs: alle Quellen zugleich, Parsefehler, Schweigen, Zwischenspeicher, letzter guter Stand, Takt |
 | `tests/test_pruefung.py` | Selbstprüfung, Einbruchsmeldung, Schranke vor dem Veröffentlichen |
 | `tests/test_werkzeug.py` | Preisgeschichte und der Stand je Quelle |

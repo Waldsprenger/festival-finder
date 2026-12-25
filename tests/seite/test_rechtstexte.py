@@ -15,7 +15,7 @@ import re
 
 import pytest
 
-from festivalfinder.pfade import DATA, SITE
+from festivalfinder.pfade import BASE, DATA, SITE
 
 DATENSCHUTZ = (SITE / "datenschutz.html").read_text(encoding="utf-8")
 
@@ -127,6 +127,26 @@ def test_was_ruht_ist_keine_datenquelle(datei, anfang):
     ruhende = genannt(datei, anfang, ruhend=True)
     assert not (da := [n for n, steht in ruhende.items() if steht]), \
         f"{datei} nennt ruhende Quellen: {da}"
+
+
+def test_der_betreiber_des_servers_steht_im_text():
+    """Wer die Seite ausliefert, bekommt die IP-Adresse jedes Besuchers.
+
+    Der Text sprach bis Weihnachten 2026 nur von „einem Webserver", obwohl die
+    Seite von Anfang an bei GitHub Pages liegt. Zieht sie um, muss er mit.
+    """
+    ablauf = (BASE / ".github" / "workflows" / "update.yml").read_text(encoding="utf-8")
+    assert "actions/deploy-pages@" in ablauf, \
+        "die Seite liegt nicht mehr bei GitHub Pages: Datenschutztext nachziehen"
+
+    abschnitt = DATENSCHUTZ.split("<h2>Server-Logdateien</h2>", 1)[1].split("<h2>", 1)[0]
+    abschnitt = " ".join(abschnitt.split())     # wo die Zeilen umbrechen, ist gleich
+    for worte in ("GitHub Pages", "speichert GitHub Ihre IP-Adresse",
+                  "github-general-privacy-statement"):
+        assert worte in abschnitt, f"„{worte}“ fehlt im Abschnitt „Server-Logdateien“"
+
+    dauer = DATENSCHUTZ.split("<h2>Speicherdauer</h2>", 1)[1].split("<h2>", 1)[0]
+    assert "GitHub" in dauer, "die Speicherdauer verschweigt, was GitHub speichert"
 
 
 #: Was die Seite im Gerätespeicher ablegt: Schlüssel → Abschnitt im
