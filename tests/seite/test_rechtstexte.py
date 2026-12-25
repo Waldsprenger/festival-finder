@@ -385,6 +385,34 @@ def test_was_ein_geteilter_link_ablegt_steht_im_text():
         "der Grundsatz verschweigt Suchen aus geteilten Links"
 
 
+#: Was eine Anfrage an Nominatim mitschickt: Feld im Skript → Wortlaut unter
+#: „Ortssuche“; ohne Wortlaut, was nur die Form der Antwort bestimmt
+ANFRAGE = {"q": "der Suchbegriff", "'accept-language'": "eingestellte Sprache",
+           "format": "", "limit": "", "addressdetails": ""}
+
+
+def test_was_an_nominatim_geht_steht_im_text():
+    """„Der Wert wird nicht übertragen", stand bis Weihnachten 2026 bei der
+    Sprache. Mit jeder Anfrage an Nominatim ging sie aber hinaus."""
+    assert felder("wohnort.js", r"new URLSearchParams\(") == set(ANFRAGE), \
+        "die Anfrage schickt anderes mit als in ANFRAGE — Tabelle und Datenschutztext nachziehen"
+    # Nichts wird nachgereicht: „felder" kommt nur beim Anlegen und beim Abschicken vor
+    rumpf = re.search(r"async function nominatim\(q\) \{(.*?)\n  \}", skript("wohnort.js"), re.S)
+    assert rumpf and "/search?' + felder," in rumpf[1] and rumpf[1].count("felder") == 2, \
+        "die Anfrage entsteht anders als bisher — ANFRAGE und Datenschutztext prüfen"
+    for feld, wort in ANFRAGE.items():
+        assert wort in abschnitt("Ortssuche"), f"„Ortssuche“ verschweigt „{wort}“ ({feld})"
+    for titel in ("Gespeicherte Spracheinstellung", "Speicherdauer"):
+        assert "Nominatim" in abschnitt(titel), f"„{titel}“ verschweigt die Anfrage an Nominatim"
+    assert "nicht übertragen" not in abschnitt("Gespeicherte Spracheinstellung")
+
+
+def test_der_text_spricht_fuer_eine_person():
+    """Verantwortlich ist eine Person. Der Text sprach mal von „uns", mal von
+    „mir"; wer wollte, konnte sich fragen, wer noch mitliest."""
+    assert not re.findall(r"\b(?:wir|uns|unser\w*)\b", DATENSCHUTZ, re.I)
+
+
 def test_wo_nichts_mitgehen_soll_bleibt_die_herkunft_aus():
     """Beim PayPal-Knopf gehen laut Text keine Daten über den Besucher mit, bei
     der Anreise nur der Ort des Festivals. Ohne „noreferrer" nennt der Browser

@@ -26,7 +26,7 @@
     Der Festival Finder ist eine statische Seite. Die Festival- und Lineup-Daten werden
     vollständig mit der Seite ausgeliefert; sämtliche Filter, die Bandauswahl, die
     Gewichtung und die Entfernungsberechnung laufen ausschließlich lokal in Ihrem Browser.
-    Diese Eingaben werden nicht an uns übertragen und nicht ausgewertet. Gespeichert werden
+    Diese Eingaben werden nicht an mich übertragen und nicht ausgewertet. Gespeichert werden
     sie nur, wenn Sie sich eine Suche merken, und auch dann nur auf Ihrem Gerät. Dort
     bleiben außerdem die gewählte Sprache, die Merkliste, eine Kopie der Seite und Suchen,
     deren Link Sie geöffnet haben; Einzelheiten stehen unten. Es werden keine Cookies
@@ -39,7 +39,8 @@
     Ihre Eingabe — Postleitzahl, Ort oder Adresse — wird gegen <b>mitgelieferte
     Verzeichnisse</b> aufgelöst, alle aus dem GeoNames-Datenbestand. Mit der Seite kommen
     rund 16.700 Postleitzahlen für Deutschland, Österreich und die Schweiz
-    sowie rund 116.000 Ortsnamen. Findet sich dort nichts, lädt die Seite von <b>demselben Server</b>
+    sowie rund 116.000 Ortsnamen. Reicht das für Ihre Eingabe nicht aus, lädt die Seite von
+    <b>demselben Server</b>
     größere Verzeichnisse nach: weitere Postleitzahlen aus 117 Ländern, zusammengefasst
     zu rund 319.000 Gebieten, sowie rund 260.000 Ortsnamen weltweit und rund 114.000
     Zweitnamen großer Städte in anderen Sprachen und Schriften. Alle Abgleiche laufen
@@ -52,7 +53,8 @@
     Geokodierungsdienst <b>Nominatim</b> der OpenStreetMap Foundation (St John's Innovation
     Centre, Cowley Road, Cambridge, CB4 0WS, Vereinigtes Königreich) an. In diesem Fall
     werden Ihre IP-Adresse, der Suchbegriff — bei einer Adresse samt Straße und
-    Hausnummer — und technische Angaben Ihres Browsers dorthin übermittelt. Rechtsgrundlage ist Art. 6 Abs. 1 lit. a DSGVO (Einwilligung) — die
+    Hausnummer —, die auf der Seite eingestellte Sprache und technische Angaben Ihres
+    Browsers dorthin übermittelt. Rechtsgrundlage ist Art. 6 Abs. 1 lit. a DSGVO (Einwilligung) — die
     Abfrage erfolgt ausschließlich, wenn Sie die Ortssuche aktiv auslösen. Für das
     Vereinigte Königreich besteht ein Angemessenheitsbeschluss der Europäischen Kommission.
     Einzelheiten: <a href="https://osmfoundation.org/wiki/Privacy_Policy" target="_blank" rel="noopener">Datenschutzerklärung der OpenStreetMap Foundation</a>.
@@ -86,9 +88,10 @@
   <p>
     Wählen Sie eine andere Sprache, merkt sich die Seite dieses Kürzel (etwa „en“) im
     lokalen Speicher Ihres Browsers, damit die Auswahl beim nächsten Besuch erhalten
-    bleibt. Es handelt sich um kein Cookie, der Wert wird nicht übertragen und enthält
-    keinen Personenbezug. Sie können ihn jederzeit über die Browsereinstellungen
-    löschen; die Seite fällt dann auf Ihre Browsersprache zurück.
+    bleibt. Es handelt sich um kein Cookie, und der Wert enthält keinen Personenbezug.
+    Übertragen wird er nur, wenn die Seite bei einer Ortssuche Nominatim fragt (siehe
+    „Ortssuche“). Sie können ihn jederzeit über die Browsereinstellungen löschen; die Seite
+    fällt dann auf Ihre Browsersprache zurück.
   </p>
 
   <h2>Gemerkte Suchen</h2>
@@ -144,7 +147,8 @@
     allein zur Bearbeitung Ihrer Rückmeldung auf Grundlage von Art. 6 Abs. 1 lit. f DSGVO
     (berechtigtes Interesse an der Beantwortung von Anfragen) und lösche sie, sobald die
     Rückmeldung erledigt ist und keine Aufbewahrungspflichten entgegenstehen. Das Feld
-    für eine Rückmeldeadresse ist freiwillig; ohne Angabe kann ich nicht antworten.
+    für eine Rückmeldeadresse ist freiwillig; bleibt es leer, kann ich nur an die
+    Absenderadresse Ihrer E-Mail antworten.
   </p>
 
   <h2>Unterstützung über PayPal</h2>
@@ -180,16 +184,16 @@
     „Anreise planen“, auf Google Maps mit dem Festival als Ziel. Dabei geht nur der Ort
     des Festivals mit, nicht Ihr Wohnort; den Start tragen Sie dort selbst ein. Mit dem
     Klick gelten die Datenschutzbestimmungen des jeweiligen Anbieters; auf dessen
-    Verarbeitung haben wir keinen Einfluss.
+    Verarbeitung habe ich keinen Einfluss.
   </p>
 
   <h2>Speicherdauer</h2>
   <p>
-    Über Ihren Besuch speichere ich nichts. Eingaben bestehen nur, solange die Seite
-    geöffnet ist, und werden mit dem Schließen des Tabs verworfen. Ausgenommen sind die
-    Spracheinstellung, die gemerkten Suchen und die Merkliste: Sie liegen im lokalen
-    Speicher Ihres Browsers, bleiben also über das Schließen hinaus bestehen — auf Ihrem
-    Gerät und nirgends sonst. Sie löschen sie über „Löschen“ an der jeweiligen Suche,
+    Über Ihren Besuch speichere ich nichts. Eingaben bestehen in Ihrem Browser nur, solange
+    die Seite geöffnet ist, und werden mit dem Schließen des Tabs verworfen. Ausgenommen sind
+    die Spracheinstellung, die gemerkten Suchen und die Merkliste: Sie liegen im lokalen
+    Speicher Ihres Browsers, bleiben also über das Schließen hinaus auf Ihrem Gerät
+    bestehen. Sie löschen sie über „Löschen“ an der jeweiligen Suche,
     über den Stern an einem Festival der Merkliste oder über die Browsereinstellungen;
     dort löschen Sie auch die Kopie der Seite.
   </p>
@@ -201,7 +205,9 @@
   <p>
     Wie lange GitHub die beim Aufruf von waldsprenger.github.io erfasste IP-Adresse
     aufbewahrt (siehe „Server-Logdateien“), hängt nach dessen Angaben vom Zweck der
-    Erhebung und von gesetzlichen Pflichten ab.
+    Erhebung und von gesetzlichen Pflichten ab. Für Suchbegriffe, die an Nominatim gingen
+    (siehe „Ortssuche“), nennt die OpenStreetMap Foundation keine Frist; IP-Adressen und
+    Zugriffsprotokolle speichert sie nach eigenen Angaben nur vorübergehend.
   </p>
 
   <h2>Ihre Rechte</h2>
