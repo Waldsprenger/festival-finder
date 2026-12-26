@@ -6,12 +6,13 @@ gibt: am Namen oder daran, dass es draußen stattfindet.
 """
 
 import re
+from datetime import date, timedelta
 
 from ..kern import zeit
 from ..kern.fund import Fund, fund
 from ..kern.orte import ist_land, land_code
 from ..kern.text import KNOPFBESCHRIFTUNG, clean
-from ..netz import Abrufer, sitemap_adressen, sitemap_staende, soup
+from ..netz import Abrufer, json_ld_events, sitemap_adressen, sitemap_staende, soup
 from .basis import Quelle, erster_link, ohne_jahr
 
 WF = "https://wannafest.com"
@@ -25,6 +26,8 @@ _ORT = re.compile(r"Location\s+([^,]{2,40}),\s*(.*?)\s*(?:Place Type|Website|Pas
 #: Termin und Ort hinter dem Namen, wie sie der Seitentitel seit Ende 2026
 #: anhängt: „Fort Fiesta Festival – 27–28 Jun 2026, Wommelgem | WannaFest"
 _TITEL_HINTEN = re.compile(r"\s+–\s+\d{1,2}\b[^|]*?\b(?:19|20)\d{2}(?:,[^|–]*)?$")
+#: Endet ein Festival vor dieser Stunde, gehört die Nacht zum Tag davor
+NACHT_BIS = 10
 
 
 def land_und_ort(rest: str) -> tuple[str, str]:
@@ -35,6 +38,19 @@ def land_und_ort(rest: str) -> tuple[str, str]:
         if ist_land(code := land_code(" ".join(woerter[:laenge]))):
             return code, clean(" ".join(woerter[laenge:]))
     return (land_code(" ".join(woerter[:2])) if woerter else ""), ""
+
+
+def letzter_tag(von: date | None, bis: date | None, blatt: dict) -> date | None:
+    """Der letzte Festivaltag, nicht der Tag, an dem das Licht angeht.
+
+    „June 27, 2026 to June 28, 2026" steht auch da, wenn das Fest um 16 Uhr
+    beginnt und um 0:59 Uhr endet; die Uhrzeit nennt nur das Datenblatt. Bis
+    Dezember 2026 dauerten so 724 von 1.138 Festivals einen Tag zu lang.
+    """
+    uhr = re.search(r"T(\d\d):", str(blatt.get("endDate") or ""))
+    if von and bis and bis > von and uhr and int(uhr[1]) < NACHT_BIS:
+        return bis - timedelta(days=1)
+    return bis
 
 
 class WannaFest(Quelle):
@@ -76,10 +92,11 @@ class WannaFest(Quelle):
             return None
 
         brauchbar = len(spielstaette) <= 60 and not KNOPFBESCHRIFTUNG.match(spielstaette)
+        blatt = next(iter(json_ld_events(html)), {})
+        von, bis = (zeit.aus_englisch(t) for t in (dm.groups() if dm else ("", "")))
         return fund(
-            self.name, url, name,
-            von=zeit.aus_englisch(dm.group(1)) if dm else None,
-            bis=zeit.aus_englisch(dm.group(2)) if dm and dm.group(2) else None,
+            self.name, url, name, von=von, bis=letzter_tag(von, bis, blatt),
+            abgesagt="cancelled" in str(blatt.get("eventStatus", "")).lower(),
             stadt=clean(lm.group(1)) if lm else "", land=land,
             ort=spielstaette if brauchbar else "",
             webseite=erster_link(s, text="official"),

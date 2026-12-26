@@ -38,6 +38,11 @@ class TestTrichter:
                  von=date(2026, 6, 12), bis=date(2026, 6, 6), stadt="Aarhus")
         assert (f.von, f.bis, f.jahr) == (None, None, "")
 
+    def test_ein_ende_ohne_anfang_ist_kein_termin(self):
+        """Sonst stünde ein Festival mit Ende und ohne Beginn auf der Seite."""
+        f = fund("festivalhopper", "u", "X", bis=date(2027, 7, 19), jahr="2027")
+        assert (f.von, f.bis, f.jahr) == (None, None, "2027")
+
     def test_land_wird_zum_kuerzel(self):
         assert fund("festapp", "u", "X", land="Deutschland").land == "DE"
 

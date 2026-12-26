@@ -272,12 +272,23 @@ Abschnitts in [quellen/](festivalfinder/quellen/). Sieben Beispiele:
   Datenblatt füllt Lücken: Spielstätte, Postleitzahl, Koordinaten,
   Einstiegspreis, Absagestatus. Das brachte die fehlenden Spielstätten von
   2.438 auf 683 und verdoppelte fast die über Postleitzahl verorteten Festivals.
+  Beim Termin ist es umgekehrt: Dort geht das Datenblatt vor, sofern es
+  dieselbe Ausgabe meint. Im Fließtext stehen auch Kommentare mit Datum und
+  Uhrzeit; zwei Festivals trugen so den Tag, an dem jemand etwas geschrieben
+  hatte. Und als Preis zählt nur, was in einer Ticketzeile steht: Bei 94
+  Festivals stand „ab 12,90 Eur", der Sparpreis aus einer Werbung der Bahn.
 - **wannafest** führt weit überwiegend Clubabende: In einer Stichprobe von 400
   Einträgen waren 359 „Indoor". Übernommen wird nur, was sich als Festival zu
-  erkennen gibt — am Namen oder daran, dass es draußen stattfindet.
+  erkennen gibt — am Namen oder daran, dass es draußen stattfindet. Als letzten
+  Tag nennt die Seite den, an dem die Musik ausgeht, und sei es um 0:59 Uhr.
+  Die Uhrzeit steht nur im Datenblatt; endet ein Fest vor 10 Uhr, zählt der Tag
+  davor. Bis Dezember 2026 dauerten 724 von 1.138 Festivals einen Tag zu lang.
 - **festivalhopper** nennt die Bands als einzelne Verweise. Die echten
   Bandkarten liegen unter `/bands/karten/`; die kürzeren `/bands/`-Adressen
-  sind Menüpunkte, die sonst als Acts in 683 Lineups standen.
+  sind Menüpunkte, die sonst als Acts in 683 Lineups standen. Vor jedem Wert
+  steht ein Bildzeichen („🌍 🇦🇹 Österreich"). Das Muster, das es überspringen
+  sollte, fraß bis Dezember 2026 auch das Ö, und alle 38 Festivals in
+  Österreich fielen weg.
 - **festivalabroad** hat für 2.334 seiner 3.261 Feste kein Datenblatt: nämlich
   für die, deren nächster Termin noch aussteht („TBA — last edition: 8 Jul
   2026"). Name, Ort und Land stehen dort im Seitentitel; sie kommen terminlos
@@ -1603,6 +1614,7 @@ einmal falsch in den Daten:
 | `tests/kern/test_genres.py` | Freitext zu Oberbegriffen, samt Irreführern |
 | `tests/kern/test_fund.py` | der Trichter — und was ein eingefrorener Datensatz zusagt |
 | `tests/netz/test_abrufer.py` | Abstand je Rechner; 403, 429 und Netzfehler: was der Lauf daraus macht; Frist, robots.txt |
+| `tests/netz/test_lesen.py` | Datenblatt und Sitemap: jede Form, die vorkommt, und was keine ist |
 | `tests/netz/test_robots.py` | robots.txt nach RFC 9309: Sterne, Dollar, längste Regel, eigene Gruppe |
 | `tests/netz/test_unveraendert.py` | was gleich blieb, bleibt liegen: Stand der Quelle, bedingte Anfrage (304), Frist von vier bis sechs Wochen, Aufräumen |
 | `tests/quellen/test_korpus.py` | die Leser an 20 echten, eingefrorenen Seiten, fünf davon gekürzt |

@@ -35,9 +35,10 @@ FELDER = {
 #: sondern etwa ein Wartungshinweis, der mit „200 OK" ankommt.
 MERKMAL = re.compile(r"\b(?:Region|Festivalort):")
 
-#: Eine Absage hängt am Titel („… - wurde abgesagt!") und steht im Datenblatt;
-#: im Fließtext geht es meist um frühere Jahre.
-ABSAGE = re.compile(r"\s*[-–]?\s*wurde abgesagt\s*!?\s*$", re.I)
+#: Eine Absage steht in der Datumszeile unter dem Titel („22. August 2026 -
+#: Termin wurde abgesagt!") und im Datenblatt. Der Fließtext zählt nicht: Dort
+#: geht es meist um frühere Jahre.
+ABSAGE = re.compile(r"\babgesagt\b", re.I)
 
 LEER = re.compile(r"(?i)^(unbekannt|keine angabe|-)$")
 
@@ -65,9 +66,9 @@ class FestivalHopper(Quelle):
         if not (roh := clean(h1.get_text()) if h1 else ""):
             return None
         blatt = next(iter(json_ld_events(html)), {})
-        abgesagt = (bool(ABSAGE.search(roh))
+        zeile = s.find("strong", class_="date")
+        abgesagt = (zeile is not None and bool(ABSAGE.search(zeile.get_text()))
                     or "cancelled" in str(blatt.get("eventStatus", "")).lower())
-        name = ohne_jahr(ABSAGE.sub("", roh))
 
         flach = clean(s.get_text(" ", strip=True))
         if not blatt and not MERKMAL.search(flach):
@@ -102,7 +103,7 @@ class FestivalHopper(Quelle):
         else:
             von, bis = (zeit.aus_iso(str(blatt.get(k) or "")) for k in ("startDate", "endDate"))
         return fund(
-            self.name, url, name,
+            self.name, url, ohne_jahr(roh),
             von=von, bis=bis, abgesagt=abgesagt,
             jahr=jahr_aus(roh),
             # „91550 Dinkelsbühl", „CH-8152 Glattbrugg", „RG2 Reading": die

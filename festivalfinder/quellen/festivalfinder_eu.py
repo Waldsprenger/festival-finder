@@ -47,7 +47,10 @@ class FestivalFinderEu(Quelle):
         for seite in range(1, 260):
             pfad = f"{FF}/find-festival-organisations" + ("" if seite == 1 else f"/p{seite}")
             listenseite = f"{pfad}?query&country&daterange&artDisciplines%5B0%5D=music"
-            if not (html := netz.fetch(listenseite)):
+            # Eine Listenseite nennt immer Festivals. Fehlseiten kommen hier mit
+            # „200 OK"; ohne die Prüfung sähe eine aus wie das Ende der Liste,
+            # und alles dahinter fehlte, ohne dass es jemand erführe.
+            if not (html := netz.fetch(listenseite, pruefen=LISTE.search)):
                 # Hinter der letzten Seite zeigt die Liste wieder die letzte
                 # (unten: nichts Neues). Gibt es eine Seite nicht, weist der
                 # Rechner ab oder ist der Lauf um, ist das Blättern zu Ende;
@@ -65,8 +68,7 @@ class FestivalFinderEu(Quelle):
             ausfaelle = 0
             netz.staende_merken({FF + adresse: clean(re.sub(r"<[^>]+>", " ", eintrag))
                                  for adresse, eintrag in KARTE.findall(html)})
-            neu = {FF + t for t in LISTE.findall(html)
-                   if t.rstrip("/") != "/find-festival-organisations"} - set(links)
+            neu = {FF + t for t in LISTE.findall(html)} - set(links)
             if not neu:
                 break
             links.update(dict.fromkeys(neu))

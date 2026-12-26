@@ -62,6 +62,7 @@ NAMEN_HAND = {
     # Schreibweisen aus den Länderlinks von festivalsunited
     "czech republic": "CZ", "romania": "RO", "slovakia": "SK", "serbia": "RS",
     "bulgaria": "BG", "slovenia": "SI", "albania": "AL", "estonia": "EE",
+    "slovenien": "SI",                   # so schreibt es festivalhopper
     "latvia": "LV", "lithuania": "LT", "faroe islands": "FO",
     "north macedonia": "MK", "bosnia and herzegovina": "BA",
     # … und aus technoairlines: Landesteile, Kurzformen, neue Namen

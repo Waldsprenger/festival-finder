@@ -171,6 +171,43 @@ class TestFestivalAlarm:
         netz.seiten[region] = jahresseite(2026, "b")
         assert f"{FA}/Festivals-2026/b" in self.adressen(netz)
 
+    @staticmethod
+    def lesen(netz, titel: str, rumpf: str = "Zahlen und Fakten Stadt: 04567 Kitzscher "
+                                             "Land: Deutschland Veranstaltungsplatz", blatt=None):
+        """Eine Festivalseite, auf Titel, Felder und Datenblatt gekürzt."""
+        daten = f'<script type="application/ld+json">{json.dumps(blatt)}</script>' if blatt else ""
+        return LESER["festivalalarm"].lesen(
+            netz, f"{FA}/Festivals-2027/x",
+            f"<html><head></head><body><h1>{titel}</h1>{daten}<p>{rumpf}</p></body></html>")
+
+    @pytest.mark.parametrize("titel, von, bis", [
+        ("Rockharz 07.07. - 10.07.2027", (2027, 7, 7), (2027, 7, 10)),
+        ("Hai in den Mai 30.04.2027", (2027, 4, 30), (2027, 4, 30)),
+        # Das Jahr hinten gehört zum Ende. Bis Dezember 2026 kam ein Festival
+        # über Silvester ohne Termin heraus.
+        ("Silvester Open Air 30.12. - 01.01.2027", (2026, 12, 30), (2027, 1, 1)),
+    ])
+    def test_der_termin_aus_dem_titel(self, netz, titel, von, bis):
+        f = self.lesen(netz, titel)
+        assert (f.von, f.bis) == (date(*von), date(*bis))
+        assert not re.search(r"\d", f.name)
+
+    def test_ohne_termin_im_titel_hilft_das_datenblatt(self, netz):
+        f = self.lesen(netz, "Rockharz", blatt={
+            "@type": "Event", "startDate": "2027-07-07", "endDate": "2027-07-10"})
+        assert (f.von, f.bis) == (date(2027, 7, 7), date(2027, 7, 10))
+
+    def test_abgesagt(self, netz):
+        """So steht es auf elf Seiten vom Oktober 2026; gelesen wurde es nicht."""
+        felder_ = "Das Festival ist abgesagt! Zahlen und Fakten Stadt: Verden Land: Deutschland"
+        assert self.lesen(netz, "Verenden Metalfestival 08.08.2026", felder_).abgesagt
+        assert not self.lesen(netz, "Verenden Metalfestival 08.08.2026").abgesagt
+
+    def test_ein_wartungshinweis_ist_kein_festival(self, netz):
+        """Er kommt mit „200 OK" und einer Überschrift. Bis Dezember 2026 wurde
+        daraus ein Festival, und es ersetzte das echte."""
+        assert self.lesen(netz, "Wartungsarbeiten", "Wir sind gleich wieder da.") is None
+
 
 class TestFestivism:
     def test_die_spielwelt_zaehlt_nicht(self, netz):
@@ -872,15 +909,45 @@ class TestWannafest:
     def test_termin_und_ort_im_titel_gehoeren_nicht_zum_namen(self, netz, titel, name):
         assert self.name_aus(titel, netz) == name
 
+    @staticmethod
+    def lesen(netz, tage: str, **blatt: str):
+        daten = json.dumps({"@graph": [{"@type": "Festival", **blatt}]})
+        return LESER["wannafest"].lesen(netz, "https://wannafest.com/festivals/x", (
+            f"<html><head><title>X Festival - WannaFest</title></head><body>"
+            f'<script type="application/ld+json">{daten}</script>Date {tage} '
+            f"Location Göttingen, Germany Kiessee Place Type Outdoor</body></html>"))
 
-def hopper_seite(tickets: str, kasten: str = "") -> str:
+    @pytest.mark.parametrize("tage, ende, bis", [
+        # Von 16 Uhr bis kurz vor eins: ein Tag, nicht zwei
+        ("June 27, 2026 to June 28, 2026", "2026-06-28T00:59:00+02:00", (2026, 6, 27)),
+        ("June 26, 2026 to June 29, 2026", "2026-06-29T05:59:00+02:00", (2026, 6, 28)),
+        ("June 27, 2026 to June 28, 2026", "2026-06-28T23:00:00+02:00", (2026, 6, 28)),
+        ("June 27, 2026", "2026-06-27T02:00:00+02:00", (2026, 6, 27)),
+        ("June 27, 2026 to June 28, 2026", "2026-06-28", (2026, 6, 28)),
+    ])
+    def test_die_nacht_gehoert_zum_tag_davor(self, netz, tage, ende, bis):
+        """Bis Dezember 2026 dauerten 724 von 1.138 Festivals einen Tag zu lang."""
+        assert self.lesen(netz, tage, endDate=ende).bis == date(*bis)
+
+    def test_abgesagt(self, netz):
+        tage = "June 27, 2026"
+        assert self.lesen(netz, tage, eventStatus="https://schema.org/EventCancelled").abgesagt
+        assert not self.lesen(netz, tage, eventStatus="https://schema.org/EventScheduled").abgesagt
+
+
+def hopper_seite(tickets: str = "", kasten: str = "", *,
+                 tage: str = "18.06.2027 (Fr) - 20.06.2027 (So)", kopf: str = "",
+                 region: str = "Baden-Württemberg , 🇩🇪 Deutschland",
+                 blatt: dict | None = None) -> str:
     """Eine Festivalseite von festivalhopper, im Aufbau vom Dezember 2026:
-    erst die Feldliste, dann bei manchen Festivals ein Ticketkasten."""
-    felder_ = (("Region", "Baden-Württemberg , 🇩🇪 Deutschland"),
+    erst die Feldliste, dann bei manchen Festivals ein Ticketkasten. `kopf` ist
+    die Datumszeile unter dem Titel, `blatt` das Datenblatt der Seite."""
+    felder_ = (("Region", region),
                ("Festivalort", "78579 Neuhausen ob Eck, Flugplatz"),
                ("Besucher", "50000 Besucher erwartet"), ("Tickets", tickets))
-    return ("<html><body><h1>Southside Festival 2027</h1>"
-            "<p>18.06.2027 (Fr) - 20.06.2027 (So)</p><dl>"
+    daten = f'<script type="application/ld+json">{json.dumps(blatt)}</script>' if blatt else ""
+    return (f"<html><body><h1>Southside Festival 2027</h1>{daten}"
+            f'<p><strong class="date">{kopf}</strong></p><p>{tage}</p><dl>'
             + "".join(f'<dt title="{t}"><span class="desktop-text">{t}: </span>'
                       f'<span class="mobile-emoji">🎟️ </span></dt><dd>{w}</dd>'
                       for t, w in felder_)
@@ -911,6 +978,126 @@ class TestFestivalhopper:
     def test_freier_eintritt_ist_ein_preis(self, netz):
         """Bis Dezember 2026 fiel er weg, weil der Leser eine Ziffer verlangte."""
         assert self.preis(netz, "das Festival ist kostenlos !") == "Kostenlos"
+
+    def lesen(self, netz, **mehr):
+        return LESER["festivalhopper"].lesen(netz, self.URL, hopper_seite(**mehr))
+
+    def test_oesterreich_beginnt_mit_einem_umlaut(self, netz):
+        """Das Muster, das Bildzeichen überspringen sollte, fraß auch das Ö. Aus
+        „sterreich" wurde kein Land, und Nova Rock, Donauinselfest und 36
+        weitere Festivals fielen in jedem Lauf weg."""
+        f = self.lesen(netz, region="🇦🇹 Österreich")
+        assert (f.name, f.land, f.stadt) == ("Southside Festival", "AT", "Neuhausen ob Eck, Flugplatz")
+
+    def test_ein_unbekanntes_land_kostet_nicht_das_festival(self, netz):
+        f = self.lesen(netz, region="Bayern")
+        assert (f.land, f.von) == ("", date(2027, 6, 18))
+
+    def test_die_besucherzahl_hinter_dem_bildzeichen(self, netz):
+        assert self.lesen(netz).besucher == "50000"
+
+    def test_eintaegig(self, netz):
+        """125 von 762 Festivals standen ohne Grund ohne Termin da."""
+        f = self.lesen(netz, tage="31.07.2027 (Sa)")
+        assert (f.von, f.bis, f.hinweis) == (date(2027, 7, 31), date(2027, 7, 31), "")
+
+    def test_ohne_termin_im_text_hilft_das_datenblatt(self, netz):
+        f = self.lesen(netz, tage="im Sommer", blatt={
+            "@type": "Festival", "startDate": "2027-06-18", "endDate": "2027-06-20"})
+        assert (f.von, f.bis) == (date(2027, 6, 18), date(2027, 6, 20))
+
+    def test_ohne_termin_steht_das_dabei(self, netz):
+        f = self.lesen(netz, tage="im Sommer")
+        assert (f.von, f.bis, f.jahr) == (None, None, "2027")
+        assert f.hinweis == "Termin noch nicht veröffentlicht"
+
+    @pytest.mark.parametrize("mehr", [
+        {"kopf": "<del>18. Juni 2027</del> - Termin wurde abgesagt!"},
+        {"blatt": {"@type": "Festival", "eventStatus": "https://schema.org/EventCancelled"}}])
+    def test_abgesagt(self, netz, mehr):
+        assert self.lesen(netz, **mehr).abgesagt
+
+    def test_eine_absage_im_fliesstext_gilt_nicht(self, netz):
+        """Dort geht es um frühere Jahre."""
+        assert not self.lesen(netz, kasten="<p>2020 wurde das Festival abgesagt.</p>",
+                              kopf="18. Juni 2027 - noch 173 Tage...").abgesagt
+
+    def test_ein_wartungshinweis_ist_kein_festival(self, netz):
+        assert LESER["festivalhopper"].lesen(
+            netz, self.URL, "<html><body><h1>Wartungsarbeiten</h1></body></html>") is None
+
+
+FU = "https://www.festivalsunited.com/festivals"
+
+
+def united_seite(*zeilen: str, titel: str = "Pinot And Rock 2027", kommentare: str = "",
+                 blatt: str = "", bahn: bool = True) -> str:
+    """Eine Festivalseite von festivalsunited, auf das gekürzt, was hier zählt:
+    Zeilen im Fließtext, die Werbung der Bahn bei der Anreise, die Kommentare."""
+    werbung = ("<p>Bei unserem Partner <a>Deutsche Bahn</a> gibt's günstige Tickets - z.B. für "
+               "eine einfache Fahrt im Super Sparpreis Young für alle unter 27 schon ab 12,90 "
+               "Euro.</p>") if bahn else ""
+    return (f"<html><head>{blatt}</head><body><h1>{titel}</h1>"
+            + "".join(f"<p>{z}</p>" for z in zeilen)
+            + f'{werbung}<a>Hinweis zu unseren Daten</a><section id="community">{kommentare}'
+              "</section></body></html>")
+
+
+def united_blatt(von: str, bis: str) -> str:
+    return ('<script type="application/ld+json"> {"@type":"Festival", '
+            f'"startDate":"{von}", "endDate":"{bis}"}}</script>')
+
+
+class TestFestivalsunited:
+    def lesen(self, netz, *zeilen: str, **mehr):
+        return LESER["festivalsunited"].lesen(netz, f"{FU}/pinot-and-rock",
+                                              united_seite(*zeilen, **mehr))
+
+    def test_die_werbung_der_bahn_ist_kein_eintrittspreis(self, netz):
+        """94 Festivals ohne eigenen Preis kosteten so „ab 12,90 Eur"."""
+        assert self.lesen(netz).preis == ""
+
+    @pytest.mark.parametrize("zeile, preis", [
+        ("ab EUR 18,02", "ab EUR 18,02"),
+        ("Festival-Tickets ab EUR 20,00", "ab EUR 20,00"),
+        ("Tickets ab 85,00 EUR", "ab 85,00 EUR"),
+        # Vom letzten Jahr, für dieses steht noch keiner fest
+        ("Bei der letzten Ausgabe kosteten die Festival-Tickets ab EUR 77,50.", ""),
+    ])
+    def test_der_eintrittspreis(self, netz, zeile, preis):
+        assert self.lesen(netz, zeile).preis == preis
+
+    def test_ein_kommentar_ist_kein_termin(self, netz):
+        """„28.02.2026 01:06 Uhr" ist der Zeitpunkt, zu dem jemand schrieb. Ab
+        Januar hätte jeder Kommentar von 2027 einen Termin erfunden."""
+        f = self.lesen(netz, kommentare="<p>festivalfan hat kommentiert 12.01.2027 18:06</p>")
+        assert (f.von, f.hinweis) == (None, "Termin noch nicht veröffentlicht")
+
+    @pytest.mark.parametrize("zeile, von, bis", [
+        ("17.07 - 19.07.2027", (2027, 7, 17), (2027, 7, 19)),
+        ("17.07. - 19.07.2027", (2027, 7, 17), (2027, 7, 19)),
+        ("17.07.2027 - 19.07.2027", (2027, 7, 17), (2027, 7, 19)),
+        ("17.07.2027", (2027, 7, 17), (2027, 7, 17)),
+    ])
+    def test_der_termin_im_text(self, netz, zeile, von, bis):
+        """Die kurze Form las sich bis Dezember 2026 als ein einziger Tag, der
+        letzte."""
+        f = self.lesen(netz, zeile)
+        assert (f.von, f.bis) == (date(*von), date(*bis))
+
+    def test_das_datenblatt_geht_vor(self, netz):
+        f = self.lesen(netz, "18.07.2027", blatt=united_blatt("2027-07-16", "2027-07-18"))
+        assert (f.von, f.bis) == (date(2027, 7, 16), date(2027, 7, 18))
+
+    def test_ein_datenblatt_der_letzten_ausgabe_zaehlt_nicht(self, netz):
+        """Steht 2027 noch nicht fest, nennt es den Termin von 2026."""
+        f = self.lesen(netz, "01.07.2026", blatt=united_blatt("2026-07-01", "2026-07-03"))
+        assert (f.von, f.jahr) == (None, "2027")
+        assert f.hinweis == "Termin offen; letzte gefundene Ausgabe 01.07.2026"
+
+    def test_ein_wartungshinweis_ist_kein_festival(self, netz):
+        assert LESER["festivalsunited"].lesen(
+            netz, f"{FU}/x", "<html><body><h1>Wartungsarbeiten</h1></body></html>") is None
 
 
 FP = "https://www.festivalplaner.de/festivals"
@@ -1126,6 +1313,16 @@ class TestFestivalfinderBlaettern:
     def test_eine_fehlende_seite_kostet_nur_ihre_eintraege(self):
         """Ihre Festivals bleiben mit dem Stand des letzten Laufs im Bestand."""
         netz = StillerAbrufer({ff_liste(1): ff_treffer("a"),
+                               ff_liste(3): ff_treffer("c"), ff_liste(4): ff_treffer("c")})
+        assert sorted(LESER["festivalfinder"].adressen(netz, 2026)) == [
+            f"{self.FF}/a", f"{self.FF}/c"]
+        assert netz.meldungen == [f"Trefferliste nicht ladbar: {ff_liste(2)}"]
+
+    def test_eine_fehlerseite_ist_nicht_das_ende_der_liste(self):
+        """Sie kommt mit „200 OK" und nennt kein Festival. Bis Dezember 2026
+        endete das Blättern dort, ohne Meldung: 32 statt 2.103 Adressen."""
+        netz = StillerAbrufer({ff_liste(1): ff_treffer("a"),
+                               ff_liste(2): "<html><h1>We could not find it</h1></html>",
                                ff_liste(3): ff_treffer("c"), ff_liste(4): ff_treffer("c")})
         assert sorted(LESER["festivalfinder"].adressen(netz, 2026)) == [
             f"{self.FF}/a", f"{self.FF}/c"]

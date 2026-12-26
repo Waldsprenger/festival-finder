@@ -17,6 +17,7 @@ class TestLandCode:
         ("England", "GB"), ("United Kingdom", "GB"),
         ("Japan", "JP"), ("USA", "US"), ("Südafrika", "ZA"),
         ("Scotland", "GB"), ("Northern Ireland", "GB"), ("Türkiye", "TR"), ("UAE", "AE"),
+        ("Slovenien", "SI"),
     ])
     def test_schreibweisen_werden_zum_kuerzel(self, angabe, code):
         assert land_code(angabe) == code
