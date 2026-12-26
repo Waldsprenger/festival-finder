@@ -111,6 +111,103 @@ class TestPreisverlauf:
         zahlen = preisverlauf.verfolgen([fest("129 €")], heute="2026-09-15")
         assert zahlen["geändert"] == 1
 
+    @pytest.mark.parametrize("erst,jetzt", [
+        ("VVK ab 220,00 € - Tickets kaufen", "VVK 220 €"),      # Aalener Jazzfest
+        ("ab CHF 110", "ab CHF 110,00"),
+        ("VVK25€ , AK30€", "VVK 25 € , AK 30 €"),
+        ("VVK 59 €", "VVK 59 € | Samstag 30 €"),                # nur etwas dazu
+        ("VVK 2.800 CZK", "VVK 115 €"),                         # andere Währung
+    ])
+    def test_ein_anderer_wortlaut_ist_kein_anderer_preis(self, verlaufsdatei, erst, jetzt):
+        preisverlauf.verfolgen([fest(erst)], heute="2026-12-28")
+        f = fest(jetzt)
+        zahlen = preisverlauf.verfolgen([f], heute="2027-01-04")
+        assert f.preis_start == ""
+        assert zahlen["geändert"] == 0
+
+    def test_ein_unlesbarer_erster_preis_zaehlt_nicht(self, verlaufsdatei):
+        """Between Mountains: Im August stand „ab EUR ,00" da."""
+        verlaufsdatei.write_text(json.dumps({"testival|2026|kiel": {
+            "erst": "ab EUR ,00", "seit": "2026-08-21",
+            "aktuell": "ab EUR ,00", "stand": "2026-12-21"}}), encoding="utf-8")
+        f = fest("ab EUR 80,00")
+        preisverlauf.verfolgen([f], heute="2026-12-28")
+        assert f.preis_start == ""
+        f = fest("ab EUR 95,00")
+        preisverlauf.verfolgen([f], heute="2027-01-04")
+        assert (f.preis_start, f.preis_start_seit) == ("ab EUR 80,00", "2026-12-28")
+
+    def test_die_bahnwerbung_faellt_aus_der_geschichte(self, verlaufsdatei):
+        """Zürich Openair: „ab CHF 114,00 (zum Start: ab 12,90 Eur)"."""
+        verlaufsdatei.write_text(json.dumps({"testival|2026|kiel": {
+            "erst": "ab 12,90 Eur", "seit": "2026-08-21",
+            "aktuell": "ab CHF 114,00", "stand": "2026-12-21"}}), encoding="utf-8")
+        f = fest("ab CHF 114,00")
+        preisverlauf.verfolgen([f], heute="2026-12-28")
+        assert f.preis_start == ""
+        assert "12,90" not in verlaufsdatei.read_text(encoding="utf-8")
+
+    @pytest.mark.parametrize("inhalt", ["", "{}", "null",
+                                        '{"testival|2026|kiel": {"aktuell": "VVK 5 €"}}'])
+    def test_eine_leere_oder_halbe_datei(self, verlaufsdatei, inhalt):
+        verlaufsdatei.write_text(inhalt, encoding="utf-8")
+        f = fest("VVK 89 €")
+        assert preisverlauf.verfolgen([f], heute="2026-12-28")["beobachtet"] == 1
+        assert f.preis_start == ""
+
+
+class TestPreisquelle:
+    """Fällt eine Quelle weg, übernimmt eine andere den Preis. Am 15. Februar
+    2027 verfällt der letzte Stand von festivalticker: 61 kommende Festivals
+    hätten danach einen Startpreis getragen, den es nie gab — Brickmosh
+    „Festivalticket ca. 23€+VVK (zum Start: VVK 27 €)"."""
+
+    SEITEN = {"festivalticker": "https://ft/brickmosh", "festivalhopper": "https://fh/brickmosh"}
+
+    def lauf(self, tag, **preise):
+        """Ein Lauf, in dem die genannten Quellen die genannten Preise nennen;
+        den ersten davon trägt das Festival."""
+        f = fest(next(iter(preise.values())))
+        f.quellen = {q: self.SEITEN[q] for q in preise}
+        preisverlauf.verfolgen([f], heute=tag, funde=[
+            fund(q, self.SEITEN[q], "Testival", preis=p) for q, p in preise.items()])
+        return f
+
+    def test_wer_den_preis_nennt_steht_dabei(self, verlaufsdatei):
+        self.lauf("2026-12-28", festivalticker="VVK 27 €",
+                  festivalhopper="Festivalticket ca. 23€+VVK")
+        (eintrag,) = json.loads(verlaufsdatei.read_text(encoding="utf-8")).values()
+        assert eintrag["quelle"] == "festivalticker"
+
+    def test_uebernimmt_eine_andere_quelle_beginnt_es_neu(self, verlaufsdatei):
+        self.lauf("2026-12-28", festivalticker="VVK 27 €")
+        f = self.lauf("2027-02-15", festivalhopper="VVK 23 €")
+        assert f.preis_start == ""
+        # Ab hier zählt, was die neue Quelle sagt
+        f = self.lauf("2027-03-01", festivalhopper="VVK 25 €")
+        assert (f.preis_start, f.preis_start_seit) == ("VVK 23 €", "2027-02-15")
+
+    @pytest.mark.parametrize("erst,jetzt", [("VVK 27 €", "AK 32 €"),
+                                            ("Kostenlos", "VVK 10 €")])
+    def test_dieselbe_quelle_in_anderer_form(self, verlaufsdatei, erst, jetzt):
+        self.lauf("2026-12-28", festivalticker=erst)
+        assert self.lauf("2027-01-04", festivalticker=jetzt).preis_start == erst
+
+    @pytest.mark.parametrize("erst,jetzt,start", [
+        # Andernach Rockt: erst festivalhopper, jetzt festivalticker
+        ("Festivalticket ca. 30€+VVK", "VVK 55 €", ""),
+        ("ab NOK 995,00", "ab NOK 1.099,00", "ab NOK 995,00"),
+    ])
+    def test_ohne_quelle_entscheidet_die_handschrift(self, verlaufsdatei, erst, jetzt, start):
+        """Einträge von vor Weihnachten 2026 nennen ihre Quelle nicht."""
+        verlaufsdatei.write_text(json.dumps({"testival|2026|kiel": {
+            "erst": erst, "seit": "2026-08-21", "aktuell": jetzt,
+            "stand": "2026-12-21"}}), encoding="utf-8")
+        f = self.lauf("2026-12-28", festivalticker=jetzt)
+        assert f.preis_start == start
+        (eintrag,) = json.loads(verlaufsdatei.read_text(encoding="utf-8")).values()
+        assert eintrag["quelle"] == "festivalticker"
+
 
 # --------------------------------------------------------------------------
 # Mitgebrachter Stand
@@ -165,6 +262,22 @@ class TestSchnappschuss:
         schnappschuss.schreiben("festivalsunited", [satz()],
                                 gelesen={satz().url: heute, "https://weg/": "2026-01-01"})
         assert schnappschuss.vorrat("festivalsunited").gelesen == {}
+
+    def test_die_regeln_von_heute_gelten_auch_fuer_alte_datensaetze(self, ordner):
+        """Ein Stand trägt bis zu acht Wochen. Geht er am Trichter vorbei, lebt
+        ein berichtigter Fehler so lange weiter: Bis Weihnachten 2026 galt die
+        Bahnwerbung auf festivalsunited als Ticketpreis."""
+        schnappschuss.schreiben("festivalsunited", [satz()])
+        p = schnappschuss.datei("festivalsunited")
+        inhalt = json.loads(gzip.decompress(p.read_bytes()).decode("utf-8"))
+        inhalt["records"][0] |= {"quelle": "festivalsunited", "preis": "ab 12,90 Eur",
+                                 "webseite": "https://x.de/?utm_source=wannafest"}
+        inhalt["records"].append({**inhalt["records"][0], "quelle": "festivalhopper"})
+        p.write_bytes(gzip.compress(json.dumps(inhalt).encode("utf-8")))
+        bahn, echt = schnappschuss.lesen("festivalsunited")[0]
+        assert (bahn.preis, echt.preis) == ("", "ab 12,90 Eur")
+        assert bahn.webseite == "https://x.de/"
+        assert bahn.lineup == ("Powerwolf",) and bahn.von == aus_deutsch("01.06.2026")
 
     def test_ohne_datei_kommt_nichts(self, ordner):
         assert schnappschuss.lesen("festivalticker") == ([], "")

@@ -1002,6 +1002,13 @@ ihren Preis, zeigt die Karte den heutigen und dahinter in Klammern den ersten:
 „VVK 129 € (zum Start: VVK 89 €)". Festivals, die aus den Quellen
 verschwinden, fallen aus der Datei — sonst wüchse sie mit jedem Jahrgang.
 
+Eine Änderung ist nur ein anderer Betrag in derselben Währung, und beide
+Angaben müssen von derselben Quelle stammen. Dafür steht seit Weihnachten 2026
+dabei, wer den Preis nennt. Übernimmt eine andere Quelle, beginnt die
+Beobachtung neu, ohne Klammer. Vorher genügte ein anderer Wortlaut: Von 47
+Startpreisen auf der Seite waren drei echt, der Rest hieß etwa „VVK 220 € (zum
+Start: VVK ab 220,00 € - Tickets kaufen)".
+
 ## Die Webseite (`site/`)
 
 Reines HTML und JavaScript, kein Server, keine Cookies, keine fremden Dateien.

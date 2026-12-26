@@ -1,12 +1,14 @@
-"""Preise: lesen, prüfen, umrechnen — an einer Stelle.
+"""Preise: lesen, prüfen, vergleichen, umrechnen — an einer Stelle.
 
-Vier Fragen, vier Funktionen:
+Fünf Fragen, fünf Funktionen:
 
 * `ist_preis(text)` — steht da überhaupt ein Preis? Auf einer Seite stand
   „Preis: Pop Punk"; das Genre war ins Preisfeld gerutscht.
 * `betrag(text)` — welche Zahl steht da? „8.900.00" ist 8900,00.
 * `einstieg(text)` — was kostet der günstigste Einstieg, in der Währung der
-  Quelle? Daran misst sich, ob sich ein Preis geändert hat.
+  Quelle?
+* `hat_sich_geaendert(start, jetzt)` — kostet es heute etwas anderes als am
+  Anfang?
 * `in_euro(text)` — dasselbe in Euro. Danach wird auf der Seite gefiltert und
   sortiert.
 """
@@ -105,6 +107,18 @@ OBERGRENZE = 5000
 UNTERGRENZE = 1
 
 
+#: Auf den Seiten von festivalsunited wirbt die Bahn mit „schon ab 12,90 Euro".
+#: Bis Weihnachten 2026 galt das bei 94 Festivals als Ticketpreis. Der Leser ist
+#: berichtigt, aber gespeicherte Stände tragen den Text noch — abgeschnitten, wie
+#: ihn nur jener Leser hinterließ.
+_BAHNWERBUNG = "ab 12,90 Eur"
+
+
+def aus_bahnwerbung(preis: str, quellen=("festivalsunited",)) -> bool:
+    """Stammt ein gespeicherter Preis aus der Anzeige der Bahn?"""
+    return preis == _BAHNWERBUNG and "festivalsunited" in quellen
+
+
 def ist_preis(roh: str) -> str:
     """Der Preistext, sofern es überhaupt einer ist; sonst leer.
 
@@ -181,6 +195,27 @@ def einstieg(text: str) -> tuple[float, str] | None:
             UNTERGRENZE <= (wert := _zahl(m[1], OBERGRENZE)) <= OBERGRENZE:
         return wert, "EUR"
     return None
+
+
+def vergleichbar(a: tuple[float, str] | None, b: tuple[float, str] | None) -> bool:
+    """Lassen sich zwei Einstiegspreise vergleichen? Nur in derselben Währung;
+    freier Eintritt ist in jeder dasselbe."""
+    return bool(a and b) and (a[1] == b[1] or 0 in (a[0], b[0]))
+
+
+def hat_sich_geaendert(start: str, jetzt: str) -> bool:
+    """Kostet der Einstieg heute etwas anderes als am Anfang?
+
+    Gemessen am Betrag, nicht am Wortlaut: „VVK 220 €" und „VVK ab 220,00 € -
+    Tickets kaufen" sind derselbe Preis. Lässt sich einer nicht lesen oder steht
+    er in einer anderen Währung, weiß es niemand — das heißt nein. Ebenso, wenn
+    nur etwas dazukam oder wegfiel: „VVK 59 €" gilt in „VVK 59 € | Samstag
+    30 €" weiter.
+    """
+    if jetzt.startswith(f"{start} ") or start.startswith(f"{jetzt} "):
+        return False
+    a, b = einstieg(start), einstieg(jetzt)
+    return vergleichbar(a, b) and a[0] != b[0]
 
 
 def in_euro(text: str) -> float | None:

@@ -127,7 +127,7 @@ def befehl_sammeln(args) -> int:
     if zurueck:
         print(f"  ! Zurückgehalten: {zurueck}", file=sys.stderr)
     else:
-        preise = preisverlauf.verfolgen(festivals)
+        preise = preisverlauf.verfolgen(festivals, funde=funde)
         neues = neuheiten.verfolgen(festivals)
         ausgabe.dateien.bestand(festivals)
         schreib_json(DATENSTAND, {
