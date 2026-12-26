@@ -79,7 +79,7 @@ DATEN = ["./data.js"]
 #   steht im Namen des Speichers eine Prüfsumme über die ganze Hülle: Ändert
 #   sich ein Byte, kommt ein neuer Service Worker, lädt sie vollständig in
 #   einen eigenen Speicher und übernimmt erst dann. Bis dahin gilt die alte,
-#   auch sie vollständig.
+#   auch sie vollständig. Kommt eine Datei nicht an, übernimmt er gar nicht.
 #
 # Der Service Worker selbst ändert sich also mit der Dateiliste und mit dem
 # Code — nicht mit dem Datenstand.
@@ -98,30 +98,49 @@ const IST_DATEN = new Set(DATEN.map(adresse));
 const HUELLE = new Set(VORRAT.filter((u) => !versioniert(u)).map(adresse)
   .filter((u) => !IST_DATEN.has(u)));
 
-self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(CACHE).then(async (c) => {
-    for (const url of [...VORRAT, ...NACHLADEN]) {
+// Alles oder nichts: Kommt eine Datei der Hülle nicht an, scheitert die
+// Installation. Dann liefert der bisherige Service Worker seine vollständige
+// Hülle weiter aus, und der Browser versucht es beim nächsten Besuch noch
+// einmal. Bis Weihnachten 2026 übernahm auch eine lückenhafte: Riss unterwegs
+// ein einziges Skript ab, startete die App danach nicht mehr.
+async function huelleLaden() {
+  const c = await caches.open(CACHE);
+  for (const url of [...VORRAT, ...NACHLADEN]) {
+    try {
       // Was sich unter seiner Adresse nie ändert, und die Festivaldaten, die
       // ohnehin zuerst übers Netz gehen, kommen aus dem bisherigen Speicher
       // mit, statt Megabytes neu zu laden.
-      if (versioniert(url) || IST_DATEN.has(adresse(url))) {
-        const bisher = await caches.match(url);
-        if (bisher) { await c.put(url, bisher); continue; }
-        if (NACHLADEN.includes(url)) continue;     // erst, wenn jemand sie braucht
-      }
-      // Am Zwischenspeicher des Browsers vorbei: Er hielte eine geänderte
-      // Datei noch minutenlang in alter Fassung bereit.
-      try { await c.add(new Request(url, { cache: 'reload' })); } catch (_) {
-        /* fehlt im Speicher und kommt dann übers Netz */
-      }
+      const bisher = (versioniert(url) || IST_DATEN.has(adresse(url))) && await caches.match(url);
+      if (bisher) await c.put(url, bisher);
+      // Zum Nachladen erst, wenn jemand sie braucht. Alles andere fragt beim
+      // Server nach, denn der Browser hielte eine geänderte Datei noch
+      // minutenlang in alter Fassung bereit. Ist nichts neu, nimmt er bei 304,
+      // was er schon hat: Beim ersten Besuch hat die Seite alles eben geladen,
+      // und mit 'reload' kamen alle 3,5 MB noch ein zweites Mal.
+      else if (!NACHLADEN.includes(url)) await c.add(new Request(url, { cache: 'no-cache' }));
+    } catch (grund) {
+      // Nur die großen Ortsdaten sind verzichtbar: Sie kommen, wenn sie
+      // jemand braucht, und die Seite läuft auch ohne sie.
+      if (!versioniert(url)) throw grund;
     }
-  }).then(() => self.skipWaiting()));
+  }
+}
+
+self.addEventListener('install', (e) => {
+  e.waitUntil(huelleLaden().then(() => self.skipWaiting()));
 });
+
+// Die Adresse github.io/festival-finder/ teilt sich den Rechnernamen mit jedem
+// anderen Projekt des Kontos, und damit auch die Speicher. Geräumt werden nur
+// eigene; bis Mitte Dezember 2026 hieß der eine schlicht 'festival-finder'.
+const eigener = (name) => /^festival-finder(-|$)/.test(name);
 
 self.addEventListener('activate', (e) => {
   const behalten = new Set([...VORRAT, ...NACHLADEN].map((u) => new URL(u, self.location).href));
   e.waitUntil((async () => {
-    for (const name of await caches.keys()) if (name !== CACHE) await caches.delete(name);
+    for (const name of await caches.keys()) {
+      if (eigener(name) && name !== CACHE) await caches.delete(name);
+    }
     const c = await caches.open(CACHE);
     for (const anfrage of await c.keys()) {
       // Abgelöste Stände der versionierten Dateien räumen
@@ -159,7 +178,13 @@ async function ausliefern(anfrage, nebenher) {
   // Nach der Frist läuft der Abruf weiter und legt ab, was kommt — der
   // Service Worker bleibt dafür wach, bis er fertig ist.
   nebenher(ausDemNetz.catch(() => {}));
-  if (!abgelegt) return ausDemNetz.catch(() => speicher.match('./index.html'));
+  // Eine Seite, die nicht im Speicher liegt, ersetzt ohne Netz die Startseite.
+  // Ein Skript nie: An „<!doctype html>" bricht der Browser es ab, und er
+  // behält die falsche Datei noch, wenn das Netz längst wieder da ist.
+  if (!abgelegt) {
+    return anfrage.mode === 'navigate'
+      ? ausDemNetz.catch(() => speicher.match('./index.html')) : ausDemNetz;
+  }
   return Promise.race([
     ausDemNetz.catch(() => abgelegt),
     new Promise((fertig) => setTimeout(() => fertig(abgelegt), FRIST)),

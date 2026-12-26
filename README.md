@@ -1146,12 +1146,29 @@ Fassung vor. Rief ein neues Skript eine Funktion, die das alte noch nicht
 kannte, brach die Seite ab. Jetzt trägt der Speicher des Service Workers eine
 Prüfsumme über alle diese Dateien im Namen (`festivalfinder/ausgabe/pwa.py`).
 Ändert sich ein Byte, ändert sich `sw.js`; der Browser holt den neuen Service
-Worker, der lädt die ganze Hülle am Zwischenspeicher vorbei in einen eigenen
-Speicher und übernimmt erst dann. Bis dahin liefert der alte die alte Hülle,
-ebenfalls vollständig. Neuer Code erscheint so beim zweiten Aufruf nach der
-Änderung statt beim ersten. Weil `data.js` weiter mit Frist kommt, kann neuer
-Code auf Daten vom letzten Lauf treffen und alter Code auf neue Daten: Spalten
-kommen deshalb nur hinten dazu, und eine fehlende Spalte heißt „keine Angabe".
+Worker, der lädt die ganze Hülle in einen eigenen Speicher und übernimmt erst
+dann. Bis dahin liefert der alte die alte Hülle, ebenfalls vollständig. Neuer
+Code erscheint so beim zweiten Aufruf nach der Änderung statt beim ersten. Weil
+`data.js` weiter mit Frist kommt, kann neuer Code auf Daten vom letzten Lauf
+treffen und alter Code auf neue Daten: Spalten kommen deshalb nur hinten dazu,
+und eine fehlende Spalte heißt „keine Angabe".
+
+Kommt beim Erneuern auch nur ein Skript nicht an, übernimmt der neue Service
+Worker gar nicht, und der Browser versucht es beim nächsten Besuch wieder. Bis
+Weihnachten 2026 übernahm er trotzdem und löschte die alte Hülle: Wer die App
+unterwegs öffnete und dabei kurz das Netz verlor, konnte sie danach ohne Netz
+nicht mehr starten. Fehlen dürfen nur die großen Ortsdaten, die lädt die Seite
+nach, sobald sie jemand braucht. Die Startseite springt nur noch ein, wenn ohne
+Netz eine Seite fehlt; früher bekam der Browser sie auch anstelle eines
+Skripts, und daran brach er ab.
+
+Beim Laden der Hülle fragt der Service Worker den Server, ob sich eine Datei
+geändert hat, und nimmt sonst, was der Browser schon hat. Beim ersten Besuch ist
+das alles, denn die Seite hat es eben geladen. Vorher lud er jede Datei noch
+einmal: 7,0 statt 3,5 MB (gemessen in Edge an einem Server, der wie GitHub Pages
+antwortet). Geräumt werden nur die eigenen Speicher, zu erkennen am Namen
+`festival-finder`: Unter `github.io` teilen sich alle Projekte eines Kontos
+einen Rechnernamen und damit auch die Speicher.
 
 Im Speicher liegen nur Dateien der Seite, nichts vom Besucher. Ein geteilter
 Link trägt die Suche samt Wohnort hinter der Raute, und bis Weihnachten 2026
@@ -1612,7 +1629,7 @@ einmal falsch in den Daten:
 | `tests/bund/test_verluste.py` | beim Zusammenführen geht keine Quelladresse verloren |
 | `tests/bund/test_vergangen.py` | vergangene Ausgaben 500 Tage behalten: nichts doppelt, nichts von ruhenden Quellen |
 | `tests/ausgabe/test_daten_js.py` | die Prüfung der Zahlenreihen vor dem Ausliefern |
-| `tests/ausgabe/test_pwa.py` | der Service Worker: die Hülle nur als Ganzes, Prüfsumme über jedes Byte, kein geteilter Link im Speicher |
+| `tests/ausgabe/test_pwa.py` | der Service Worker: die Hülle nur als Ganzes, Prüfsumme über jedes Byte, kein geteilter Link im Speicher, fremde Speicher bleiben liegen |
 | `tests/ausgabe/test_verorten.py` | vier Ränge auf dem Weg zur Koordinate |
 | `tests/seite/test_sprachdatei.py` | Anführungszeichen, dreizehn Sprachen, Platzhalter, Schlüssel |
 | `tests/seite/test_aufbau.py` | Kette, Felder, Sortierung, Karte, Module, Faltung |
@@ -1999,8 +2016,9 @@ Ausfall wird morgen erneut gefragt.
 
 ## Bekannte Grenzen
 
-- **Die Seite wiegt beim ersten Besuch 3,3 MB** (gepackt; 9,4 MB roh): 1,4 MB
-  Festivals, die mit jedem Lauf neu kommen, und 1,9 MB Orte und Karte, die bleiben.
+- **Die Seite wiegt beim ersten Besuch 3,5 MB** (gepackt; 10 MB roh): 1,4 MB
+  Festivals, die mit jedem Lauf neu kommen, 1,9 MB Orte und Karte, die bleiben,
+  und 0,2 MB für Seite, Stile und Skripte.
   Das ist der Preis dafür, dass alles ohne Server läuft: 13.950 Festivals,
   50.810 Acts, 116.653 Orte. Danach lädt ein Besuch nur noch die
   Festivaldatei; unterwegs beim ersten Mal ist es trotzdem viel.

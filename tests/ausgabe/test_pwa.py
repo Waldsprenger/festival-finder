@@ -6,8 +6,11 @@ Prüfsumme jedem Byte folgt — davon hängt ab, ob nach einer Codeänderung alt
 und neue Skripte gemischt laufen können.
 """
 
+import re
+
 from festivalfinder.ausgabe import pwa
 from festivalfinder.ausgabe.seitenteile import vorrat
+from festivalfinder.pfade import SITE
 
 VORRAT = ["./", "./index.html", "./style.css", "./js/i18n.js", "./data.js",
           "./js/liste.js", "./impressum.html", "./geo.js?v=abc123"]
@@ -24,6 +27,12 @@ class TestHuelle:
         assert "index.html" in huelle and "style.css" in huelle
         assert "js/liste.js" in huelle and "js/i18n.js" in huelle
         assert "data.js" not in huelle
+
+    def test_jede_datei_des_vorrats_gibt_es(self):
+        """Fehlt eine, installiert sich der Service Worker bei niemandem mehr.
+        data.js und das Manifest schreibt erst der Bau."""
+        gebaut = {"./", "./data.js", "./manifest.webmanifest"}
+        assert not [d for d in vorrat() if d not in gebaut and not (SITE / d).is_file()]
 
     def test_die_kennung_folgt_jedem_byte(self, tmp_path):
         a, b = tmp_path / "a.js", tmp_path / "b.js"
@@ -74,9 +83,47 @@ class TestServiceWorker:
         assert "speicher.match(ort)" in text and "speicher.put(ort," in text
         assert "speicher.put(anfrage" not in text
 
-    def test_neu_geladen_wird_am_browserspeicher_vorbei(self):
-        """Sonst landete eine minutenalte Fassung im neuen Speicher."""
-        assert "cache: 'reload'" in self.text()
+    def teil(self, beginn: str) -> str:
+        """Ein Lauscher oder eine Funktion aus dem Text, ohne Kommentare."""
+        rest = re.sub(r"(?m)^\s*//.*$", "", self.text()).split(beginn, 1)
+        assert len(rest) == 2, f"„{beginn}“ kommt nicht mehr vor"
+        return rest[1].split("\n}", 1)[0]
+
+    def test_eine_lueckenhafte_huelle_uebernimmt_nicht(self):
+        """Riss beim Erneuern ein Skript ab, übernahm der neue Service Worker
+        trotzdem und löschte die vollständige alte Hülle: Die App startete ohne
+        Netz nicht mehr. Fehlen dürfen nur die Dateien mit Stand im Namen."""
+        laden = self.teil("async function huelleLaden() {")
+        assert laden.count("catch") == 1
+        assert re.search(r"catch \(grund\) \{\s*if \(!versioniert\(url\)\) throw grund;\s*\}", laden)
+        assert "huelleLaden().then(() => self.skipWaiting())" in self.teil("addEventListener('install'")
+
+    def test_beim_installieren_wird_nachgefragt(self):
+        """Ohne Nachfrage landete eine minutenalte Fassung im neuen Speicher. Mit
+        'reload' lud der erste Besuch alles zweimal, 7 statt 3,5 MB: Bei 304
+        genügt, was der Browser eben geladen hat."""
+        assert "c.add(new Request(url, { cache: 'no-cache' }))" in self.teil("async function huelleLaden() {")
+        assert "cache: 'reload'" not in self.text()
+
+    def test_fremde_speicher_bleiben_liegen(self):
+        """Alle Projekte eines Kontos teilen sich auf GitHub Pages einen
+        Rechnernamen und damit auch die Zwischenspeicher."""
+        muster = re.search(r"const eigener = \(name\) => /(.+)/\.test\(name\);", self.text())
+        eigen = re.compile(muster[1])
+        for name in ("festival-finder", "festival-finder-v17", "festival-finder-0123456789ab"):
+            assert eigen.search(name), name
+        for name in ("anderes-projekt", "festival-finderei", "mein-festival-finder-1"):
+            assert not eigen.search(name), name
+        assert "if (eigener(name) && name !== CACHE) await caches.delete(name);" in \
+            self.teil("addEventListener('activate'")
+
+    def test_nur_seiten_bekommen_die_startseite_als_ersatz(self):
+        """Ein fehlendes Skript kam ohne Netz als index.html an. Daran brach der
+        Browser ab, und er behielt es, auch als das Netz wieder da war."""
+        assert re.search(r"anfrage\.mode === 'navigate'\s*\? ausDemNetz\.catch\("
+                         r"\(\) => speicher\.match\('\./index\.html'\)\) : ausDemNetz;",
+                         self.teil("async function ausliefern("))
+        assert self.text().count("match('./index.html')") == 1
 
     def test_die_festivaldaten_fragen_den_server_wirklich(self):
         """Ohne `no-cache` gab der Browser zehn Minuten lang die alte data.js
