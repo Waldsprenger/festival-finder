@@ -955,15 +955,35 @@ bei einer erlaubten Anfrage je Sekunde rund 96 Minuten. Jetzt beantwortet das
 Verzeichnis 5.058 Festivals selbst, es bleiben 323 Anfragen und sechs Minuten.
 Im Alltag kommen ohnehin nur eine Handvoll neuer Orte dazu.
 
-**Preise** sind Freitext in zehn Währungen. Als Preis zählt nur eine Zahl
-unmittelbar an einer Währung, sonst würde „VVK 199 € (Stufe 2)" als 2 €
+**Preise** sind Freitext in über zwanzig Währungen. Als Preis zählt nur eine
+Zahl unmittelbar an einer Währung, sonst würde „VVK 199 € (Stufe 2)" als 2 €
 gelesen. Spannen liefern den unteren Wert, „Spende" und „Zahl was du willst"
 ergeben 0 € — ein solcher Nachsatz hinter einer Preisangabe hebt den Preis
-dagegen nicht auf.
+dagegen nicht auf. Punkt und Komma können Tausender trennen oder Cent:
+„1.250 €", „1250,00 €" und „1,250.00 €" sind derselbe Preis. Was es zur Karte
+dazu gibt — Zeltplatz, Parken, Müllpfand —, ist nicht der Eintritt: „VVK 199 € |
+Camping ab VVK 69 €" kostet 199 €. Bis Weihnachten 2026 las der Lauf höchstens
+drei Ziffern vor dem Komma und nahm den Zeltplatz mit; „70.000 Tons of Metal"
+kostete so 109 € statt gut 1.100, Hurricane und Southside 69 €.
+
+**Die Kurse** stammen von der Europäischen Zentralbank, vom 24. Dezember 2026,
+und stehen in [kern/geld.py](festivalfinder/kern/geld.py). Es sind Näherungen:
+Sie dienen nur dem Preisregler und der Sortierung, und in einem Jahr verschiebt
+sich ein Kurs selten um mehr als zehn Prozent. Einmal im Jahr lohnt es sich,
+sie zu erneuern: Auf der Seite der EZB („Euro foreign exchange reference
+rates") steht zu jedem Kürzel eine Zahl, so viel kostet ein Euro. Diese Zahlen
+kommen unverändert in die Tabelle `JE_EURO`, der Tag in `KURSE_VOM`. Mehr
+braucht es nicht, auch kein Test ändert sich. Eine weitere Währung ist eine
+weitere Zeile; die Seite bietet sie dann von selbst für die Preisgrenze an.
+
+Lässt sich ein Preis nicht umrechnen, steht er auf der Karte, wie die Quelle ihn
+nennt, und gilt im Preisregler als unbekannt. Das trifft Währungen ohne Kurs
+(„ab CLP 175000,00", früher 175 €) und Angaben, die umgerechnet unter einem Euro
+liegen: „ab KRW 168,00" wären zwölf Cent, da fehlen Nullen.
 
 Angezeigt wird der Quelltext nur dann, wenn er mehr sagt als die Zahl selbst:
-„VVK 22,50 € | AK 24 €" nennt zwei Preise, „ab 12,90 Eur" nur den einen —
-daraus wurde früher „ab 12,90 € (ab 12,90 Eur)", zweimal dasselbe. Umgerechnet
+„VVK 22,50 € | AK 24 €" nennt zwei Preise, „ab 59 Eur" nur den einen —
+daraus wurde früher „ab 59 € (ab 59 Eur)", zweimal dasselbe. Umgerechnet
 wird, was in fremder Währung dasteht („ab 168,38 € (VVK 158,85 CHF)"); der
 umgerechnete Wert dient ohnehin vor allem dem Preisregler und der Sortierung.
 

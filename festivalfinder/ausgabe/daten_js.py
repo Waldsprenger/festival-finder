@@ -276,7 +276,7 @@ def bauen(festivals: list[Festival]) -> dict:
         "dataBox": datenrahmen(zeilen),
         "minDate": frueheste_monatsgrenze(zeilen),
         # Preisgrenzen in der eigenen Währung; verglichen wird in Euro
-        "kurse": {w: k for w, k in sorted(KURSE.items()) if w != "€"},
+        "kurse": dict(sorted(KURSE.items())),
         "waehrungLand": dict(sorted(WAEHRUNG_LAND.items())),
         # Die Faltungsregeln der Namenssuche, dieselben wie im Sammler
         "faltung": REGELN,
