@@ -296,14 +296,23 @@ def _festivals_lesen():
     return festivals
 
 
-def befehl_bauen(args) -> int:
-    if not (festivals := _festivals_lesen()):
-        print("data/festivals.json ist leer - erst sammeln.", file=sys.stderr)
-        return 1
+def _ohne_bestand() -> int:
+    print("data/festivals.json ist leer - erst sammeln.", file=sys.stderr)
+    return 1
 
-    ausgabe.dateien.tabellen(festivals)
-    z = ausgabe.uebersicht.bauen(festivals)
-    print(f"uebersicht.html  ({z['mb']:.1f} MB, {z['festivals']} Festivals)")
+
+def befehl_webseite(args) -> int:
+    """Alles, was veröffentlicht wird, und sonst nichts."""
+    if not (festivals := _festivals_lesen()):
+        return _ohne_bestand()
+    # Scheitern Ortsverzeichnis oder Karte, gilt ihr Ergebnis vom letzten Mal.
+    # Gibt es keines - nach einem Neuanfang -, ginge eine Seite hinaus, die
+    # Postleitzahlen nur noch aus DE/AT/CH kennt. Dann bleibt besser die alte.
+    if (fehlt := [n for n in (*gazetteer.ERGEBNISSE, *weltkarte.ERGEBNISSE)
+                  if not (DATA / n).exists()]):
+        print(f"Es fehlt {', '.join(fehlt)} - erst verzeichnis und karte laufen lassen.",
+              file=sys.stderr)
+        return 1
 
     z = ausgabe.daten_js.bauen(festivals)
     print(f"data.js   ({z['data_js_mb']:.1f} MB)  geo.js ({z['geo_js_mb']:.1f} MB, "
@@ -329,6 +338,22 @@ def befehl_bauen(args) -> int:
     z2 = ausgabe.artefakt.bauen()
     print(f"artifact.html  ({z2['mb']:.2f} MB, {len(z2['skripte'])} Skripte)")
     return 0
+
+
+def befehl_tabellen(args) -> int:
+    """Die CSV-Tabellen und die Übersicht. Veröffentlicht werden sie nicht,
+    deshalb kommen sie nach der Webseite: Bis Dezember 2026 entstanden sie davor,
+    und ein Fehler hier hätte die Seite gekostet."""
+    if not (festivals := _festivals_lesen()):
+        return _ohne_bestand()
+    ausgabe.dateien.tabellen(festivals)
+    z = ausgabe.uebersicht.bauen(festivals)
+    print(f"uebersicht.html  ({z['mb']:.1f} MB, {z['festivals']} Festivals)")
+    return 0
+
+
+def befehl_bauen(args) -> int:
+    return befehl_webseite(args) or befehl_tabellen(args)
 
 
 # --------------------------------------------------------------------------
@@ -494,8 +519,11 @@ ALLES = [
     ("Ortsverzeichnis", befehl_verzeichnis),
     ("Ortskoordinaten", befehl_orte),
     ("Kartengrenzen", befehl_karte),
-    ("Webseite", befehl_bauen),
+    ("Webseite", befehl_webseite),
+    ("Tabellen", befehl_tabellen),
 ]
+#: Ohne diese beiden gibt es nichts zu veröffentlichen
+NOETIG = ("Festivaldaten", "Webseite")
 
 
 def befehl_alles(args) -> int:
@@ -505,7 +533,12 @@ def befehl_alles(args) -> int:
     # Der Lauf auf GitHub legt sein Gedächtnis nur dann auch ins Release, wenn
     # das Sammeln durchkam; bricht er mittendrin ab, fehlt der Eintrag — und ein
     # alter gälte nicht, weil die Datei zu Beginn geleert wird.
-    fehler = 0
+    #
+    # Gescheitert ist der Lauf nur, wenn einer der Schritte in `NOETIG`
+    # scheitert, denn danach veröffentlicht GitHub nichts. Fällt ein anderer aus,
+    # gilt sein Ergebnis vom letzten Mal, und eine Meldung reicht. Bis Dezember
+    # 2026 hätte ein ausgefallener Download der Kartengrenzen genügt, damit
+    # Stunden an Sammelarbeit eine Woche lang liegen bleiben.
     schritte: dict[str, str] = {}
     schreib_json(SCHRITTE, schritte)
     for name, funktion in ALLES:
@@ -520,15 +553,17 @@ def befehl_alles(args) -> int:
             # Ein Schritt, der scheitert, hält die übrigen nicht auf: Der
             # Bestand des letzten Laufs ist besser als kein Bestand.
             print(f"[{name}] FEHLER: {exc.__class__.__name__}: {exc}", file=sys.stderr)
-            fehler += 1
             schritte[name] = "fehler"
             schreib_json(SCHRITTE, schritte)
             continue
-        fehler += bool(code)
         schritte[name] = "fehler" if code else "ok"
         schreib_json(SCHRITTE, schritte)
         print(f"[{name}] {'ok' if not code else 'FEHLER'} nach {time.time() - t0:.0f}s")
-    return 1 if fehler else 0
+    # Auch in den veröffentlichten Bericht, aber nur in den dieses Laufs: Nach
+    # einem Push liegt dort noch der vom Montag
+    if schritte.get("Festivaldaten") == "ok" and (bericht := lies_json(DATA / "lauf.json")):
+        schreib_json(DATA / "lauf.json", {**bericht, "schritte": schritte})
+    return 1 if any(schritte.get(name) == "fehler" for name in NOETIG) else 0
 
 
 def main(argv=None) -> int:

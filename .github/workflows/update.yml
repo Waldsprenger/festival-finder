@@ -333,6 +333,9 @@ jobs:
           for m in d["meldungen"][:10]:
               print(f"  ! {m}")
           EOF
+            # Ein Schritt nebenbei hält die Seite nicht auf und macht den Lauf
+            # nicht rot. Hier steht, welcher scheiterte und woran.
+            grep -E '^\[[^]]+\] FEHLER' /tmp/lauf.log 2>/dev/null || true
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 

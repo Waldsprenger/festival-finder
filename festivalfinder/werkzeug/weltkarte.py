@@ -31,6 +31,9 @@ FEIN_LAT = (FEINRAHMEN[0], FEINRAHMEN[1])
 # dieser Projektion nur den unteren Rand.
 LAT_MIN = -60.0
 
+#: Was dieser Schritt schreibt
+ERGEBNISSE = ["welt_grob.json", "welt_fein.json"]
+
 GENAUIGKEIT = 2        # ~1 km, für Umkreise ab 10 km ausreichend
 MIN_RING = 5           # Ringe mit weniger Punkten tragen nichts bei
 MIN_UMFANG = 0.35      # Grad; verwirft Kleinstinseln, die als Punkt verschwinden
@@ -92,8 +95,7 @@ def sammeln(netz: Abrufer, datei: str, kasten: bool) -> list:
 def vorhanden() -> bool:
     """Liegen beide Umrisse schon vor? Sie sind mitversioniert und ändern sich
     nur, wenn jemand sie ausdrücklich neu erzeugt."""
-    return all((DATA / n).exists() and (DATA / n).stat().st_size > 0
-               for n in ("welt_grob.json", "welt_fein.json"))
+    return all((DATA / n).exists() and (DATA / n).stat().st_size > 0 for n in ERGEBNISSE)
 
 
 def bauen(netz: Abrufer) -> dict:

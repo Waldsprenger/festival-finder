@@ -82,7 +82,8 @@ def probleme(lauf: dict, schritte: dict[str, str], status: str) -> list[tuple[st
                                      "- Näheres im Protokoll"))
     for name, ausgang in schritte.items():
         if ausgang == "fehler":
-            raus.append((f"schritt:{name}", f"Schritt „{name}“ ist gescheitert"))
+            folge = ". Die Seite hält das nicht auf" if status == "success" else ""
+            raus.append((f"schritt:{name}", f"Schritt „{name}“ ist gescheitert{folge}"))
     if status != "success" and not raus:
         raus.append(("lauf:fehler", "Der Lauf ist gescheitert - Näheres im Protokoll"))
     # Der Bericht gilt nur, wenn ihn dieser Lauf geschrieben hat

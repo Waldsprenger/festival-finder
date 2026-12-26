@@ -1968,8 +1968,7 @@ und ohne Befund:
 ## Wenn etwas mittendrin abbricht
 
 Ein Lauf kann jederzeit enden: Stromausfall, geschlossener Deckel, ein
-abgebrochener Prozess. Vier Stellen sind darauf vorbereitet, weil an ihnen
-etwas hängt, das sich nicht wiederbeschaffen lässt.
+abgebrochener Prozess. Fünf Stellen sind darauf vorbereitet.
 
 * **JSON wird erst daneben geschrieben und dann an seinen Platz gerückt.**
   Ohne das bliebe eine halbe Datei zurück — bei `preis_verlauf.json` wäre die
@@ -1982,6 +1981,14 @@ etwas hängt, das sich nicht wiederbeschaffen lässt.
   sobald sie fertig ist, und das Gedächtnis wird auch nach einem Fehlschlag
   gepackt. Bis Dezember 2026 war nach einem Abbruch alles verloren, was der
   Lauf bis dahin gesammelt hatte.
+* **Ein Schritt nebenbei hält die Seite nicht auf.** Gescheitert ist ein Lauf
+  nur, wenn das Sammeln oder der Bau der Webseite scheitert. Fallen
+  Ortsverzeichnis, Ortskoordinaten, Kartengrenzen oder Tabellen aus, geht die
+  Seite trotzdem hinaus, mit deren Ergebnis vom letzten Mal; gemeldet wird der
+  Ausfall im Laufbericht, in der Zusammenfassung und im Issue. Bis Dezember 2026
+  hätte ein gescheiterter Download der Kartengrenzen genügt, damit Stunden an
+  Sammelarbeit eine Woche lang liegen bleiben. Gibt es ein solches Ergebnis noch
+  gar nicht, etwa nach einem Neuanfang, bleibt die alte Seite stehen.
 * **Der Lauf hat eine Frist.** Auf GitHub wird nach vier Stunden nichts mehr
   abgerufen; der Datenlauf darf 320 Minuten dauern, der ganze Auftrag 350.
   GitHub bricht nach sechs Stunden ab, und davor soll Zeit bleiben, zu sichern,

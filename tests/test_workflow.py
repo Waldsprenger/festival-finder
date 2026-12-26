@@ -8,10 +8,15 @@ Gelesen wird der Text des Workflows, ohne YAML-Paket: Der Lauf auf GitHub
 installiert nur, was er zum Arbeiten braucht, und führt diese Tests mit aus.
 """
 
+import json
 import re
+from collections import defaultdict
 
+import pytest
+
+from festivalfinder import ausgabe, cli
 from festivalfinder.pfade import BASE
-from festivalfinder.werkzeug import meldung
+from festivalfinder.werkzeug import gazetteer, meldung, weltkarte
 
 WORKFLOW = (BASE / ".github" / "workflows" / "update.yml").read_text(encoding="utf-8")
 README = (BASE / "README.md").read_text(encoding="utf-8")
@@ -158,3 +163,109 @@ def test_der_haken_heisst_ueberall_gleich():
 
 def test_den_abschnitt_den_die_fehlerzeile_nennt_gibt_es():
     assert "\n### Das Gedächtnis des Laufs\n" in README
+
+
+#: Fallen sie aus, gilt der Stand vom letzten Mal
+NEBENBEI = ("Ortsverzeichnis", "Ortskoordinaten", "Kartengrenzen", "Tabellen")
+
+
+class TestAlles:
+    """`alles` ist der Datenlauf auf GitHub. Endet er mit einem Fehler, geht
+    nichts hinaus; deshalb darf das nur geschehen, wenn es nichts gibt, was
+    hinausgehen könnte."""
+
+    @pytest.fixture
+    def laufen(self, tmp_path, monkeypatch):
+        """`alles` mit Schritten, die nichts tun, außer zu scheitern."""
+        monkeypatch.setattr(cli, "DATA", tmp_path)
+        monkeypatch.setattr(cli, "SCHRITTE", tmp_path / "schritte.json")
+
+        def laufen(*scheitern: str, code: int = 0, angaben: tuple = ()) -> int:
+            def schritt(name: str):
+                def tun(args) -> int:
+                    if name == "Festivaldaten":
+                        (tmp_path / "lauf.json").write_text('{"festivals": 3}', encoding="utf-8")
+                    if name not in scheitern:
+                        return 0
+                    if code:
+                        return code
+                    raise ConnectionError("Leitung weg")
+                return tun
+            schritte = [(name, schritt(name)) for name, _ in cli.ALLES]
+            monkeypatch.setattr(cli, "ALLES", schritte)
+            monkeypatch.setattr(cli, "befehl_sammeln", dict(schritte)["Festivaldaten"])
+            return cli.main(["alles", *angaben])
+        return laufen
+
+    @staticmethod
+    def lies(ordner, datei: str) -> dict:
+        return json.loads((ordner / datei).read_text(encoding="utf-8"))
+
+    def test_jeder_schritt_ist_noetig_oder_nebenbei(self):
+        assert {name for name, _ in cli.ALLES} == {*cli.NOETIG, *NEBENBEI}
+
+    @pytest.mark.parametrize("code", [0, 1], ids=["wirft", "gibt 1 zurueck"])
+    @pytest.mark.parametrize("name", NEBENBEI)
+    def test_ein_schritt_nebenbei_haelt_die_seite_nicht_auf(self, laufen, tmp_path, name, code):
+        assert laufen(name, code=code) == 0
+        schritte = self.lies(tmp_path, "schritte.json")
+        assert {n for n, wie in schritte.items() if wie == "fehler"} == {name}
+        assert len(schritte) == len(cli.ALLES), "die übrigen liefen trotzdem"
+        # Gemeldet wird es trotzdem, im Bericht und im Issue
+        bericht = self.lies(tmp_path, "lauf.json")
+        assert bericht["schritte"] == schritte and bericht["festivals"] == 3
+        (problem,) = meldung.probleme(bericht, schritte, "success")
+        assert problem == (f"schritt:{name}", f"Schritt „{name}“ ist gescheitert. "
+                                              "Die Seite hält das nicht auf")
+
+    @pytest.mark.parametrize("code", [0, 1], ids=["wirft", "gibt 1 zurueck"])
+    @pytest.mark.parametrize("name", cli.NOETIG)
+    def test_ohne_daten_oder_seite_gibt_es_nichts_zu_veroeffentlichen(self, laufen, name, code):
+        assert laufen(name, code=code) == 1
+
+    def test_ein_push_laesst_den_bericht_vom_montag_stehen(self, laufen, tmp_path):
+        (tmp_path / "lauf.json").write_text('{"festivals": 7}', encoding="utf-8")
+        assert laufen("Kartengrenzen", angaben=("--ohne-sammeln",)) == 0
+        assert self.lies(tmp_path, "lauf.json") == {"festivals": 7}
+        assert self.lies(tmp_path, "schritte.json")["Festivaldaten"] == "ausgelassen"
+
+
+class TestBauen:
+    @pytest.fixture
+    def gebaut(self, tmp_path, monkeypatch):
+        """Was in welcher Reihenfolge entsteht, ohne es wirklich zu bauen."""
+        monkeypatch.setattr(cli, "DATA", tmp_path)
+        monkeypatch.setattr(cli, "_festivals_lesen", lambda: ["ein Festival"])
+        for name in (*gazetteer.ERGEBNISSE, *weltkarte.ERGEBNISSE):
+            (tmp_path / name).write_text("[]", encoding="utf-8")
+        zahlen = defaultdict(float, versionen={"geo": "x"}, vorrat=[], skripte=[])
+        reihe: list[str] = []
+        for teil, funktion in (("daten_js", "bauen"), ("pwa", "bauen"), ("artefakt", "bauen"),
+                               ("dateien", "tabellen"), ("uebersicht", "bauen")):
+            monkeypatch.setattr(getattr(ausgabe, teil), funktion,
+                                lambda *a, teil=teil: reihe.append(teil) or zahlen)
+        return reihe
+
+    @staticmethod
+    def schritt(name: str) -> int:
+        return dict(cli.ALLES)[name](None)
+
+    def test_erst_die_seite_dann_die_tabellen(self, gebaut):
+        """Die Tabellen gehen nicht hinaus. Bis Dezember 2026 entstanden sie
+        trotzdem zuerst, und ein Fehler dabei hätte die Seite gekostet."""
+        erwartet = ["daten_js", "pwa", "artefakt", "dateien", "uebersicht"]
+        assert cli.main(["bauen"]) == 0 and gebaut == erwartet
+        gebaut.clear()
+        assert self.schritt("Webseite") == self.schritt("Tabellen") == 0
+        assert gebaut == erwartet
+
+    def test_ohne_bestand_entsteht_auch_keine_leere_tabelle(self, gebaut, monkeypatch):
+        monkeypatch.setattr(cli, "_festivals_lesen", list)
+        assert self.schritt("Webseite") == self.schritt("Tabellen") == 1 and not gebaut
+
+    @pytest.mark.parametrize("name", ["wohnort.json", "welt_fein.json"])
+    def test_ohne_verzeichnis_oder_karte_bleibt_die_alte_seite(self, gebaut, tmp_path, name):
+        """Ein Ausfall kostet nichts, solange das Ergebnis vom letzten Mal da
+        ist. Nach einem Neuanfang gibt es keines."""
+        (tmp_path / name).unlink()
+        assert self.schritt("Webseite") == 1 and not gebaut
