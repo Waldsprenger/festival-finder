@@ -13,7 +13,7 @@ from ..kern import zeit
 from ..kern.fund import Fund, fund
 from ..kern.orte import ist_land
 from ..kern.text import clean, valid_band
-from ..netz import Abrufer, soup
+from ..netz import Abrufer, json_ld_events, soup
 from ..pfade import JAHRE
 from .basis import Quelle, felder
 
@@ -33,6 +33,13 @@ LEER = re.compile(r"^(keine daten|unbekannt|-|)$", re.I)
 
 #: „Baltic Open Air 19.08. - 21.08.2026" oder ein einzelner Tag
 TERMIN = re.compile(r"(\d{2}\.\d{2}\.)\s*-\s*(\d{2}\.\d{2}\.\d{4})|(\d{2}\.\d{2}\.\d{4})")
+
+#: Steht auf jeder Festivalseite. Fehlt beides, ist es ein Wartungshinweis
+#: oder eine Fehlerseite, die mit „200 OK" ankommt.
+MERKMAL = re.compile(r"Zahlen und Fakten|\bStadt:")
+
+#: „Supremacy - Germany Decoded 28.02.2026 Das Festival ist abgesagt!"
+ABSAGE = re.compile(r"\bDas Festival ist abgesagt\b", re.I)
 
 
 def ganz(html: str, muster: re.Pattern | None = None) -> bool:
@@ -107,14 +114,25 @@ class FestivalAlarm(Quelle):
 
         von = bis = None
         if (dm := TERMIN.search(roh)) and dm.group(2):
-            von = zeit.aus_deutsch(dm.group(1) + dm.group(2)[-4:])
-            bis = zeit.aus_deutsch(dm.group(2))
+            jahr = int(dm.group(2)[-4:])
+            von, bis = zeit.aus_deutsch(f"{dm.group(1)}{jahr}"), zeit.aus_deutsch(dm.group(2))
+            # „30.12. - 01.01.2027": Das Jahr gehört zum Ende, der Anfang
+            # liegt davor. Ohne diesen Schritt verlor das Festival den Termin.
+            if von and bis and von > bis:
+                von = zeit.aus_deutsch(f"{dm.group(1)}{jahr - 1}")
         elif dm:
             von = bis = zeit.aus_deutsch(dm.group(3))
         if not (name := re.sub(r"[\s\-–|]+$", "", clean(roh[:dm.start()]) if dm else roh)):
             return None
 
-        werte = felder(clean(s.get_text(" ", strip=True)), FELDER, LEER)
+        flach = clean(s.get_text(" ", strip=True))
+        if not MERKMAL.search(flach):
+            return None
+        # Fehlt der Termin im Titel, hilft das Datenblatt: Auf 1.031 von 1.038
+        # Seiten vom Oktober 2026 nannten beide denselben.
+        if not dm and (blatt := next(iter(json_ld_events(html)), None)):
+            von, bis = (zeit.aus_iso(str(blatt.get(k) or "")) for k in ("startDate", "endDate"))
+        werte = felder(flach, FELDER, LEER)
         preis = clean(werte.get("preis", "").replace("ca.", "").replace("€", "EUR"))
         if not re.search(r"\d", preis):
             preis = ""
@@ -127,6 +145,7 @@ class FestivalAlarm(Quelle):
             stadt=werte.get("stadt", ""), land=werte.get("land", ""),
             ort=werte.get("ort", ""), preis=preis, webseite=self._webseite(s),
             genre=werte.get("genre", ""), besucher=werte.get("besucher", ""),
+            abgesagt=bool(ABSAGE.search(flach)),
             lineup=acts(werte.get("acts", "")),
         )
 

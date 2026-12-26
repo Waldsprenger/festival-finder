@@ -75,8 +75,8 @@ def fund(quelle: str, url: str, name: str, *,
       Webseite fallen Werbeparameter wie `utm_source=wannafest`.
     * Ein Act steht einmal im Lineup, auch wenn er an zwei Tagen spielt.
     """
-    if von and bis and bis < von:
-        von = bis = None
+    if not von or (bis and bis < von):
+        von = bis = None                 # auch ein Ende ohne Anfang ist kein Termin
     if not orte.punkt_plausibel(lat, lon) or not orte.punkt_passt_zum_land(lat, lon, land):
         lat = lon = None
     stadt, plz = text.plz_und_stadt(stadt, plz)

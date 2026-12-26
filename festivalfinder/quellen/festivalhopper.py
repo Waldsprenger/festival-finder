@@ -7,23 +7,37 @@ from ..kern.fund import Fund, fund
 from ..kern.geld import KOSTENLOS
 from ..kern.orte import ist_land, land_code
 from ..kern.text import clean, valid_band
-from ..netz import Abrufer, sitemap_adressen, sitemap_staende, soup
+from ..netz import Abrufer, json_ld_events, sitemap_adressen, sitemap_staende, soup
 from .basis import Quelle, erster_link, felder, jahr_aus, ohne_jahr
 
 FH = "https://www.festivalhopper.de"
 
-#: „28. Summer Breeze 18.08.2027 (Mi) - 21.08.2027 (Sa)"
-TERMIN = re.compile(r"(\d{2}\.\d{2}\.\d{4})\s*\(\w{2}\)\s*-\s*(\d{2}\.\d{2}\.\d{4})")
+#: „28. Summer Breeze 18.08.2027 (Mi) - 21.08.2027 (Sa)"; ein eintägiges
+#: Festival nennt nur einen Tag: „Rock im Hinterland 04.07.2026 (Sa)"
+TERMIN = re.compile(r"(\d{2}\.\d{2}\.\d{4})\s*\(\w{2}\)"
+                    r"(?:\s*-\s*(\d{2}\.\d{2}\.\d{4})\s*\(\w{2}\))?")
 
+#: Vor dem Wert stehen Bildzeichen („🌍 🇦🇹 Österreich", „👥 50000 Besucher
+#: erwartet"). `\W` überspringt sie und hält vor jedem Buchstaben. Bis
+#: Dezember 2026 stand hier [^A-Za-z0-9]: Das fraß auch Umlaute, aus
+#: „Österreich" wurde „sterreich", und alle 38 Festivals dort fielen weg.
 FELDER = {
-    "genre":    r"Musikart:[^A-Za-z0-9]*(.*?)\s*(?:Region:|Festivalort:|Besucher:)",
-    "region":   r"Region:[^A-Za-z0-9]*(.*?)\s*(?:Festivalort:|Besucher:|Tickets:)",
-    "ort":      r"Festivalort:[^A-Za-z0-9]*(.*?)\s*(?:Besucher:|Tickets:|Infos)",
-    # Dicht am Wort: „Besucher:[^0-9]*" sprang über ganze Absätze und holte
-    # die nächste Ziffer der Seite — auf Seiten mit „Besucherinformationen"
-    # ergab das Zahlen mit 66 Stellen.
-    "besucher": r"Besucher:\s{0,3}([\d.]{1,9})",
+    "genre":    r"Musikart:\W*(.*?)\s*(?:Region:|Festivalort:|Besucher:)",
+    "region":   r"Region:\W*(.*?)\s*(?:Festivalort:|Besucher:|Tickets:)",
+    "ort":      r"Festivalort:\W*(.*?)\s*(?:Besucher:|Tickets:|Infos)",
+    # Dicht am Wort und mit dem Wort dahinter: „Besucher:[^0-9]*" sprang über
+    # ganze Absätze und holte die nächste Ziffer der Seite — auf Seiten mit
+    # „Besucherinformationen" ergab das Zahlen mit 66 Stellen.
+    "besucher": r"Besucher:\W{0,6}([\d.]{1,9})\s*Besucher",
 }
+
+#: Ohne wenigstens eine dieser Beschriftungen ist es keine Festivalseite,
+#: sondern etwa ein Wartungshinweis, der mit „200 OK" ankommt.
+MERKMAL = re.compile(r"\b(?:Region|Festivalort):")
+
+#: Eine Absage hängt am Titel („… - wurde abgesagt!") und steht im Datenblatt;
+#: im Fließtext geht es meist um frühere Jahre.
+ABSAGE = re.compile(r"\s*[-–]?\s*wurde abgesagt\s*!?\s*$", re.I)
 
 LEER = re.compile(r"(?i)^(unbekannt|keine angabe|-)$")
 
@@ -50,16 +64,23 @@ class FestivalHopper(Quelle):
         h1 = s.find("h1")
         if not (roh := clean(h1.get_text()) if h1 else ""):
             return None
-        name = ohne_jahr(roh)
+        blatt = next(iter(json_ld_events(html)), {})
+        abgesagt = (bool(ABSAGE.search(roh))
+                    or "cancelled" in str(blatt.get("eventStatus", "")).lower())
+        name = ohne_jahr(ABSAGE.sub("", roh))
 
         flach = clean(s.get_text(" ", strip=True))
+        if not blatt and not MERKMAL.search(flach):
+            return None
         werte = felder(flach, FELDER, LEER)
 
-        # „Bayern , 🇩🇪 Deutschland" — das Land steht hinten, mit Flagge davor
+        # „Bayern , 🇩🇪 Deutschland" — das Land steht hinten, mit Flagge davor.
+        # Was kein Land ist („Bayern"), bleibt leer: Ein Name, den wir nicht
+        # kennen, soll das Land kosten und nicht das Festival.
         land = land_code(clean(re.sub(r"[^\w ÄÖÜäöüß-]", " ",
                                       werte.get("region", "").split(",")[-1])))
-        if land and not ist_land(land):
-            return None                       # „Bayern" ist kein Land
+        if not ist_land(land):
+            land = ""
 
         # Der Preis steht in der Feldliste unter „Tickets": „Festivalticket ca.
         # 239€+VVK", „noch kein Preis bekannt" oder „das Festival ist
@@ -74,11 +95,15 @@ class FestivalHopper(Quelle):
         # der Leser eine Ziffer verlangte (56 Festivals im Oktober 2026)
         if KOSTENLOS.search(preis) and not re.search(r"\d", preis):
             preis = "Kostenlos"
-        tm = TERMIN.search(flach)
-        von = zeit.aus_deutsch(tm.group(1)) if tm else None
+        # Der Kopf der Seite; ändert er seine Form, hilft das Datenblatt. Auf
+        # allen 801 Seiten vom Oktober 2026 nannten beide denselben Termin.
+        if (tm := TERMIN.search(flach)):
+            von, bis = zeit.aus_deutsch(tm.group(1)), zeit.aus_deutsch(tm.group(2) or "")
+        else:
+            von, bis = (zeit.aus_iso(str(blatt.get(k) or "")) for k in ("startDate", "endDate"))
         return fund(
             self.name, url, name,
-            von=von, bis=zeit.aus_deutsch(tm.group(2)) if tm else None,
+            von=von, bis=bis, abgesagt=abgesagt,
             jahr=jahr_aus(roh),
             # „91550 Dinkelsbühl", „CH-8152 Glattbrugg", „RG2 Reading": die
             # Postleitzahl löst fund()

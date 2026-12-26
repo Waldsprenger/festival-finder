@@ -28,11 +28,26 @@ DETAIL = re.compile(r"https://www\.festivalsunited\.com/festivals/"
                     r"[a-z0-9\-]+(?:/\d{4}(?:/\d)?)?")
 
 WAEHRUNGEN = r"€|EUR|CHF|GBP|DKK|SEK|NOK|PLN|HUF|CZK"
-_PREIS = re.compile(rf"\bab\s+((?:{WAEHRUNGEN})\s*[\d.,]+|[\d.,]+\s*(?:{WAEHRUNGEN}))", re.I)
+#: Der Eintrittspreis steht allein auf seiner Zeile („ab EUR 18,02") oder
+#: hinter dem Wort Ticket („Festival-Tickets ab EUR 20,00", „Tickets kosteten
+#: ab EUR 22,00"). Bis Dezember 2026 zählte das erste „ab … EUR" der Seite:
+#: 94 Festivals ohne eigenen Preis kosteten so „ab 12,90 Eur" — das ist der
+#: Super Sparpreis Young aus der Werbung der Deutschen Bahn bei der Anreise.
+_PREIS = re.compile(rf"^([^\n]*?)\bab\s+((?:{WAEHRUNGEN})\s*[\d.,]*\d[\d.,]*"
+                    rf"|\d[\d.,]*\s*(?:{WAEHRUNGEN}))", re.I | re.M)
+_PREISZEILE = re.compile(r"(?i)^\s*$|\btickets?\b(?!.*(?:bahn|sparpreis))")
+#: „Bei der letzten Ausgabe kosteten die Festival-Tickets ab EUR 77,50."
+_PREIS_FRUEHER = re.compile(r"(?i)letzten ausgabe")
 _PREIS_BLATT = re.compile(r'"price"\s*:\s*"([\d.]+)"\s*,\s*"priceCurrency"\s*:\s*"([A-Z]{3})"')
 _START = re.compile(r'"startDate"\s*:\s*"(\d{4})-(\d{2})-(\d{2})"')
 _ENDE = re.compile(r'"endDate"\s*:\s*"(\d{4})-(\d{2})-(\d{2})"')
-_ZEITRAUM = re.compile(r"(\d{2}\.\d{2}\.\d{4})(?:\s*-\s*(\d{2}\.\d{2}\.\d{4}))?")
+#: „01.10.2026 - 03.10.2026", ein einzelner Tag oder kurz „17.07 - 19.07.2027".
+#: Die kurze Form ist zuerst dran: Sonst gilt ihr letzter Tag als einziger.
+_ZEITRAUM = re.compile(r"(\d{2}\.\d{2})\.?\s*-\s*(\d{2}\.\d{2}\.(\d{4}))"
+                       r"|(\d{2}\.\d{2}\.\d{4})(?:\s*-\s*(\d{2}\.\d{2}\.\d{4}))?")
+#: Steht auf jeder Festivalseite und auf keiner anderen. Fehlt es und das
+#: Datenblatt dazu, ist es etwa ein Wartungshinweis, der mit „200 OK" ankommt.
+MERKMAL = "Hinweis zu unseren Daten"
 _KAPAZITAET = re.compile(r"Kapazität:\s*(?:ca\.?\s*)?([\d.\s]{3,12})")
 _PUNKT = re.compile(r'"latitude"\s*:\s*(-?\d+\.?\d*)\s*,\s*"longitude"\s*:\s*(-?\d+\.?\d*)')
 _SPIELSTAETTE = re.compile(r'"@type"\s*:\s*"Place"\s*,\s*"name"\s*:\s*"([^"]{2,80})"')
@@ -107,7 +122,14 @@ class FestivalsUnited(Quelle):
         if not (roh := clean(h1.get_text()) if h1 else ""):
             return None
         jahr, name = jahr_aus(roh), ohne_jahr(roh)
+        # Was Leser kommentieren, ist keine Angabe zum Festival: „28.02.2026
+        # 01:06 Uhr" ist der Zeitpunkt eines Kommentars und stand bis Dezember
+        # 2026 bei Pinot And Rock und When We Were Young als Termin.
+        if (kommentare := s.find(id="community")):
+            kommentare.decompose()
         text = re.sub(r"\n{2,}", "\n", s.get_text("\n", strip=True))
+        if MERKMAL not in text and not _START.search(html):
+            return None
 
         # Abgesagt? Der Hinweis steht oft auch bei anderen Jahrgängen in der
         # Ausgabenliste; gewertet wird nur der Kopfbereich und der Klartext,
@@ -118,15 +140,12 @@ class FestivalsUnited(Quelle):
         if not abgesagt:
             abgesagt = bool(re.search(r'"eventStatus"\s*:\s*"[^"]*EventCancelled"', html))
 
-        von, bis, hinweis, jahr = self._termin(text, jahr)
-        if not von and (sm := _START.search(html)) and (not jahr or sm[1] == jahr):
-            von = zeit.aus_iso(f"{sm[1]}-{sm[2]}-{sm[3]}")
-            em = _ENDE.search(html)
-            bis = zeit.aus_iso(f"{em[1]}-{em[2]}-{em[3]}") if em else von
-            hinweis, jahr = "", jahr or sm[1]
+        von, bis, hinweis, jahr = self._termin(text, html, jahr)
 
         # „Tickets ab 85,00 EUR" und „Tickets ab € 85,00"; sonst das Datenblatt
-        preis = "ab " + clean(pm.group(1)).rstrip(".,;") if (pm := _PREIS.search(text)) else ""
+        preis = next(("ab " + clean(pm.group(2)).rstrip(".,;") for pm in _PREIS.finditer(text)
+                      if _PREISZEILE.search(pm.group(1))
+                      and not _PREIS_FRUEHER.search(pm.group(1))), "")
         if not preis and (pm := _PREIS_BLATT.search(html)) and \
                 (wert := betrag(pm.group(1))) is not None:
             preis = f"ab {pm.group(2)} " + f"{wert:.2f}".replace(".", ",")
@@ -150,10 +169,21 @@ class FestivalsUnited(Quelle):
             hinweis=hinweis, abgesagt=abgesagt, lineup=lineup_aus_karten(s),
         )
 
-    def _termin(self, text: str, jahr: str):
-        """Seiten ohne bestätigte Neuauflage zeigen den Termin der letzten
-        Ausgabe — es gewinnt der Treffer, dessen Jahr zum Titel passt."""
-        zeitraeume = [(m.group(1), m.group(2) or m.group(1)) for m in _ZEITRAUM.finditer(text)]
+    def _termin(self, text: str, html: str, jahr: str):
+        """Zuerst das Datenblatt: Auf allen 3.097 Seiten vom Oktober 2026, die
+        eines haben, passt es zum Titel, und wo der Fließtext anders gelesen
+        wurde, hatte es recht (19 Seiten, meist „10.04 - 11.04.2026").
+
+        Seiten ohne bestätigte Neuauflage zeigen den Termin der letzten
+        Ausgabe — im Fließtext gewinnt der Treffer, dessen Jahr zum Titel
+        passt."""
+        if (sm := _START.search(html)) and (not jahr or sm[1] == jahr):
+            em = _ENDE.search(html)
+            von = zeit.aus_iso("-".join(sm.groups()))
+            if von:
+                return von, zeit.aus_iso("-".join(em.groups())) if em else von, "", sm[1]
+        zeitraeume = [(f"{m[1]}.{m[3]}", m[2]) if m[1] else (m[4], m[5] or m[4])
+                      for m in _ZEITRAUM.finditer(text)]
         if not zeitraeume:
             return None, None, ("Termin noch nicht veröffentlicht" if jahr else ""), jahr
         if jahr:

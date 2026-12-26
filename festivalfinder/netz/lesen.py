@@ -44,14 +44,17 @@ def json_ld_events(html: str) -> list[dict]:
     """Alle Veranstaltungsblöcke aus dem Datenblatt einer Seite (schema.org).
 
     Die Blöcke stecken mal einzeln, mal als Liste, mal in einem `@graph` — alle
-    drei Formen kommen in den Quellen vor.
+    drei Formen kommen in den Quellen vor. Auch die Art steht mal als Wort,
+    mal als Liste da (`["Event", "Festival"]`). Ein Zeilenumbruch mitten in
+    einem Text ist in JSON verboten und kommt trotzdem vor; er allein macht
+    ein Datenblatt nicht unlesbar.
     """
     treffer: list[dict] = []
     for m in re.finditer(r"<script[^>]*application/ld\+json[^>]*>(.*?)</script>",
                          html, re.S):
         try:
-            daten = json.loads(m.group(1).strip())
-        except Exception:
+            daten = json.loads(m.group(1).strip(), strict=False)
+        except ValueError:
             continue
         stapel = daten if isinstance(daten, list) else [daten]
         while stapel:
@@ -60,7 +63,8 @@ def json_ld_events(html: str) -> list[dict]:
                 continue
             if isinstance(d.get("@graph"), list):
                 stapel.extend(d["@graph"])
-            if str(d.get("@type", "")).lower() in _EREIGNIS:
+            art = d.get("@type")
+            if any(str(a).lower() in _EREIGNIS for a in (art if isinstance(art, list) else [art])):
                 treffer.append(d)
     return treffer
 
