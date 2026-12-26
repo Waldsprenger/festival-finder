@@ -8,13 +8,13 @@
    Nummer: Die Zeilen in data.js vergibt der Bau bei jedem Lauf neu. Beim
    Laden sucht die Seite die Zeile wieder heraus — derselbe Name, dieselbe
    Stadt, der nächstliegende Termin. Verschiebt ein Festival seinen Termin,
-   findet sie es trotzdem und merkt sich gleich den neuen. */
+   findet sie es trotzdem und zeigt den alten daneben, bis man ihn wegklickt. */
 
 (() => {
   'use strict';
   if (FF.keineDaten) return;
 
-  const { $, t, zahl, F, SPALTE } = FF;
+  const { $, t, zahl, F, SPALTE, state } = FF;
 
   const SPEICHER = 'ff.merkliste.v1';
   //: So viele Festivals passen auf die Merkliste — und in einen Link
@@ -25,11 +25,13 @@
   /* Die Einträge: { n: Name, v: Beginn, b: Ende, s: Stadt, l: Land } und, nur
      im Speicher der Seite, i: die Zeile in F — oder -1, wenn es sie nicht mehr
      gibt. Solche Einträge bleiben stehen, bis man sie herausnimmt: Vielleicht
-     kennt der nächste Lauf das Festival wieder. */
+     kennt der nächste Lauf das Festival wieder. `v` und `b` sind der Termin,
+     den der Besucher kennt; steht in den Daten ein anderer, ist es verschoben. */
   let liste = [];
   let gemerkt = new Set();        // die Zeilen der Einträge, für den Stern
   let speicherFehlt = false;
   let meldung = null;             // () => Text, etwa nach einem geteilten Link
+  let gezeichnetAb = null;        // der Wohnort, ab dem die Kilometer gelten
 
   const element = (tag, klasse, text) => {
     const el = document.createElement(tag);
@@ -131,11 +133,28 @@
     return beste;
   }
 
-  /** Den Eintrag nach seiner Zeile beschreiben; true, wenn sich etwas änderte. */
-  function auffrischen(e) {
+  /** Steht in den Daten ein anderer Termin als der, den der Besucher kennt?
+
+      Vielleicht hat er danach schon Urlaub genommen oder die Kalenderdatei
+      eingelesen. Keine Nachricht ist es, wenn Termin oder Ende erst jetzt
+      bekannt werden, und wenn beides vorbei ist: Nach dem Fest berichtigt
+      manche Quelle noch den letzten Tag. */
+  function verschoben(e) {
     const row = F[e.i];
-    const jetzt = { n: row[SPALTE.NAME], v: row[SPALTE.VON] || '', b: row[SPALTE.BIS] || '',
-                    s: row[SPALTE.STADT] || '', l: row[SPALTE.LAND] || '' };
+    const von = row[SPALTE.VON] || '', bis = row[SPALTE.BIS] || '';
+    if (!e.v || (von === e.v && (bis === e.b || !bis || !e.b))) return false;
+    return (e.b || e.v) >= FF.heute() || (!!von && !FF.vorbei(row));
+  }
+
+  /** Der Beginn laut Daten; was es dort nicht mehr gibt, behält den gemerkten. */
+  const beginn = (e) => (e.i >= 0 ? F[e.i][SPALTE.VON] || '' : e.v);
+
+  /** Den Eintrag nach seiner Zeile beschreiben; true, wenn sich etwas änderte.
+      Einen verschobenen Termin legt erst der Besucher ab, mit „Verstanden". */
+  function auffrischen(e, mitTermin = !verschoben(e)) {
+    const row = F[e.i];
+    const jetzt = { n: row[SPALTE.NAME], s: row[SPALTE.STADT] || '', l: row[SPALTE.LAND] || '' };
+    if (mitTermin) { jetzt.v = row[SPALTE.VON] || ''; jetzt.b = row[SPALTE.BIS] || ''; }
     let anders = false;
     for (const [k, wert] of Object.entries(jetzt)) {
       if (e[k] !== wert) { e[k] = wert; anders = true; }
@@ -143,6 +162,11 @@
     return anders;
   }
 
+  /** Die Liste aus dem Speicher holen; true, wenn die Daten einen Eintrag
+      geändert haben. Gesichert wird hier nicht, denn auch ein zweiter Tab
+      ruft das auf: Hatte einer noch die Daten der Vorwoche, schrieb jeder
+      seine Fassung zurück und weckte damit den anderen — tausendmal in der
+      Sekunde, bis man einen schloss. */
   function laden() {
     let anders = false;
     liste = [];
@@ -157,7 +181,7 @@
       }
       liste.push(e);
     }
-    if (anders) sichern();
+    return anders;
   }
 
   /* ---------------- Merken und herausnehmen ---------------- */
@@ -184,6 +208,14 @@
     zeichnen();
   }
 
+  /** „Verstanden": Ab jetzt gilt der neue Termin als bekannt. */
+  function terminAblegen(e) {
+    meldung = null;
+    auffrischen(e, true);
+    sichern();
+    zeichnen();
+  }
+
   /** Einen Eintrag ohne Zeile herausnehmen — der Stern dort kennt keine. */
   function entfernen(e) {
     meldung = null;
@@ -199,7 +231,7 @@
 
   function alsLink() {
     return location.origin + location.pathname + '#m='
-      + FF.packen(liste.map((e) => [e.n, e.v || '', e.s || '']));
+      + FF.packen(liste.map((e) => [e.n, beginn(e), e.s || '']));
   }
 
   /** Ein geteilter Link kommt zur Merkliste dazu, er ersetzt sie nicht. */
@@ -225,7 +257,7 @@
         : liste.some((y) => y.i < 0 && y.n === e.n && y.v === e.v);
       if (schonDa) continue;
       if (liste.length >= HOECHSTENS) { voll = true; break; }
-      if (e.i >= 0) { auffrischen(e); gemerkt.add(e.i); }
+      if (e.i >= 0) { auffrischen(e, true); gemerkt.add(e.i); }
       liste.push(e);
       dazu++;
     }
@@ -299,12 +331,25 @@
     return teile.join('\r\n ');
   }
 
+  /** Name, Stadt und Jahr — ohne den Tag, damit ein verschobener Termin
+      denselben Eintrag trifft. */
+  const ausgabe = (row) => [schluessel(row[SPALTE.NAME]), FF.fold(row[SPALTE.STADT] || ''),
+                            (row[SPALTE.VON] || '').slice(0, 4)].join('|');
+
   /** Dieselbe Kennung bei jedem Export, damit der Kalender beim zweiten
-      Einlesen ersetzt statt verdoppelt. Name, Stadt und Jahr — ohne den Tag,
-      damit ein verschobener Termin denselben Eintrag trifft. */
-  function kennung(row) {
-    const quelle = [schluessel(row[SPALTE.NAME]), FF.fold(row[SPALTE.STADT] || ''),
-                    (row[SPALTE.VON] || '').slice(0, 4)].join('|');
+      Einlesen ersetzt statt verdoppelt.
+
+      Zweimal im Jahr am selben Ort: Die „Heavy Metal Fans" in Hagen treffen
+      sich im September und im Oktober 2027, und der eine Termin verdrängte im
+      Kalender den anderen. Deshalb hängt die zweite Ausgabe eines Jahres ihre
+      Nummer an. Die erste nicht: Unter der Kennung ohne Nummer steht sie
+      schon in Kalendern. */
+  function kennung(i) {
+    let quelle = ausgabe(F[i]);
+    const imJahr = verzeichnis('gefaltet', schluessel).get(schluessel(F[i][SPALTE.NAME]))
+      .filter((j) => ausgabe(F[j]) === quelle)
+      .sort((x, y) => tage(F[x][SPALTE.VON]) - tage(F[y][SPALTE.VON]));
+    if (imJahr[0] !== i) quelle += '|' + (imJahr.indexOf(i) + 1);
     let a = 0x811c9dc5, b = 0x9e3779b9;
     for (const zeichen of quelle) {
       const c = zeichen.codePointAt(0);
@@ -314,14 +359,15 @@
     return `${a.toString(16).padStart(8, '0')}${b.toString(16).padStart(8, '0')}@festival-finder`;
   }
 
-  function termin(row, jetzt) {
+  function termin(i, jetzt) {
+    const row = F[i];
     const von = row[SPALTE.VON];
     const bis = row[SPALTE.BIS] && row[SPALTE.BIS] >= von ? row[SPALTE.BIS] : von;
     const ort = [row[SPALTE.ORT], row[SPALTE.STADT], row[SPALTE.LAND]].filter(Boolean).join(', ');
     const web = /^https?:\/\/\S+$/.test(row[SPALTE.WEB] || '') ? row[SPALTE.WEB] : '';
     const zeilen = [
       'BEGIN:VEVENT',
-      'UID:' + kennung(row),
+      'UID:' + kennung(i),
       'DTSTAMP:' + jetzt,
       'DTSTART;VALUE=DATE:' + tagWert(von),
       'DTEND;VALUE=DATE:' + tagWert(bis, 1),
@@ -342,7 +388,7 @@
     const jetzt = stempel();
     const inhalt = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Festival Finder//Merkliste//DE',
                     'CALSCALE:GREGORIAN', 'METHOD:PUBLISH'];
-    for (const i of zeilen) inhalt.push(...termin(F[i], jetzt));
+    for (const i of zeilen) inhalt.push(...termin(i, jetzt));
     inhalt.push('END:VCALENDAR');
     return inhalt.map(falten).join('\r\n') + '\r\n';
   }
@@ -365,20 +411,31 @@
   }
 
   /** „In den Kalender" für ein Festival: in der Merkliste ein Knopf, in der
-      Karte einer, der aussieht wie die Links daneben. */
+      Karte einer, der aussieht wie die Links daneben. Darunter steht nach dem
+      Klick, wie es weitergeht: Die Datei liegt bei den Downloads, und
+      eingetragen ist noch nichts. */
   function kalenderknopf(i, klasse = 'ghost small') {
+    const beides = element('div', 'kalender');
     const knopf = element('button', klasse, t('fav.calendar'));
     knopf.type = 'button';
     knopf.title = t('fav.calendarTitle');
-    knopf.addEventListener('click', () =>
-      herunterladen(dateiname(F[i][SPALTE.NAME]) + '.ics', kalender([i])));
-    return knopf;
+    const danach = element('p', 'hint ok');
+    danach.setAttribute('role', 'status');
+    knopf.addEventListener('click', () => {
+      herunterladen(dateiname(F[i][SPALTE.NAME]) + '.ics', kalender([i]));
+      danach.textContent = t('fav.calendarDone');
+    });
+    beides.append(knopf, danach);
+    return beides;
   }
 
   function alleInDenKalender() {
     const zeilen = liste.filter((e) => e.i >= 0 && kalenderfaehig(F[e.i]))
       .sort(reihenfolge).map((e) => e.i);
-    if (zeilen.length) herunterladen('festival-finder.ics', kalender(zeilen));
+    if (!zeilen.length) return;
+    herunterladen('festival-finder.ics', kalender(zeilen));
+    meldung = () => t('fav.calendarDone');
+    hinweisZeichnen();
   }
 
   /* ---------------- Anzeige ---------------- */
@@ -422,8 +479,25 @@
   function reihenfolge(a, b) {
     const ga = gruppe(a), gb = gruppe(b);
     if (ga !== gb) return ga - gb;
-    const nachDatum = a.v < b.v ? -1 : a.v > b.v ? 1 : 0;
+    const va = beginn(a), vb = beginn(b);
+    const nachDatum = va < vb ? -1 : va > vb ? 1 : 0;
     return (ga === 2 ? -nachDatum : nachDatum) || FF.sammler().compare(a.n, b.n);
+  }
+
+  /** Der Termin, wie er beim Merken galt */
+  const gemerkterTermin = (e) =>
+    (e.v ? FF.datum(e.v) + (e.b && e.b !== e.v ? ' – ' + FF.datum(e.b) : '') : '');
+
+  /** Unter dem neuen Termin der alte, bis man ihn wegklickt. */
+  function alterTerminZeichnen(e) {
+    const zeile = element('div', 'hint warn merk-alt', t('fav.before', { datum: gemerkterTermin(e) }));
+    // Die Kalenderdatei weiß von der Verschiebung nichts
+    if (kalenderfaehig(F[e.i])) zeile.append(' ' + t('fav.calendarAgain'));
+    const knopf = element('button', 'ghost small', t('fav.understood'));
+    knopf.type = 'button';
+    knopf.addEventListener('click', () => terminAblegen(e));
+    zeile.append(' ', knopf);
+    return zeile;
   }
 
   function eintragZeichnen(e) {
@@ -451,11 +525,14 @@
       name.textContent = row ? row[SPALTE.NAME] : e.n;
     }
     text.append(name);
+    const verlegt = !!row && !row[SPALTE.ABGESAGT] && verschoben(e);
     if (row && row[SPALTE.ABGESAGT]) {
       const flagge = element('span', 'flag', t('card.cancelled'));
       flagge.title = t('card.cancelledTitle');
       text.append(' ', flagge);
     } else if (row) {
+      // Nur ein Tag mehr oder weniger am Ende ist noch keine Verschiebung
+      if (verlegt && row[SPALTE.VON] !== e.v) text.append(' ', element('span', 'flag', t('fav.moved')));
       const neu = FF.neuheit(e.i);
       if (neu) text.append(' ', FF.neuMarke(neu));
     }
@@ -468,17 +545,26 @@
       if (FF.vorbei(row)) angaben.push(t('fav.past'));
     } else {
       // Was es nicht mehr gibt, zeigt, was beim Merken galt
-      angaben.push(e.v ? FF.datum(e.v) + (e.b && e.b !== e.v ? ' – ' + FF.datum(e.b) : '') : '',
-                   [e.s, e.l].filter(Boolean).join(', '), t('fav.gone'));
+      angaben.push(gemerkterTermin(e), [e.s, e.l].filter(Boolean).join(', '), t('fav.gone'));
     }
     text.append(element('div', 'hint', angaben.filter(Boolean).join(' · ')));
+    if (verlegt) text.append(alterTerminZeichnen(e));
 
     li.append(knopf, text);
     if (row && kalenderfaehig(row)) li.append(kalenderknopf(e.i));
     return li;
   }
 
+  function hinweisZeichnen() {
+    const hinweis = $('merkliste-hinweis');
+    hinweis.className = 'hint' + (speicherFehlt ? ' warn' : meldung ? ' ok' : '');
+    // Beides: Auch ohne Speicher soll man lesen, was ein Klick bewirkt hat
+    hinweis.textContent = [speicherFehlt ? t('fav.noStore') : '', meldung ? meldung() : '']
+      .join(' ').trim();
+  }
+
   function zeichnen() {
+    gezeichnetAb = state.home;
     sterneZeichnen();
     $('s-merkliste').hidden = !liste.length;
     if (!liste.length) return;
@@ -490,21 +576,24 @@
     $('merkliste-stat').textContent = liste.length === 1 ? t('fav.statOne')
       : t('fav.stat', { n: zahl(liste.length) });
     $('merkliste-kalender').disabled = !liste.some((e) => e.i >= 0 && kalenderfaehig(F[e.i]));
+    hinweisZeichnen();
+  }
 
-    const hinweis = $('merkliste-hinweis');
-    hinweis.className = 'hint' + (speicherFehlt ? ' warn' : meldung ? ' ok' : '');
-    hinweis.textContent = speicherFehlt ? t('fav.noStore') : meldung ? meldung() : '';
+  /** Nach einem anderen Wohnort stimmen die Kilometer nicht mehr. */
+  function nachziehen() {
+    if (state.home !== gezeichnetAb) zeichnen();
   }
 
   /** Beim Laden: die Liste wiederfinden, einen geteilten Link übernehmen. */
   function start() {
-    laden();
+    if (laden()) sichern();
     $('merkliste-kalender').addEventListener('click', alleInDenKalender);
     $('merkliste-teilen').addEventListener('click', teilen);
     // Auch später noch: Wer den Link antippt, während die App schon offen
     // ist, bekommt keinen Seitenaufbau — nur ein neues Adressfeld.
     window.addEventListener('hashchange', geteiltesUebernehmen);
-    // In einem zweiten Tab gemerkt oder herausgenommen: hier nachziehen.
+    // In einem zweiten Tab gemerkt oder herausgenommen: hier nachziehen, und
+    // nur lesen (warum, steht bei `laden`).
     window.addEventListener('storage', (ev) => {
       if (ev.key === SPEICHER) { laden(); zeichnen(); }
     });
@@ -513,7 +602,7 @@
   }
 
   Object.assign(FF, {
-    merkliste: { start, zeichnen, stern, hat, umschalten, kalenderknopf, kalenderfaehig,
-                 kalender, falten, alsLink, finden, HOECHSTENS },
+    merkliste: { start, zeichnen, nachziehen, stern, hat, umschalten, kalenderknopf,
+                 kalenderfaehig, kalender, falten, alsLink, finden, HOECHSTENS },
   });
 })();

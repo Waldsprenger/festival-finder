@@ -1293,21 +1293,37 @@ Zeile — die vergibt der Bau bei jedem Lauf neu. Beim Laden sucht die Seite die
 Zeile wieder heraus: derselbe Name, auch ohne Jahreszahl, dieselbe Stadt, der
 nächstliegende Termin innerhalb eines halben Jahres. Eine anders geschriebene
 Stadt gilt nur, wenn der Termin auf drei Tage genau stimmt; ein gleichnamiges
-Festival anderswo wird so nicht verwechselt. Verschiebt ein Festival seinen
-Termin, findet sie es trotzdem und merkt sich den neuen. Was kein Lauf mehr
-kennt, bleibt mit „nicht mehr im Bestand" stehen, bis man es herausnimmt;
-Vergangenes rückt ans Ende.
+Festival anderswo wird so nicht verwechselt. Was kein Lauf mehr kennt, bleibt
+mit „nicht mehr im Bestand" stehen, bis man es herausnimmt; Vergangenes rückt
+ans Ende.
 
-Auch sie bleibt auf dem Gerät (`ff.merkliste.v1` im lokalen Speicher,
-höchstens 100 Festivals). Aufs zweite Gerät kommt sie über einen Link: hinter
+Verschiebt ein Festival seinen Termin, findet sie es trotzdem und zeigt beides:
+den neuen Termin mit der Marke „verschoben" und darunter den alten, bis man
+„Verstanden" klickt. Bis Weihnachten 2026 überschrieb sie den alten ohne ein
+Wort, und wer danach schon Urlaub genommen hatte, merkte es nicht. Mehr
+gespeichert wird dafür nichts: Im Gerätespeicher steht der Termin, den man
+kennt, in `data.js` der, der gilt.
+
+Auch sie bleibt auf dem Gerät (`ff.merkliste.v1` im lokalen Speicher, höchstens
+100 Festivals). Ist die Seite in zwei Tabs offen, zieht der andere nach, ohne
+selbst zu speichern. Sonst überschrieben sie einander endlos, sobald einer noch
+die Daten der Vorwoche hat. Aufs zweite Gerät kommt sie über einen Link: hinter
 `#m=` je Festival Name, Beginn und Stadt, und was er bringt, kommt zur Liste
 dort dazu, statt sie zu ersetzen. In den Kalender kommt ein Festival über eine
 Datei, die der Browser selbst zusammensetzt — einzeln an jeder Karte oder alle
 gemerkten auf einmal: iCalendar nach RFC 5545, ganztägig, das Ende einen Tag
-nach dem letzten Festivaltag, Zeilen nach 75 Bytes umbrochen. Die Kennung
-jedes Termins entsteht aus Name, Stadt und Jahr, damit ein zweites Einlesen
-ersetzt statt verdoppelt, auch nach einer Terminverschiebung. Abgesagtes und
-Vergangenes kommt nicht in die Datei.
+nach dem letzten Festivaltag, Zeilen nach 75 Bytes umbrochen. Eingetragen ist
+damit noch nichts, deshalb steht nach dem Klick da, dass die Datei bei den
+Downloads liegt und noch zu öffnen ist. Abgesagtes und Vergangenes kommt nicht
+in die Datei.
+
+Die Kennung jedes Termins entsteht aus Name, Stadt und Jahr, damit ein zweites
+Einlesen ersetzt statt verdoppelt, auch nach einer Terminverschiebung. Findet
+ein Festival im selben Jahr am selben Ort noch einmal statt, hängt die zweite
+Ausgabe ihre Nummer an. Sonst hielte der Kalender beide für denselben Termin
+und behielte nur einen, im Lauf vom 21. Dezember 2026 etwa bei den „Heavy Metal
+Fans" in Hagen (September und Oktober 2027). Die erste Ausgabe behält die
+Kennung, unter der sie schon in Kalendern steht.
 
 **Ähnliche Festivals.** Unter dem Lineup einer Karte stehen, zugeklappt, bis
 zu fünf Festivals, bei denen viele derselben Bands spielen — mit Termin, Ort,
@@ -1633,6 +1649,7 @@ einmal falsch in den Daten:
 | `tests/ausgabe/test_verorten.py` | vier Ränge auf dem Weg zur Koordinate |
 | `tests/seite/test_sprachdatei.py` | Anführungszeichen, dreizehn Sprachen, Platzhalter, Schlüssel |
 | `tests/seite/test_aufbau.py` | Kette, Felder, Sortierung, Karte, Module, Faltung |
+| `tests/seite/test_merken.py` | Merkliste und gemerkte Suchen: ein zweiter Tab liest nur, Kilometer ab dem neuen Wohnort, die im Datenschutztext genannten Knöpfe |
 | `tests/seite/test_rechtstexte.py` | Datenschutz, Fußnote und Impressum gegen das, was die Seite wirklich tut: Daten und Quellen, fremde Server und was an sie geht, was auf dem Gerät bleibt, wer sie ausliefert |
 | `tests/test_sammeln.py` | der Ablauf des Laufs: alle Quellen zugleich, Parsefehler, Schweigen, Zwischenspeicher, letzter guter Stand, Takt |
 | `tests/test_pruefung.py` | Selbstprüfung, Einbruchsmeldung, Schranke vor dem Veröffentlichen |

@@ -500,6 +500,11 @@ button.merk.on { color: var(--amber); }
 .merkliste .flag { margin-bottom: 0; vertical-align: .1em; }
 .merkliste li.blass .merk-text { opacity: .6; }
 .merkliste-knoepfe { display: flex; gap: .4rem; flex-wrap: wrap; margin-top: .9rem; }
+/* Der alte Termin eines verschobenen Festivals, daneben „Verstanden" */
+.merk-alt button { margin-left: .3rem; }
+/* Unter dem Knopf, was nach dem Laden der Kalenderdatei zu tun ist */
+.merkliste .kalender { flex: none; max-width: 17rem; text-align: right; }
+.kalender .hint:not(:empty) { margin-top: .3rem; }
 
 /* „In den Kalender" in der Karte: ein Knopf, der aussieht wie die Links daneben */
 .facts button.linkartig {
@@ -517,7 +522,8 @@ button.merk.on { color: var(--amber); }
 
 @media (max-width: 640px) {
   .merkliste > li { flex-wrap: wrap; }
-  .merkliste > li > button.ghost { margin-left: 2.1rem; }
+  /* Eine eigene Zeile: Neben dem Knopf bliebe dem Namen kaum Platz */
+  .merkliste .kalender { flex: 1 0 100%; max-width: none; padding-left: 2.1rem; text-align: left; }
 }
 
 /* Mit dem Finger: ein Stern, den der Daumen trifft — gut 40 Pixel statt 26.

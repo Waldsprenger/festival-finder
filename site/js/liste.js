@@ -26,6 +26,7 @@
     }
     const { rest, treffer: pool, gesamt } = FF.auswerten();
     FF.ketteZeichnen(rest, gesamt);
+    FF.merkliste.nachziehen();
     if ($('s-ergebnis').hidden) return;
 
     // Was zu ordnen ist, ändert sich mit der Auswahl — die Liste also auch.
