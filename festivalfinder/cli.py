@@ -311,7 +311,11 @@ def befehl_bauen(args) -> int:
           f"plz.js ({z['plz_js_mb']:.1f} MB, {z['plz_laender']} Länder)")
     print(f"  Koordinaten aus Postleitzahl: {z['aus_plz']}, aus dem Geo-Cache: "
           f"{z['aus_cache']}, aus dem Ortsverzeichnis: {z['aus_ortsverzeichnis']}, "
-          f"aus der Quellseite: {z['aus_quelle']}")
+          f"aus der Quellseite: {z['aus_quelle']} (davon {z['berichtigt']}, weil die "
+          f"anderen Angaben weit danebenlagen)")
+    if z["ausserhalb"]:
+        print(f"  ! {len(z['ausserhalb'])} Punkte liegen nicht in ihrem Land: "
+              f"{', '.join(z['ausserhalb'][:10])}", file=sys.stderr)
     if z["cache_verworfen"]:
         print(f"  ! {z['cache_verworfen']} Geo-Cache-Eintraege lagen im falschen "
               f"Land und blieben unbenutzt", file=sys.stderr)

@@ -211,6 +211,25 @@ class TestPlzUndStadt:
         assert plz_und_stadt("104 45 Athen", "") == ("Athen", "10445")
         assert plz_und_stadt("170 00 Prague", "") == ("Prague", "17000")
 
+    @pytest.mark.parametrize("roh,ort,plz", [
+        ("NL5991 Baarlo", "Baarlo", "5991"),         # ohne Strich nach dem Kürzel
+        ("NL-5991 Baarlo", "Baarlo", "5991"),
+        ("CA-92201 Indio", "Indio", "92201"),
+        ("BN2 Brighton", "Brighton", "BN2"),         # hier gehören sie zum Code
+        ("M17 1AB Manchester", "Manchester", "M171AB"),
+        ("1012 AB Amsterdam", "Amsterdam", "1012AB"),
+        ("Les 2 Alpes", "Les 2 Alpes", ""),
+    ])
+    def test_laenderkuerzel_vor_der_postleitzahl(self, roh, ort, plz):
+        assert plz_und_stadt(roh, "") == (ort, plz)
+
+    def test_ein_eszett_zwischen_ziffern_ist_eine_null(self):
+        """Die beiden liegen auf der Tastatur nebeneinander."""
+        assert plz_und_stadt("49ß74 Osnabrück", "") == ("Osnabrück", "49074")
+        assert plz_und_stadt("668ß0 Nalbach", "") == ("Nalbach", "66800")
+        assert plz_und_stadt("Osnabrück", "49ß74") == ("Osnabrück", "49074")
+        assert plz_und_stadt("Straßburg", "") == ("Straßburg", "")
+
     def test_vorhandene_postleitzahl_gewinnt(self):
         assert plz_und_stadt("55116 Mainz", "55118") == ("Mainz", "55118")
 

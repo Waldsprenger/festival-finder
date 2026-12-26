@@ -205,7 +205,8 @@ def bauen(festivals: list[Festival]) -> dict:
             bands.append(name)
         return band_ix[name]
 
-    verorten = Verorter(festivals, geo, verortung, gazetteer, plz)
+    verorten = Verorter(festivals, geo, verortung, gazetteer, plz,
+                        wohnort.get("staatorte_gross", []) + wohnort.get("staatorte", []))
     zeilen = []
     for f in festivals:
         lat, lon, land = verorten(f)
@@ -292,10 +293,12 @@ def bauen(festivals: list[Festival]) -> dict:
         "festivals": len(zeilen),
         "neue_festivals": len(payload["neu"]["feste"]),
         "neue_bands": len(payload["neu"]["bands"]),
-        "mit_koordinaten": verorten.gefunden,
-        "aus_plz": verorten.aus_plz, "aus_cache": verorten.aus_cache,
-        "aus_ortsverzeichnis": verorten.aus_ort, "aus_quelle": verorten.aus_quelle,
-        "cache_verworfen": verorten.verworfen,
+        "mit_koordinaten": verorten.herkunft.total(),
+        "aus_plz": verorten.herkunft["plz"], "aus_cache": verorten.herkunft["cache"],
+        "aus_ortsverzeichnis": verorten.herkunft["ort"],
+        "aus_quelle": verorten.herkunft["quelle"],
+        "berichtigt": verorten.berichtigt,
+        "cache_verworfen": verorten.verworfen, "ausserhalb": verorten.ausserhalb,
         "mit_preis": sum(1 for z in zeilen if z[EURO] is not None),
         "mit_genre": sum(1 for z in zeilen if z[GENRES]),
         "mit_besucherzahl": sum(1 for z in zeilen if z[BESUCHER] is not None),

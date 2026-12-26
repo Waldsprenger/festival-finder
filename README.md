@@ -925,6 +925,18 @@ Verortet wird in vier Rängen:
    37 Einträgen sitzt er im falschen Land: Lugano in Buenos Aires, Basel in
    Berlin, Andorra in Mexiko.
 
+**Zwei von drei Angaben schlagen eine.** Die Postleitzahl ist mitunter die des
+Veranstalterbüros: Mallorca Live stand auf Ibiza. Und viele Ortsnamen gibt es im
+selben Land mehrmals: Das Dublin Irish Festival ist in Ohio, das größte Dublin
+der USA in Kalifornien. Liegt der gewählte Punkt mehr als 40 Kilometer neben dem
+der Quellseite und dieser höchstens 25 neben einem Ort des genannten Namens,
+gilt deshalb die Quellseite. Gegen eine Postleitzahl müssen es zehn Kilometer
+sein, sonst wäre das Wudzdog Open Air aus Dornstadt bei Auhausen nach Ulm
+gerutscht, wo das größere Dornstadt liegt. Im Dezember 2026 rückte das 104
+Festivals zurecht, darunter Jazzfest Gronau, Rock for People, Electric Picnic
+und Isle of Wight. Die Quellseite allein genügt nicht: Bei der Festung
+Königstein zeigt sie in den Taunus.
+
 **Das Land ist Bedingung, nicht Wunsch.** Beim Geokodieren stand es einmal nur
 im ersten von vier Versuchen; scheiterte der, suchte der zweite weltweit — und
 Nominatim antwortete willig. Buenos Aires lag danach in Spanien, Mumbai in
@@ -935,6 +947,17 @@ Cache wird beim Bauen noch einmal danach durchgesehen. Nicht am Landesrahmen —
 der entsteht aus Ortsnamen und reicht nicht bis Réunion, Puerto Rico oder
 Spitzbergen; und ein Gebiet, dessen Anschrift auf den Mutterstaat lautet
 (Hongkong → China, Saint-Martin → Frankreich), widerspricht ihm nicht.
+
+Beim Bauen gab es bis Dezember 2026 trotzdem einen Umweg ins Ausland: Fand sich
+eine Postleitzahl nicht im genannten Land, nahm der Lauf dieselbe aus einem
+anderen, und ein alter Cache-Eintrag ohne Land kam vor dem Ortsverzeichnis dran.
+93 Festivals standen so im falschen Land: die Leverkusener Jazztage in Südkorea,
+Rolling Loud Melbourne in England, das Camping Battleground Festival wegen eines
+Zahlendrehers in der Postleitzahl in Mexiko. Nennt die Quelle ein Land, zählt
+jetzt nur noch, was dort liegt; lieber kein Punkt als einer auf dem falschen
+Erdteil. Jeder Lauf nennt im Protokoll die Punkte, die nicht in ihrem Land
+liegen. Eine Handvoll ist normal: Im Outback und im Norden Kanadas ist der
+nächste Ort des Verzeichnisses weit weg.
 
 **Warum Postleitzahlen weltweit.** Ortsnamen sind mehrdeutig — „Bernau"
 gibt es dreimal in Deutschland, und welches gemeint ist, weiß weder ein
@@ -1626,7 +1649,7 @@ einmal falsch in den Daten:
 | `tests/kern/test_zeit.py` | jede Schreibweise der Quellen, und was kein Datum ist |
 | `tests/kern/test_text.py` | Namen, Schlüssel, Bandnamen, Entschlüsseln, Zeichensalat |
 | `tests/kern/test_geld.py` | Preise aus Freitext, Spannen, freier Eintritt, Währungen |
-| `tests/kern/test_orte.py` | Länderschreibweisen, Koordinate gegen Land |
+| `tests/kern/test_orte.py` | Länderschreibweisen, Koordinate gegen Land, nur endliche Zahlen, Entfernungen |
 | `tests/kern/test_genres.py` | Freitext zu Oberbegriffen, samt Irreführern |
 | `tests/kern/test_fund.py` | der Trichter — und was ein eingefrorener Datensatz zusagt |
 | `tests/netz/test_abrufer.py` | Abstand je Rechner; 403, 429 und Netzfehler: was der Lauf daraus macht; Frist, robots.txt |
@@ -1640,7 +1663,7 @@ einmal falsch in den Daten:
 | `tests/bund/test_vergangen.py` | vergangene Ausgaben 500 Tage behalten: nichts doppelt, nichts von ruhenden Quellen |
 | `tests/ausgabe/test_daten_js.py` | die Prüfung der Zahlenreihen vor dem Ausliefern |
 | `tests/ausgabe/test_pwa.py` | der Service Worker: die Hülle nur als Ganzes, Prüfsumme über jedes Byte, kein geteilter Link im Speicher |
-| `tests/ausgabe/test_verorten.py` | vier Ränge auf dem Weg zur Koordinate |
+| `tests/ausgabe/test_verorten.py` | vier Ränge auf dem Weg zur Koordinate, das Land als Bedingung, zwei von drei Angaben |
 | `tests/seite/test_sprachdatei.py` | Anführungszeichen, dreizehn Sprachen, Platzhalter, Schlüssel |
 | `tests/seite/test_aufbau.py` | Kette, Felder, Sortierung, Karte, Module, Faltung |
 | `tests/seite/test_rechtstexte.py` | Datenschutz, Fußnote und Impressum gegen das, was die Seite wirklich tut: Daten und Quellen, fremde Server und was an sie geht, was auf dem Gerät bleibt, wer sie ausliefert |
@@ -1706,9 +1729,9 @@ keiner zuverlässig.
 | Land | als Kürzel, und es muss ein Staat sein | sechs Leser lieferten `DE`, zwei „Deutschland" |
 | Besucherzahl | genau eine Zahl, 10 bis 5 Mio. | ein Muster griff ins Leere und klebte Datumsziffern zu 66 Stellen zusammen |
 | Preis | eine Zahl oder freier Eintritt | auf einer Seite stand „Preis: Pop Punk" |
-| Ort | Postleitzahl gehört ins eigene Feld | „104 45 Athen" fand keine Karte |
+| Ort | Postleitzahl gehört ins eigene Feld, ein „ß" darin ist eine Null | „104 45 Athen" und „49ß74 Osnabrück" fanden keine Karte |
 | Spielstätte | keine Knopfbeschriftung | „Tickets Ticket" stand auf acht Karten |
-| Koordinate | auf der Erde, nicht bei null Grad null | Buenos Aires für Lugano; 0/0 heißt „Feld leer" |
+| Koordinate | eine echte Zahl auf der Erde, nicht bei null Grad null | Buenos Aires für Lugano; 0/0 heißt „Feld leer" |
 | Webseite | beginnt mit http und nennt einen Rechner | festivalplaner nannte als offizielle Seite nur „https://" |
 
 **Was die Prüfung ans Licht brachte:** `Besucher:[^0-9]*([\d.]+)` sprang über
@@ -2062,15 +2085,23 @@ Ausfall wird morgen erneut gefragt.
   sie weltweit — und dann kann „Newark" in New Jersey statt in England landen.
   Das Ortsverzeichnis fängt den Normalfall vorher ab; offen bleiben rund 850
   Orte je Lauf.
+- Gibt es einen Ort im selben Land mehrmals und nennt die Quelle weder
+  Postleitzahl noch Koordinate, steht das Festival im größten dieses Namens.
+  Und bei 36 kommenden Festivals liegt der Punkt der Quellseite mehr als 40
+  Kilometer neben dem gewählten, ohne dass eine dritte Angabe entscheidet; dort
+  bleibt es beim gewählten.
 - Ein kompletter Archivlauf (`--since 2006`) erzeugt über 23.000 Abrufe und
   eine Datei, die für die Veröffentlichung zu groß wird. Vergangene Jahrgänge
   filtert die Webseite ohnehin heraus.
 
 ## Quellen und Lizenzen der Fremddaten
 
-Ortskoordinaten von [OpenStreetMap](https://www.openstreetmap.org/copyright)
-(ODbL), Orts- und Postleitzahlenverzeichnis von
-[GeoNames](https://www.geonames.org) (CC BY 4.0), Landesgrenzen von
+Die Koordinaten der Festivals stammen zu gut 60 Prozent aus dem Orts- und
+Postleitzahlenverzeichnis von [GeoNames](https://www.geonames.org) (CC BY 4.0,
+verdichtet und gerundet), zu gut einem Drittel von
+[OpenStreetMap](https://www.openstreetmap.org/copyright) (ODbL) und vereinzelt
+aus den Verzeichnissen selbst. Die Wohnortsuche nutzt GeoNames und fragt
+OpenStreetMap nur, wenn dort nichts passt. Landesgrenzen von
 [Natural Earth](https://www.naturalearthdata.com) (gemeinfrei), Schrift Anton
 (SIL Open Font License 1.1). Festival- und Lineup-Daten stammen von den oben
 genannten Verzeichnissen.
