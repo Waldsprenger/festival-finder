@@ -6,8 +6,13 @@ erreichbar" dasselbe wie „kennt den Ort nicht", ließe ein einziger Ausfall
 hunderte Festivals auf Dauer ohne Koordinaten.
 """
 
+import json
+import types
+
 import pytest
 
+from festivalfinder import cli
+from festivalfinder.kern.festival import Festival
 from festivalfinder.werkzeug import gazetteer, geokodieren
 
 
@@ -110,6 +115,80 @@ class TestGeokodieren:
         Ort: „Newark" wurde New Jersey statt England."""
         assert geokodieren.cc("Deutschland") == "de"
         assert geokodieren.cc("Bayern") == ""
+
+
+class TestNominatimSchonen:
+    """Die Webseite entsteht erst, wenn alle Orte gefragt sind. Hängt der Dienst
+    oder weist er ab, wird sie trotzdem fertig, und niemand fragt weiter."""
+
+    @pytest.fixture
+    def fragen(self, tmp_path, monkeypatch):
+        """Hundert offene Orte, eine Uhr, die nur beim Fragen und Warten läuft,
+        und ein Dienst, der sich so verhält, wie `verhalten` sagt."""
+        monkeypatch.setattr(geokodieren, "DATA", tmp_path)
+        monkeypatch.setattr(geokodieren, "GEO", tmp_path / "geo.json")
+        stand = types.SimpleNamespace(sekunden=0.0, anfragen=0, verhalten=None)
+
+        def warten(sekunden):
+            stand.sekunden += sekunden
+
+        class Sitzung:
+            headers: dict = {}
+
+            def get(self, _url, params, **_kwargs):
+                stand.anfragen += 1
+                stadt = params.get("city") or params["q"]
+                return stand.verhalten(int(stadt.removeprefix("Ort ")))
+
+        monkeypatch.setattr(geokodieren, "time", types.SimpleNamespace(
+            sleep=warten, monotonic=lambda: stand.sekunden))
+        monkeypatch.setattr(geokodieren.requests, "Session", Sitzung)
+        orte = [Festival(name="Fest", stadt=f"Ort {n}", land="DE") for n in range(100)]
+
+        def fragen(verhalten):
+            stand.verhalten = verhalten
+            ergebnis = geokodieren.auffuellen(orte)
+            stand.geo = json.loads((tmp_path / "geo.json").read_text(encoding="utf-8"))
+            return ergebnis, stand
+        fragen.warten = warten
+        return fragen
+
+    @pytest.mark.parametrize("status", [403, 429])
+    def test_eine_absage_beendet_das_fragen(self, fragen, status):
+        """Weiterzufragen hieße, eine Sperre zu übergehen."""
+        ergebnis, stand = fragen(
+            lambda n: Antwort(200, TREFFER) if n < 3 else Antwort(status))
+        assert ergebnis["abgewiesen"] and ergebnis["offen"] == 97
+        assert stand.anfragen == 4, "drei beantwortete Orte und die eine Absage"
+        assert set(stand.geo) == {"Ort 0|DE", "Ort 1|DE", "Ort 2|DE"}, "was da war, bleibt"
+
+    def test_fuenf_ausfaelle_in_folge_genuegen(self, fragen):
+        def verhalten(_n):
+            fragen.warten(30)
+            raise ConnectionError("keine Antwort")
+        ergebnis, stand = fragen(verhalten)
+        assert not ergebnis["abgewiesen"] and ergebnis["offen"] == 100
+        assert stand.anfragen == 10, "fünf Orte, je zwei Versuche"
+        assert stand.sekunden < 6 * 60 and stand.geo == {}
+
+    def test_ein_ausfall_dazwischen_zaehlt_nicht(self, fragen):
+        ergebnis, _ = fragen(lambda n: Antwort(200) if n % 5 == 0 else Antwort(503))
+        assert (ergebnis["ohne_treffer"], ergebnis["offen"]) == (20, 80)
+
+    def test_nach_zwanzig_minuten_ist_schluss(self, fragen):
+        def verhalten(_n):
+            fragen.warten(29)
+            return Antwort(200, TREFFER)
+        ergebnis, stand = fragen(verhalten)
+        assert not ergebnis["abgewiesen"] and stand.sekunden < 21 * 60
+        assert ergebnis["gefunden"] == len(stand.geo) == 40
+
+    @pytest.mark.parametrize("abgewiesen, code", [(True, 1), (False, 0)])
+    def test_nur_die_absage_wird_gemeldet(self, monkeypatch, abgewiesen, code):
+        monkeypatch.setattr(cli, "_festivals_lesen", list)
+        monkeypatch.setattr(geokodieren, "auffuellen", lambda _f: {
+            "mit_koordinaten": 0, "im_cache": 0, "abgewiesen": abgewiesen})
+        assert cli.main(["orte"]) == code
 
 
 class TestPostleitzahlenDerWelt:

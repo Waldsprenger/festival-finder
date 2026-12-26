@@ -8,6 +8,10 @@ Laufzeit und ein Stück Last weniger auf einem Gratisdienst.
 
 Ergebnis: `data/geo.json` — {"stadt|land": {"lat":.., "lon":.., "display":..}}.
 Die Datei ist zugleich Cache: Einmal aufgelöste Orte werden nie erneut gefragt.
+
+Weist Nominatim ab, antwortet es nicht oder dauert es zu lange, hört der Schritt
+auf. Was offen blieb, kommt beim nächsten Lauf dran: Ein Festival ohne Punkt auf
+der Karte ist zu verschmerzen, eine Seite, die deshalb nicht hinausgeht, nicht.
 """
 
 import sys
@@ -25,6 +29,19 @@ GEO = DATA / "geo.json"
 #: Nominatim verlangt eine Kontaktangabe im User-Agent (Nutzungsrichtlinie)
 UA = "FestivalFinder/1.0 (privates Projekt; Kontakt: waldsprenger@gmail.com)"
 ENDPUNKT = "https://nominatim.openstreetmap.org/search"
+
+#: „Verboten" und „zu viele Anfragen": Dann ist für diesen Lauf Schluss
+ABSAGE = (403, 429)
+#: Nach so vielen Orten hintereinander ohne Antwort ist der Dienst wohl nicht da
+STUMM_HOECHSTENS = 5
+#: Länger fragt kein Lauf, denn erst danach entsteht die Webseite. Bis Dezember
+#: 2026 gab es keine Grenze: Hätte der Dienst geschwiegen, hätten hundert offene
+#: Orte 107 Minuten gekostet.
+MINUTEN_HOECHSTENS = 20
+
+
+class Abgewiesen(Exception):
+    """Nominatim will nicht weiter gefragt werden."""
 
 
 def cc(country: str) -> str:
@@ -56,6 +73,8 @@ def nachschlagen(sitzung: requests.Session, stadt: str,
     antwortete willig: Buenos Aires lag danach in Spanien, Mumbai in Madrid,
     Jakarta in Berlin und Santiago de Chile in Kiew. 145 Orte und 179
     Festivals standen so im falschen Land.
+
+    Eine Absage ist kein Ausfall: Sie beendet das Fragen (`Abgewiesen`).
     """
     code = cc(land)
     if code:
@@ -71,6 +90,8 @@ def nachschlagen(sitzung: requests.Session, stadt: str,
         try:
             r = sitzung.get(ENDPUNKT, params=params, timeout=30)
             time.sleep(1.1)
+            if r.status_code in ABSAGE:
+                raise Abgewiesen(f"HTTP {r.status_code}")
             if r.status_code != 200:
                 continue
             geantwortet = True
@@ -85,6 +106,8 @@ def nachschlagen(sitzung: requests.Session, stadt: str,
                 continue
             return {"lat": float(h["lat"]), "lon": float(h["lon"]),
                     "display": h.get("display_name", "")}, True
+        except Abgewiesen:
+            raise
         except Exception:
             time.sleep(2.0)
     return None, geantwortet
@@ -124,24 +147,39 @@ def auffuellen(festivals: list[Festival]) -> dict:
     sitzung = requests.Session()
     sitzung.headers.update({"User-Agent": UA, "Accept-Language": "de"})
 
-    treffer = leer = stumm = 0
+    treffer = leer = stumm = stumm_in_folge = 0
+    abgewiesen, schluss = False, ""
+    ende = time.monotonic() + MINUTEN_HOECHSTENS * 60
     for i, (k, stadt, land) in enumerate(todo, 1):
-        res, geantwortet = nachschlagen(sitzung, stadt, land)
+        if time.monotonic() >= ende:
+            schluss = f"Nach {MINUTEN_HOECHSTENS} Minuten ist Schluss"
+            break
+        try:
+            res, geantwortet = nachschlagen(sitzung, stadt, land)
+        except Abgewiesen as exc:
+            abgewiesen, schluss = True, f"Nominatim weist ab ({exc})"
+            break
         if res:
             geo[k], treffer = res, treffer + 1
         elif geantwortet:
             geo[k], leer = {}, leer + 1      # kennt den Ort wirklich nicht
         else:
-            stumm += 1                       # nicht merken, morgen wieder fragen
+            stumm += 1                       # nicht merken, nächste Woche wieder fragen
         if i % 50 == 0 or i == len(todo):
             schreib_json(GEO, geo)
             print(f"  {i}/{len(todo)}  gefunden {treffer}, ohne Treffer {leer}"
                   + (f", ohne Antwort {stumm}" if stumm else ""), flush=True)
+        stumm_in_folge = 0 if geantwortet else stumm_in_folge + 1
+        if stumm_in_folge == STUMM_HOECHSTENS:
+            schluss = f"{STUMM_HOECHSTENS} Orte in Folge ohne Antwort"
+            break
 
     schreib_json(GEO, geo)
-    if stumm:
-        print(f"  ! {stumm} Orte blieben ohne Antwort - beim nächsten Lauf erneut",
-              file=sys.stderr)
-    return {"im_cache": len(geo), "aus_verzeichnis": lokal, "gefragt": len(todo),
+    if (offen := len(todo) - treffer - leer):
+        print(f"  ! {schluss + ': ' if schluss else ''}{offen} "
+              f"{'Ort bleibt' if offen == 1 else 'Orte bleiben'} offen - "
+              "beim nächsten Lauf erneut", file=sys.stderr)
+    return {"im_cache": len(geo), "aus_verzeichnis": lokal, "offen": offen,
             "gefunden": treffer, "ohne_treffer": leer, "ohne_antwort": stumm,
+            "abgewiesen": abgewiesen,
             "mit_koordinaten": sum(1 for v in geo.values() if v)}

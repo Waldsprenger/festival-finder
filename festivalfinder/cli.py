@@ -505,7 +505,9 @@ def befehl_orte(args) -> int:
         return 0
     z = geokodieren.auffuellen(_festivals_lesen())
     print(f"fertig: {z['mit_koordinaten']}/{z['im_cache']} Orte mit Koordinaten")
-    return 0
+    # Eine Absage soll jemand erfahren: Dann bleiben neue Orte ohne Punkt auf der
+    # Karte, bis geklärt ist, warum. Schweigt der Dienst nur, genügt nächste Woche.
+    return 1 if z["abgewiesen"] else 0
 
 
 # --------------------------------------------------------------------------

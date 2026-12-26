@@ -1992,7 +1992,12 @@ abgebrochener Prozess. Fünf Stellen sind darauf vorbereitet.
 * **Der Lauf hat eine Frist.** Auf GitHub wird nach vier Stunden nichts mehr
   abgerufen; der Datenlauf darf 320 Minuten dauern, der ganze Auftrag 350.
   GitHub bricht nach sechs Stunden ab, und davor soll Zeit bleiben, zu sichern,
-  zu melden und zu veröffentlichen.
+  zu melden und zu veröffentlichen. Der Kartendienst Nominatim ist davon
+  ausgenommen, denn gefragt wird er erst nach dem Sammeln. Für ihn gilt seit
+  Dezember 2026 eine eigene Grenze: höchstens 20 Minuten, und vorher ist Schluss,
+  sobald er abweist (403 oder 429) oder fünf Orte in Folge ohne Antwort bleiben.
+  Vorher hätten hundert offene Orte bei einem Ausfall 107 Minuten gekostet, und
+  so lange hätte die Seite gewartet. Was offen bleibt, kommt im nächsten Lauf dran.
 
 Dazu zwei Fälle, in denen ein Ausfall sonst dauerhaft würde: Ein Festival, das
 in einem Lauf fehlt, behält seine Preisgeschichte noch zwei Monate — sonst
@@ -2002,7 +2007,7 @@ Preisänderung: Ein Preis, der ein halbes Jahr gleich bleibt, ist der Normalfall
 — gälte sein Alter, fielen genau die Einträge zuerst heraus, die die Frist
 schützen soll. Und ein Ort, den der Kartendienst gerade nicht beantwortet, gilt
 nicht als „unbekannt": Nur eine echte Fehlanzeige kommt in den Cache, ein
-Ausfall wird morgen erneut gefragt.
+Ausfall wird im nächsten Lauf erneut gefragt.
 
 ## Bekannte Grenzen
 
@@ -2040,8 +2045,8 @@ Ausfall wird morgen erneut gefragt.
 - Bei reinen Akronymen kann die Mehrheitsregel danebengreifen (`GANS` → `Gans`).
 - Die Geokodierung fragt zuerst mit dem Land aus der Quelle. Fehlt es, sucht
   sie weltweit — und dann kann „Newark" in New Jersey statt in England landen.
-  Das Ortsverzeichnis fängt den Normalfall vorher ab; offen bleiben rund 850
-  Orte je Lauf.
+  Das Ortsverzeichnis fängt den Normalfall vorher ab; gefragt wird je Lauf nur
+  noch nach einer Handvoll neuer Orte.
 - Ein kompletter Archivlauf (`--since 2006`) erzeugt über 23.000 Abrufe und
   eine Datei, die für die Veröffentlichung zu groß wird. Vergangene Jahrgänge
   filtert die Webseite ohnehin heraus.
