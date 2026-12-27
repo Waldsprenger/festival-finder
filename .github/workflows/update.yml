@@ -142,7 +142,9 @@ jobs:
       # Downloads. Das Gedächtnis des letzten Laufs - Bestand, Stand je Quelle,
       # Verläufe, Ortskoordinaten - liegt gepackt in gedaechtnis/ und wird
       # nicht einfach über die Dateien des Projekts gelegt, sondern unten mit
-      # ihnen zusammengeführt (festivalfinder/werkzeug/gedaechtnis.py).
+      # ihnen zusammengeführt (festivalfinder/werkzeug/gedaechtnis.py). Dort
+      # gewinnt auch, was im Projekt seit dem letzten Montag an Ortsverzeichnis
+      # und Kartengrenzen neuer ist als hier im Zwischenspeicher.
       - name: Zwischenspeicher zurückholen
         uses: actions/cache/restore@v6
         with:

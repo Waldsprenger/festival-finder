@@ -43,6 +43,7 @@ data/bestand_verlauf.json
 # im Zwischenspeicher von GitHub Actions, nicht im Projekt. Auch der Stand der
 # Quellen gehört dorthin: Gesammelte Daten liegen nicht öffentlich herum.
 data/datenstand.json
+data/projektstand.json
 data/schritte.json
 data/gedaechtnis.json
 data/schnappschuss/*.json.gz

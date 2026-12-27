@@ -156,7 +156,8 @@ python -m festivalfinder alles --frist 240    # nach vier Stunden nichts mehr ab
 Rechner — weder die Quellen noch Nominatim. Damit lässt sich eine Änderung am
 Code gegen genau dieselben Seiten prüfen, ohne die Quellen ein zweites Mal zu
 belasten. Ortsverzeichnis und Kartengrenzen überspringt `alles` von selbst,
-solange ihre Dateien vollständig da sind; die Schrift gehört nicht mehr zum
+solange ihre Dateien vollständig da sind; nur mit `--frisch` baut es sie immer
+neu, aus den vorhandenen Downloads. Die Schrift gehört nicht mehr zum
 regelmäßigen Lauf, sie liegt fertig im Projekt.
 
 Die Webseite braucht keinen Server; `site/index.html` lässt sich per
@@ -1393,9 +1394,8 @@ Workflow mitbringen, und der dürfte ihn lesen. Bei jemandem, von dem hier noch
 nichts übernommen wurde, startet er erst nach einer Freigabe durch den Besitzer
 des Projekts. Fremde Workflows also ansehen, bevor man sie freigibt.
 
-Beim Zurückholen wird nichts einfach darübergelegt, sondern zusammengeführt —
-bis Dezember 2026 legte der Zwischenspeicher seine Dateien über die des
-Projekts, auch über neuere:
+Beim Zurückholen wird zusammengeführt. Bis Dezember 2026 legte der
+Zwischenspeicher seine Dateien einfach über die des Projekts, auch über neuere:
 
 * Eine Datei aus dem Gedächtnis gilt nur, wenn es neuer ist als das, was schon
   da ist, oder wenn sie fehlt.
@@ -1404,6 +1404,13 @@ Projekts, auch über neuere:
 * Beim Stand je Quelle gewinnt der jüngere. Den von festivalticker brachte bis
   zum 24. Dezember 2026 ein Lauf von zu Hause ins Projekt — der ältere aus dem
   Zwischenspeicher durfte ihn nicht schlagen.
+* Ortsverzeichnis, Postleitzahlen und Kartengrenzen liegen einzeln im
+  Zwischenspeicher, nicht im Archiv. Der Montagslauf baut sie neu, und der nächste
+  Push übernimmt sie von ihm. Hat sie seit dem letzten Montag jemand im Projekt
+  berichtigt, gilt sofort die Fassung aus dem Projekt. Am nächsten Montag lädt der
+  Lauf dann auch die Grunddaten neu (GeoNames, Natural Earth), denn aus seinen
+  alten Downloads entstünde wieder der alte Stand. Bis Dezember 2026 fehlte das:
+  Eine berichtigte Datei wäre nach dem Push nicht angekommen.
 * Aus dem Archiv kommt nur, was nach `data/` gehört, und nur, was sich lesen
   lässt. Eine halbe Datei bleibt draußen, und der Lauf endet.
 * Was noch von den drei Quellen stammen kann, die im Dezember 2026 herausfielen,
@@ -1964,9 +1971,9 @@ Und schneller wurde, was nicht jeden Tag neu sein muss:
   nicht mehr las: die Erdteile und die Höchstwerte der Schieberegler, die es
   seit der Umstellung auf ein Eingabefeld nicht mehr gibt.
 * **Unveränderte Schritte laufen nicht.** Ortsverzeichnis und Kartengrenzen
-  werden nur gebaut, wenn ihre Dateien fehlen; Dateien werden nur geschrieben,
-  wenn sich ihr Inhalt geändert hat, und App-Symbole nur gezeichnet, wenn es
-  sie nicht gibt.
+  werden nur gebaut, wenn ihre Dateien fehlen, und mit `--frisch`, also montags;
+  Dateien werden nur geschrieben, wenn sich ihr Inhalt geändert hat, und
+  App-Symbole nur gezeichnet, wenn es sie nicht gibt.
 * **Die Seite rechnet einmal statt sechsmal**: Die Restzahl je Schritt kommt
   aus einem Durchlauf über alle Festivals, Entfernungen werden je Wohnort
   einmal gerechnet und gemerkt.

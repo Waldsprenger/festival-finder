@@ -360,13 +360,25 @@ def befehl_bauen(args) -> int:
 # Werkzeuge
 # --------------------------------------------------------------------------
 
+def _neu_bauen(werkzeug, args) -> dict:
+    """Ortsverzeichnis oder Kartengrenzen aus ihren Downloads bauen, die der Lauf
+    sonst für immer behält. Hat jemand das Ergebnis im Projekt erneuert, gehen sie
+    vorher: Aus ihnen entstünde wieder der alte Stand."""
+    if gedaechtnis.downloads_veraltet(werkzeug.ERGEBNISSE):
+        for datei in werkzeug.ORDNER.glob("*"):
+            datei.unlink()
+    zahlen = werkzeug.bauen(_netz(args))
+    gedaechtnis.gebaut_merken(heimlauf.git_in(BASE), werkzeug.ERGEBNISSE)
+    return zahlen
+
+
 def befehl_verzeichnis(args) -> int:
     if (weg := gazetteer.aufraeumen()):
         print(f"  alte Downloads gelöscht: {', '.join(weg)}")
     if gazetteer.aktuell() and not args.frisch:
         print("Ortsverzeichnis aktuell - nichts zu tun.")
         return 0
-    z = gazetteer.bauen(_netz(args))
+    z = _neu_bauen(gazetteer, args)
     print(f"laender.json ({z['laender']}) | gazetteer.json ({z['orte_klein']} Orte) | "
           f"laender_rahmen.json ({z['rahmen']}) | plz.json ({z['plz_dach']})")
     print(f"verortung.json: {z['plz_welt']} Postleitzahlen, {z['orte_fein']} Orte")
@@ -379,7 +391,7 @@ def befehl_karte(args) -> int:
     if weltkarte.vorhanden() and not args.frisch:
         print("Kartengrenzen vorhanden - nichts zu tun.")
         return 0
-    for name, z in weltkarte.bauen(_netz(args)).items():
+    for name, z in _neu_bauen(weltkarte, args).items():
         print(f"{name:<16} {z['was']:<18} {z['mb']:>5.2f} MB, "
               f"{z['ringe']:>5} Ringe, {z['punkte']:>7} Punkte")
     return 0
@@ -426,6 +438,9 @@ def befehl_gedaechtnis(args) -> int:
         return 1
     for name, wie in ergebnis.items():
         print(f"  {name:<38} {wie}")
+    for name in gedaechtnis.aus_dem_projekt(
+            heimlauf.git_in(BASE), (*gazetteer.ERGEBNISSE, *weltkarte.ERGEBNISSE)):
+        print(f"  {name:<38} aus dem Projekt, dort ist es neuer")
     _spuren_tilgen()
     return 1 if "unlesbar" in ergebnis.values() else 0
 
