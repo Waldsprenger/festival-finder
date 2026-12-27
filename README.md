@@ -2110,8 +2110,8 @@ Ausfall wird im nächsten Lauf erneut gefragt.
 - Bei reinen Akronymen kann die Mehrheitsregel danebengreifen (`GANS` → `Gans`).
 - Die Geokodierung fragt zuerst mit dem Land aus der Quelle. Fehlt es, sucht
   sie weltweit — und dann kann „Newark" in New Jersey statt in England landen.
-  Das Ortsverzeichnis fängt den Normalfall vorher ab; gefragt wird je Lauf nur
-  noch nach einer Handvoll neuer Orte.
+  Das Ortsverzeichnis fängt den Normalfall vorher ab; offen bleiben nur wenige
+  Orte je Lauf.
 - Ein kompletter Archivlauf (`--since 2006`) erzeugt über 23.000 Abrufe und
   eine Datei, die für die Veröffentlichung zu groß wird. Vergangene Jahrgänge
   filtert die Webseite ohnehin heraus.

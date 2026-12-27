@@ -319,16 +319,6 @@ class TestBefehl:
         assert kommentar.startswith("Wieder in Ordnung")
         assert meldung.NOCH_EINMAL not in kommentar
 
-    def test_vom_bericht_zur_aktion(self, tmp_path):
-        (tmp_path / "schritte.json").write_text(json.dumps(OK), encoding="utf-8")
-        (tmp_path / "lauf.json").write_text(json.dumps(
-            {"warnungen": ["jambase: 700 statt 1000 Funde"]}), encoding="utf-8")
-        ordner = tmp_path / "meldung"
-        assert cli.main(["meldung", "--status", "success", "--ordner", str(ordner)]) == 0
-        assert (ordner / "aktion").read_text(encoding="utf-8") == "oeffnen"
-        assert "jambase" in (ordner / "text.md").read_text(encoding="utf-8")
-        assert (ordner / "titel").read_text(encoding="utf-8").startswith("Wöchentlicher Lauf")
-
     def test_alle_angaben_kommen_an(self, tmp_path):
         (tmp_path / "schritte.json").write_text(json.dumps(OK), encoding="utf-8")
         (tmp_path / "lauf.json").write_text('{"zurueckgehalten": "80 statt 100"}',
@@ -356,3 +346,13 @@ class TestBefehl:
 
     def test_falscher_aufruf(self, tmp_path):
         assert cli.main(["meldung", "irgendwas", "--ordner", str(tmp_path / "m")]) == 2
+
+    def test_vom_bericht_zur_aktion(self, tmp_path):
+        (tmp_path / "schritte.json").write_text(json.dumps(OK), encoding="utf-8")
+        (tmp_path / "lauf.json").write_text(json.dumps(
+            {"warnungen": ["jambase: 700 statt 1000 Funde"]}), encoding="utf-8")
+        ordner = tmp_path / "meldung"
+        assert cli.main(["meldung", "--status", "success", "--ordner", str(ordner)]) == 0
+        assert (ordner / "aktion").read_text(encoding="utf-8") == "oeffnen"
+        assert "jambase" in (ordner / "text.md").read_text(encoding="utf-8")
+        assert (ordner / "titel").read_text(encoding="utf-8").startswith("Wöchentlicher Lauf")
