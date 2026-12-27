@@ -1027,7 +1027,9 @@ gestanden, und eine echte Störung wäre dahinter nicht zu sehen gewesen.
   Festivals eine übrig, und DAS FEST Karlsruhe verschwand hinter dem Unifest
   Karlsruhe. Nur ein verlegtes Fest geht: Nennt seine Seite in den zwei Wochen
   nach dem alten Termin einen anderen Tag im selben Jahr, hat es an dem alten
-  nie stattgefunden.
+  nie stattgefunden. Und nennt eine Seite nachträglich einen zweiten Tag, der
+  auch schon vorbei ist und den der Bestand nie kannte, war das ein überstimmter
+  Termin und kein zweites Fest.
 * **Und keine Angabe.** Im Januar führt von drei Verzeichnissen oft nur noch
   eines das alte Jahr. Das Fest steht dann noch da, aber Lineup und Preis
   kannte ein anderes. Nachgerechnet für den 4. Januar 2027 hätten 5.917

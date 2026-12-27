@@ -203,6 +203,23 @@ class TestVergangeneBehalten:
         assert (n, einzig.stadt, einzig.bis) == (0, "Athen", date(2026, 7, 31))
         assert einzig.preis == "ab 50 €"             # was vorher fehlte, kommt dazu
 
+    def test_ein_ueberstimmter_termin_wird_kein_zweites_fest(self):
+        """North Sea Jazz war im Juli. Eine Quelle nannte den November und stand
+        allein, bis die anderen im Januar ihr 2026 abräumten."""
+        alt = [fest("North Sea Jazz", date(2026, 7, 10), date(2026, 7, 12), stadt="Rotterdam",
+                    land="NL", quellen=("festivalticker", "festivalalarm"))]
+        neu = [fest("North Sea Jazz", date(2026, 11, 14), stadt="Rotterdam", land="NL",
+                    quellen=("festivalalarm",))]
+        n, [einzig] = behalten(neu, alt)
+        assert (n, einzig.von, einzig.bis) == (0, date(2026, 7, 10), date(2026, 7, 12))
+
+    def test_die_zweite_ausgabe_desselben_jahres_bleibt_eine_zweite(self):
+        """Bo-Mit-Rock im März und im September, beide vorbei und beide bekannt."""
+        alt = [fest("Bo-Mit-Rock", date(2026, 3, 7)), fest("Bo-Mit-Rock", date(2026, 9, 12))]
+        neu = [fest("Bo-Mit-Rock", date(2026, 9, 12))]
+        n, festivals = behalten(neu, alt)
+        assert n == 1 and [f.von.month for f in festivals] == [3, 9]
+
     def test_dieselben_quellen_duerfen_sich_berichtigen(self):
         alt = [fest("Kieler Woche", date(2026, 6, 20), date(2026, 6, 28))]
         neu = [fest("Kieler Woche", date(2026, 6, 21), date(2026, 6, 28))]

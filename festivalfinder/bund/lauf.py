@@ -183,11 +183,15 @@ def _im_neuen_bestand(neu: list[Festival], alt: list[Festival],
 
         Später ist ein anderer Termin auf derselben Seite kein Umzug mehr,
         sondern die nächste Ausgabe: Bo-Mit-Rock gibt es im März und im
-        September.
+        September. Außer es ist der Rest von `a`: Fiel eine Quelle weg und nennt
+        die verbliebene einen Tag, der auch vorbei ist und den der alte Bestand
+        nicht kannte, war sie bisher überstimmt. So stand North Sea Jazz im
+        Januar ein zweites Mal da, im November.
         """
-        if (heute - (a.bis or a.von)).days > NAHER_TERMIN:
-            return None
-        return next((b for b in neue.auf_seite(a) if b.von.year == a.von.year), None)
+        frisch = (heute - (a.bis or a.von)).days <= NAHER_TERMIN
+        return next((b for b in neue.auf_seite(a) if b.von.year == a.von.year
+                     and (frisch or b.quellen.keys() < a.quellen.keys()
+                          and (b.bis or b.von) < heute and not vergeben(b, a))), None)
 
     def heute_unter(a: Festival) -> Festival | None:
         w = _woche(a.von)
