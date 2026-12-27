@@ -296,6 +296,21 @@ def _festivals_lesen():
     return festivals
 
 
+def _melden(warnung: str) -> None:
+    """Was beim Bauen auffällt und jemand erfahren soll.
+
+    Es steht als Fehler am Lauf, denn nach einem Push gibt es kein Issue. Hat
+    dieser Lauf gesammelt, kommt es auch in seinen Bericht, und daraus wird eines
+    (werkzeug/meldung.py). Nach einem Push liegt dort noch der vom Montag.
+    """
+    print(f"::error::{warnung}", flush=True)
+    if (lies_json(SCHRITTE, {}) or {}).get("Festivaldaten") == "ok":
+        bericht = lies_json(DATA / "lauf.json", {}) or {}
+        warnungen = bericht.get("warnungen") or []
+        if warnung not in warnungen:
+            schreib_json(DATA / "lauf.json", {**bericht, "warnungen": [*warnungen, warnung]})
+
+
 def befehl_bauen(args) -> int:
     if not (festivals := _festivals_lesen()):
         print("data/festivals.json ist leer - erst sammeln.", file=sys.stderr)
@@ -309,6 +324,10 @@ def befehl_bauen(args) -> int:
     print(f"data.js   ({z['data_js_mb']:.1f} MB)  geo.js ({z['geo_js_mb']:.1f} MB, "
           f"Stand {z['versionen']['geo']})  zum Nachladen: orte.js ({z['orte_js_mb']:.1f} MB), "
           f"plz.js ({z['plz_js_mb']:.1f} MB, {z['plz_laender']} Länder)")
+    if z["ausgelassen"]:
+        _melden(f"data.js: Wegen fehlerhafter Angaben nicht auf der Seite: "
+                f"{len(z['ausgelassen'])} von {len(festivals)} Festivals, zuerst "
+                f"{'; '.join(z['ausgelassen'][:5])}")
     print(f"  Koordinaten aus Postleitzahl: {z['aus_plz']}, aus dem Geo-Cache: "
           f"{z['aus_cache']}, aus dem Ortsverzeichnis: {z['aus_ortsverzeichnis']}, "
           f"aus der Quellseite: {z['aus_quelle']} (davon {z['berichtigt']}, weil die "

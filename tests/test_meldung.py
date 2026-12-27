@@ -177,3 +177,30 @@ class TestBefehl:
         assert (ordner / "aktion").read_text(encoding="utf-8") == "oeffnen"
         assert "jambase" in (ordner / "text.md").read_text(encoding="utf-8")
         assert (ordner / "titel").read_text(encoding="utf-8").startswith("Wöchentlicher Lauf")
+
+    @pytest.mark.parametrize("sammeln,im_bericht", [
+        ("ok", ["alt: x", "data.js: eins fehlt"]),
+        # Nach einem Push liegt dort noch der Bericht vom Montag
+        ("ausgelassen", ["alt: x"]),
+    ])
+    def test_was_beim_bauen_auffaellt(self, sammeln, im_bericht, tmp_path, capsys):
+        """Immer als Fehler am Lauf, und wenn er gesammelt hat, auch im Issue."""
+        (tmp_path / "schritte.json").write_text(json.dumps({"Festivaldaten": sammeln}),
+                                                encoding="utf-8")
+        (tmp_path / "lauf.json").write_text(json.dumps({"warnungen": ["alt: x"], "funde": 7}),
+                                            encoding="utf-8")
+        cli._melden("data.js: eins fehlt")
+        cli._melden("data.js: eins fehlt")
+        assert "::error::data.js: eins fehlt\n" in capsys.readouterr().out
+        assert json.loads((tmp_path / "lauf.json").read_text(encoding="utf-8")) == {
+            "warnungen": im_bericht, "funde": 7}
+
+    def test_was_beim_bauen_auffaellt_ohne_bericht(self, tmp_path):
+        """Beide Dateien fehlen nach einem Neuanfang, und eine leere gibt es auch."""
+        cli._melden("data.js: eins fehlt")
+        assert not (tmp_path / "lauf.json").exists()
+        (tmp_path / "schritte.json").write_text(json.dumps(OK), encoding="utf-8")
+        (tmp_path / "lauf.json").write_text("", encoding="utf-8")
+        cli._melden("data.js: eins fehlt")
+        assert json.loads((tmp_path / "lauf.json").read_text(encoding="utf-8")) == {
+            "warnungen": ["data.js: eins fehlt"]}

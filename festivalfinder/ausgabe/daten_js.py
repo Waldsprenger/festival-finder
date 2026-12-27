@@ -38,6 +38,9 @@ from .verorten import Verorter
 NAME, VON, BIS, ORT, LAND, VENUE, EURO, PREIS_TEXT, WEB, LAT, LON, \
     LINEUP, HINWEIS, ABGESAGT, GENRES, PREIS_START, BESUCHER = range(17)
 SPALTEN = 17
+#: Eine fehlerhafte Zeile bleibt weg. Ist es mehr als jede hundertste, liegt es
+#: nicht an den Daten, und der Bau bricht ab: Dann bleibt die Seite, wie sie ist.
+HOECHSTENS_FEHLERHAFT = 0.01
 
 
 def datenrahmen(zeilen: list) -> list[float]:
@@ -93,28 +96,29 @@ def frueheste_monatsgrenze(zeilen: list) -> str:
     return min(termine)[:8] + "01" if termine else ""
 
 
-def pruefe(zeilen: list, bands: list, genres: list) -> None:
-    """Die Zahlenreihen prüfen, bevor sie ausgeliefert werden.
+def pruefe(z: list, bands: list, genres: list) -> None:
+    """Eine Festivalzeile prüfen, bevor sie ausgeliefert wird.
 
     Die Seite liest jede Zeile über feste Spaltennummern und jede Band über
-    ihren Index. Stimmt daran etwas nicht, bleibt die Seite still leer — also
-    lieber hier abbrechen: Dann behält die Veröffentlichung den letzten Stand.
+    ihren Index. Stimmt daran etwas nicht, bleibt sie still leer. Ebenso bei
+    einem NaN: Python schreibt es, `JSON.parse` kennt es nicht, und mit der
+    einen Zahl wäre die ganze Datei verloren.
     """
-    for nr, z in enumerate(zeilen):
-        if len(z) != SPALTEN:
-            raise ValueError(f"Zeile {nr} hat {len(z)} statt {SPALTEN} Spalten")
-        if not isinstance(z[NAME], str) or not z[NAME]:
-            raise ValueError(f"Zeile {nr} ohne Namen")
-        if any(not 0 <= b < len(bands) for b in z[LINEUP]):
-            raise ValueError(f"{z[NAME]}: Bandnummer außerhalb der Liste")
-        if any(not 0 <= g < len(genres) for g in z[GENRES]):
-            raise ValueError(f"{z[NAME]}: Genrenummer außerhalb der Liste")
-        if (z[LAT] is None) != (z[LON] is None):
-            raise ValueError(f"{z[NAME]}: nur eine Koordinatenhälfte")
-        if z[EURO] is not None and not 0 <= z[EURO] <= 5000:
-            raise ValueError(f"{z[NAME]}: Preis {z[EURO]} ist unplausibel")
-        if z[BESUCHER] is not None and not 10 <= z[BESUCHER] <= 5_000_000:
-            raise ValueError(f"{z[NAME]}: {z[BESUCHER]} Besucher sind unplausibel")
+    if len(z) != SPALTEN:
+        raise ValueError(f"{len(z)} statt {SPALTEN} Spalten")
+    if not isinstance(z[NAME], str) or not z[NAME]:
+        raise ValueError("ohne Namen")
+    if any(not 0 <= b < len(bands) for b in z[LINEUP]):
+        raise ValueError("Bandnummer außerhalb der Liste")
+    if any(not 0 <= g < len(genres) for g in z[GENRES]):
+        raise ValueError("Genrenummer außerhalb der Liste")
+    if (z[LAT] is None) != (z[LON] is None):
+        raise ValueError("nur eine Koordinatenhälfte")
+    if z[EURO] is not None and not 0 <= z[EURO] <= 5000:
+        raise ValueError(f"Preis {z[EURO]} ist unplausibel")
+    if z[BESUCHER] is not None and not 10 <= z[BESUCHER] <= 5_000_000:
+        raise ValueError(f"{z[BESUCHER]} Besucher sind unplausibel")
+    json.dumps(z, ensure_ascii=False, allow_nan=False).encode("utf-8")
 
 
 def als_javascript(name: str, payload: dict) -> str:
@@ -124,11 +128,13 @@ def als_javascript(name: str, payload: dict) -> str:
     Objektliteral (64 statt 137 ms für 6 MB). Die Zeichenkette steht in
     einfachen Anführungszeichen, damit die doppelten des JSON bleiben dürfen.
     """
-    text = json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
+    text = json.dumps(payload, ensure_ascii=False, allow_nan=False,
+                      separators=(",", ":"))
     text = (text.replace("\\", "\\\\").replace("'", "\\'")
-                # In der Einzelseite steht das Ganze in einem <script>; ein
-                # „</" im Text würde es beenden.
-                .replace("</", "<\\/")
+                # In der Einzelseite steht das Ganze in einem <script>. Ein
+                # „</script" im Text würde es beenden, und nach „<!--<script"
+                # endete es gar nicht mehr.
+                .replace("<", "\\x3c")
                 # Zeilentrenner sind in JSON erlaubt, in JS-Zeichenketten nicht
                 .replace("\u2028", "\\u2028").replace("\u2029", "\\u2029"))
     return f"window.{name} = JSON.parse('{text}');\n"
@@ -207,19 +213,30 @@ def bauen(festivals: list[Festival]) -> dict:
 
     verorten = Verorter(festivals, geo, verortung, gazetteer, plz,
                         wohnort.get("staatorte_gross", []) + wohnort.get("staatorte", []))
-    zeilen = []
+    zeilen: list[list] = []
+    gebaut: list[Festival] = []          # zu jeder Zeile ihr Festival
+    ausgelassen: list[str] = []
     for f in festivals:
-        lat, lon, land = verorten(f)
-        zeilen.append([
-            f.name, zeit.iso(f.von), zeit.iso(f.bis), f.stadt.strip(), land, f.ort,
-            in_euro(f.preis), f.preis, f.webseite, lat, lon,
-            sorted(band_nr(b) for b in f.lineup),
-            f.hinweis, 1 if f.abgesagt else 0,
-            [genre_ix[k] for k in oberbegriffe(f.genre)],
-            f.preis_start,
-            besucher(f),
-        ])
-    pruefe(zeilen, bands, genre_keys)
+        try:
+            lat, lon, land = verorten(f)
+            zeile = [
+                f.name, zeit.iso(f.von), zeit.iso(f.bis), f.stadt.strip(), land, f.ort,
+                in_euro(f.preis), f.preis, f.webseite, lat, lon,
+                sorted(band_nr(b) for b in f.lineup),
+                f.hinweis, 1 if f.abgesagt else 0,
+                [genre_ix[k] for k in oberbegriffe(f.genre)],
+                f.preis_start,
+                besucher(f),
+            ]
+            pruefe(zeile, bands, genre_keys)
+        except Exception as exc:
+            ausgelassen.append(f"{f.name!r}: {exc}")
+            continue
+        zeilen.append(zeile)
+        gebaut.append(f)
+    if len(ausgelassen) > HOECHSTENS_FEHLERHAFT * len(festivals):
+        raise ValueError(f"{len(ausgelassen)} von {len(festivals)} Festivals sind "
+                         f"fehlerhaft, zuerst {ausgelassen[0]}")
 
     # Geodaten: Wohnortsuche und Karte. Die veröffentlichte Fassung darf keine
     # fremden Dienste aufrufen, deshalb liegen sie bei.
@@ -281,7 +298,7 @@ def bauen(festivals: list[Festival]) -> dict:
         "waehrungLand": dict(sorted(WAEHRUNG_LAND.items())),
         # Die Faltungsregeln der Namenssuche, dieselben wie im Sammler
         "faltung": REGELN,
-        "neu": neuigkeiten(festivals, band_ix),
+        "neu": neuigkeiten(gebaut, band_ix),
         # Welcher Stand der Geodaten zu diesen Daten gehört
         "versionen": {"geo": schreiben_wenn_neu("geo.js", geo_js),
                       "orte": schreiben_wenn_neu("orte.js", orte_js),
@@ -290,7 +307,7 @@ def bauen(festivals: list[Festival]) -> dict:
     schreib_text(SITE / "data.js", als_javascript("DATA", payload))
 
     return {
-        "festivals": len(zeilen),
+        "festivals": len(zeilen), "ausgelassen": ausgelassen,
         "neue_festivals": len(payload["neu"]["feste"]),
         "neue_bands": len(payload["neu"]["bands"]),
         "mit_koordinaten": verorten.herkunft.total(),

@@ -27,7 +27,9 @@ UNSICHTBAR = re.compile("[\xa0​-‏  ‪-‮﻿]")
 
 #: Steuerzeichen, die in keinem Text vorkommen — wohl aber, wenn eine Seite in
 #: Windows-1252 als ISO-8859-1 gelesen wurde: „Nata\x9aa" statt „Nataša".
-_STEUERZEICHEN = re.compile("[\x80-\x9f]")
+#: Dazu halbe Emojis, wie sie das Kürzen eines Textes im Datenblatt hinterlässt:
+#: Steht irgendwo eines, lässt sich die ganze Datei nicht mehr schreiben.
+_STEUERZEICHEN = re.compile("[\x80-\x9f\ud800-\udfff]")
 _LEERRAUM = re.compile(r"\s+")
 
 
@@ -35,7 +37,7 @@ def _windows_1252(treffer: re.Match) -> str:
     """Das Zeichen, das ein Browser an dieser Stelle zeigt."""
     try:
         return treffer.group().encode("latin-1").decode("cp1252")
-    except UnicodeDecodeError:
+    except UnicodeError:
         return ""                        # fünf Stellen sind auch dort unbelegt
 
 

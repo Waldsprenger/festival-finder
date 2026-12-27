@@ -1171,9 +1171,13 @@ kommende Festivals die Marke „neu" und 778 eine für neue Bands.
 
 `festivalfinder/ausgabe/daten_js.py` prüft seine eigene Ausgabe, bevor sie in die Datei geht: 17
 Spalten je Zeile, jede Bandnummer und jeder Genreindex innerhalb der Liste,
-Koordinaten immer paarweise, Preise und Besucherzahlen im plausiblen Bereich. Stimmt etwas nicht,
-bricht der Lauf ab — dann bleibt die veröffentlichte Seite beim letzten guten
-Stand, statt still leer zu bleiben.
+Koordinaten immer paarweise, Preise und Besucherzahlen im plausiblen Bereich, keine Zahl, die
+der Browser nicht lesen kann. Ein Festival, an dem etwas nicht stimmt, fehlt auf
+der Seite, und der Lauf meldet es als Issue. Ist es mehr als jedes hundertste,
+liegt es nicht an den Daten, sondern am Programm: Dann bricht der Lauf ab, und
+die veröffentlichte Seite bleibt beim letzten guten Stand. Bis Dezember 2026
+galt das schon bei einem einzigen, und eine Koordinate, die keine Zahl war
+(`NaN`), fiel gar nicht auf: Mit ihr wäre die Seite bei allen leer geblieben.
 
 **Schnell laden, auch bei schlechtem Netz.** Die Daten stehen als
 `window.DATA = JSON.parse('…')` in der Datei statt als JS-Objekt: Der Browser
@@ -1661,7 +1665,7 @@ einmal falsch in den Daten:
 | `tests/bund/test_bandnamen.py` | Kürzel abschalten, ohne dass es abfärbt |
 | `tests/bund/test_verluste.py` | beim Zusammenführen geht keine Quelladresse verloren |
 | `tests/bund/test_vergangen.py` | vergangene Ausgaben 500 Tage behalten: nichts doppelt, nichts von ruhenden Quellen |
-| `tests/ausgabe/test_daten_js.py` | die Prüfung der Zahlenreihen vor dem Ausliefern |
+| `tests/ausgabe/test_daten_js.py` | die Prüfung jeder Zahlenreihe vor dem Ausliefern; ein Fehler kostet nur das eine Festival |
 | `tests/ausgabe/test_pwa.py` | der Service Worker: die Hülle nur als Ganzes, Prüfsumme über jedes Byte, kein geteilter Link im Speicher |
 | `tests/ausgabe/test_verorten.py` | vier Ränge auf dem Weg zur Koordinate, das Land als Bedingung, zwei von drei Angaben |
 | `tests/seite/test_sprachdatei.py` | Anführungszeichen, dreizehn Sprachen, Platzhalter, Schlüssel |

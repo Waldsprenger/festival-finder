@@ -4,6 +4,8 @@ Jeder Fall hier stand einmal falsch in den Daten — die Tests halten fest,
 warum die Regel so aussieht, wie sie aussieht.
 """
 
+import json
+
 import pytest
 
 from festivalfinder.kern.text import (FESTIVAL_ALIAS, Kuerzel, band_key,
@@ -82,6 +84,13 @@ class TestEntschluesseln:
     def test_glaettet_umbrueche(self):
         assert clean("  Rock \n  am   Ring ") == "Rock am Ring"
         assert clean(None) == ""
+
+    def test_ein_halbes_emoji_faellt_weg(self):
+        """Kürzt eine Quelle einen Titel mitten im Emoji, steht im Datenblatt
+        „\\ud83c". Damit ließ sich der ganze Bestand nicht mehr schreiben."""
+        name = clean(json.loads('"Rock am See \\ud83c"'))
+        assert name == "Rock am See"
+        assert clean(json.loads('"Rock \\ud83c\\udfb8"')) == "Rock 🎸"
 
     @pytest.mark.parametrize("roh,erwartet", [
         ("Nata\x9aa Grujović", "Nataša Grujović"),
