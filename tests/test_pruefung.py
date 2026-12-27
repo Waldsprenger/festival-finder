@@ -410,6 +410,22 @@ class TestBauenOhneAbgeschalteteQuellen:
         assert set(gelesen) == {"Gemischt", "Ohne Quelle"}
         assert gelesen["Gemischt"].quellen == {"wannafest": "https://w/2"}
 
+    def test_was_von_ihr_stammen_kann_steht_nicht_mehr_da(self, tmp_path, monkeypatch):
+        """Der Notbehelf, wenn sich der Bestand nicht neu zusammenführen ließ:
+        Wer den Preis nannte, ist ihm nicht anzusehen."""
+        monkeypatch.setattr(cli, "DATA", tmp_path)
+        angaben = dict(preis="ab EUR 40,00", besucher="5000", bands={"x": "Band X"},
+                       genre="Metal", webseite="https://fest.test/")
+        schreib_json(tmp_path / "festivals.json", [
+            festival(name=name, quellen=quellen, **angaben).als_json() for name, quellen in (
+                ("Gemischt", {"entfernt": "https://e/2", "wannafest": "https://w/2"}),
+                ("Unberührt", {"wannafest": "https://w/3"}))])
+        gemischt, unberuehrt = cli._festivals_lesen()
+        assert (gemischt.preis, gemischt.besucher, gemischt.genre, gemischt.webseite,
+                gemischt.lineup) == ("", "", "", "", [])
+        assert gemischt.von and gemischt.name == "Gemischt"
+        assert unberuehrt.preis == "ab EUR 40,00" and unberuehrt.lineup == ["Band X"]
+
 
 def test_die_adressen_abgeschalteter_quellen():
     bestand = [{"sources": {"entfernt": "https://e/1", "wannafest": "https://w/1"}},

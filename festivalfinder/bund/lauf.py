@@ -16,7 +16,7 @@ from ..kern import zeit
 from ..kern.festival import Festival, kennungen_eindeutig
 from ..kern.fund import Fund
 from ..kern.orte import land_code, punkt_passt_zum_land
-from ..kern.text import (Kuerzel, bandname, clean, festival_key, festival_name,
+from ..kern.text import (Kuerzel, band_key, bandname, clean, festival_key, festival_name,
                          jahr_im_namen)
 from ..quellen import RANG
 from . import bandnamen
@@ -121,15 +121,22 @@ def vergangene_behalten(festivals: list[Festival], alt: list[Festival], heute: d
     gehen, auch die alten; welche Angaben eines Eintrags von ihr stammen, weiß
     der Bestand nicht mehr.
 
+    Steht die Ausgabe noch da, bekommt sie zurück, was ihr inzwischen fehlt
+    (`_bewahren`): Im Januar führt oft nur noch eines von drei Verzeichnissen
+    das alte Jahr, und das Lineup kannte ein anderes.
+
     Mit den vergangenen Ausgaben zur Hand werden danach die kommenden ergänzt
     (`_aus_frueheren_lernen`). Ergänzt und ordnet `festivals`; gibt zurück, wie
     viele dazukamen.
     """
-    steht_noch_da = _noch_im_bestand(festivals, alt, heute)
-    dazu = [_bereinigt(a) for a in alt
-            if a.von and grenze <= (a.bis or a.von) < heute
-            and a.quellen and set(a.quellen) <= aktiv
-            and not steht_noch_da(a)]
+    heute_unter = _im_neuen_bestand(festivals, alt, heute)
+    paare = [(a, heute_unter(a)) for a in alt
+             if a.von and grenze <= (a.bis or a.von) < heute
+             and a.quellen and set(a.quellen) <= aktiv]
+    dazu = [_bereinigt(a) for a, b in paare if b is None]
+    for a, b in paare:
+        if b is not None and (b.bis or b.von) < heute:
+            _bewahren(b, _bereinigt(a))
     festivals.extend(dazu)
     _aus_frueheren_lernen(festivals, heute)
     festivals.sort(key=_reihenfolge)
@@ -137,9 +144,9 @@ def vergangene_behalten(festivals: list[Festival], alt: list[Festival], heute: d
     return len(dazu)
 
 
-def _noch_im_bestand(neu: list[Festival], alt: list[Festival],
-                     heute: date) -> Callable[[Festival], bool]:
-    """Die Frage, ob eine alte Ausgabe im neuen Bestand noch dasteht."""
+def _im_neuen_bestand(neu: list[Festival], alt: list[Festival],
+                      heute: date) -> Callable[[Festival], Festival | None]:
+    """Die Frage, unter welchem Eintrag eine alte Ausgabe heute dasteht."""
     neue, alte = _Verzeichnis(neu), _Verzeichnis(alt)
     nach_woche: dict[tuple[str, int], list[Festival]] = {}
     for b in neu:
@@ -158,7 +165,7 @@ def _noch_im_bestand(neu: list[Festival], alt: list[Festival],
     def meint(a: Festival, b: Festival) -> bool:
         return _dieselbe_ausgabe(a, b) and (_ueberlappt(a, b) or not vergeben(b, a))
 
-    def verlegt(a: Festival) -> bool:
+    def verlegt(a: Festival) -> Festival | None:
         """In der Woche seines Termins verschoben: Die eigene Seite nennt jetzt
         einen anderen Tag desselben Jahres, und der alte fand nie statt.
 
@@ -166,16 +173,17 @@ def _noch_im_bestand(neu: list[Festival], alt: list[Festival],
         sondern die nächste Ausgabe: Bo-Mit-Rock gibt es im März und im
         September.
         """
-        return ((heute - (a.bis or a.von)).days <= NAHER_TERMIN
-                and any(b.von.year == a.von.year for b in neue.auf_seite(a)))
+        if (heute - (a.bis or a.von)).days > NAHER_TERMIN:
+            return None
+        return next((b for b in neue.auf_seite(a) if b.von.year == a.von.year), None)
 
-    def steht_noch_da(a: Festival) -> bool:
+    def heute_unter(a: Festival) -> Festival | None:
         w = _woche(a.von)
-        return (any(meint(a, b) for b in neue.verwandte(a)) or verlegt(a)
-                or any(meint(a, b) for land in {a.land, ""} for k in range(w - 3, w + 4)
-                       for b in nach_woche.get((land, k), ())))
+        return (next((b for b in neue.verwandte(a) if meint(a, b)), None) or verlegt(a)
+                or next((b for land in dict.fromkeys((a.land, "")) for k in range(w - 3, w + 4)
+                         for b in nach_woche.get((land, k), ()) if meint(a, b)), None))
 
-    return steht_noch_da
+    return heute_unter
 
 
 class _Verzeichnis:
@@ -231,6 +239,34 @@ def _dieselbe_ausgabe(a: Festival, b: Festival) -> bool:
     return (am_ort and not anderes_land(a.land, b.land)
             and (gleichnamig or namen_verwandt(a.name, b.name)
                  or dieselbe_veranstaltung(a.name, b.name, a.stadt)))
+
+
+def _bewahren(neu: Festival, alt: Festival) -> None:
+    """Einer vergangenen Ausgabe zurückgeben, was sie bis eben noch hatte.
+
+    Im Januar lassen die Verzeichnisse das alte Jahr fallen, jedes zu seiner
+    Zeit. Nachgerechnet für den 4. Januar 2027: Von 5.917 vergangenen Ausgaben
+    hätten 667 ihr ganzes Lineup verloren, 588 den Preis, zusammen mehr als die
+    Hälfte aller Auftritte — obwohl das Fest noch dastand, nur eben aus einer
+    Quelle weniger.
+
+    Ergänzt wird, was fehlt. Das Lineup auch dann, wenn es nur kürzer wurde,
+    aber nur, wenn eine Quelle wegfiel: Kürzen es dieselben, haben sie es
+    berichtigt. Mit den Angaben kommt der Verweis auf die Quelle zurück. Ohne
+    ihn wüsste niemand, was zu gehen hat, wenn sie einmal abgeschaltet wird.
+    """
+    weg = alt.quellen.keys() - neu.quellen.keys()
+    if weg or not neu.bands:
+        da = {*neu.bands, *map(band_key, neu.bands.values())}
+        neu.bands.update((k, b) for b in alt.lineup if (k := band_key(b)) not in da)
+    if weg:
+        neu.abgesagt = neu.abgesagt or alt.abgesagt
+    neu.quellen.update((q, url) for q, url in alt.quellen.items() if q in weg)
+    for feld in ("preis", "besucher", "hinweis"):
+        setattr(neu, feld, getattr(neu, feld) or getattr(alt, feld))
+    if neu.lat is None and (not neu.stadt or derselbe_ort(neu, alt)):
+        neu.lat, neu.lon = alt.lat, alt.lon
+    _ergaenzen(neu, alt)
 
 
 def _bereinigt(a: Festival) -> Festival:

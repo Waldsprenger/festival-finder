@@ -9,6 +9,7 @@ Vergleich mit dem letzten Lauf darf das nicht für eine Störung halten.
 import json
 import os
 import time
+from argparse import Namespace
 from datetime import date, datetime, timedelta
 
 import pytest
@@ -181,6 +182,113 @@ class TestZurueckgehalten:
                                         "Festivals gesamt: 20 statt 40"]
         assert projekt.json("quellen_stand.json") == massstab
         assert len(projekt.bestand()) == 40
+
+
+class Behaelt(Erfunden):
+    """Führt auch, was vorbei ist, wie wannafest."""
+
+    def adressen(self, netz, seit):
+        return [f"https://{self.name}.test/{k}" for k in self.termine]
+
+
+class TestVergangenesBehaeltSeineAngaben:
+    """Am 4. Januar 2027 hätten die vergangenen Ausgaben mehr als die Hälfte
+    ihrer Auftritte verloren: Das Fest stand noch da, aber nur aus der einen
+    Quelle, die das alte Jahr weiterführt, und das Lineup kannte die andere."""
+
+    TAGE = {"alt": date(2026, 11, 7), "neu": date(2027, 7, 3)}
+
+    def eintrag(self, projekt, name):
+        return next(d for d in projekt.json("festivals.json") if d["name"] == name)
+
+    def test_was_nur_die_andere_wusste_bleibt(self, projekt):
+        quellen = [Erfunden("festivalsunited", self.TAGE, lineup=["Motörhead", "Band Y"],
+                            preis="ab EUR 40,00", besucher="5000", abgesagt=True),
+                   Behaelt("wannafest", self.TAGE, lineup=["Band Z", "Motorhead"])]
+        projekt.lauf(DEZEMBER, quellen)
+        for tag in (date(2027, 1, 4), date(2027, 1, 11)):
+            projekt.lauf(tag, quellen)
+            alt = self.eintrag(projekt, "Fest alt")
+            assert set(alt["sources"]) == {"festivalsunited", "wannafest"}
+            assert (alt["price"], alt["visitors"], alt["cancelled"]) == ("ab EUR 40,00", "5000", True)
+            assert len(alt["lineup"]) == 3 and {"Band Y", "Band Z"} < set(alt["lineup"])
+
+    def test_kommendes_bekommt_nichts_aus_dem_alten_bestand(self, projekt):
+        zuerst = Erfunden("festivalsunited", {**self.TAGE, "mehr": date(2027, 8, 7)},
+                          lineup=["Band X"])
+        quellen = [zuerst, Behaelt("wannafest", self.TAGE, lineup=["Band Z"])]
+        projekt.lauf(DEZEMBER, quellen)
+        del zuerst.termine["neu"]
+        projekt.lauf(date(2027, 1, 4), quellen, weg=["https://festivalsunited.test/neu"])
+        neu = self.eintrag(projekt, "Fest neu")
+        assert neu["lineup"] == ["Band Z"] and set(neu["sources"]) == {"wannafest"}
+
+    def test_wer_sein_lineup_berichtigt_bekommt_recht(self, projekt):
+        """Räumt dieselbe Quelle es dagegen ganz ab, bleibt das letzte stehen."""
+        quelle = Behaelt("wannafest", self.TAGE, lineup=["Band X", "Band Y"])
+        projekt.lauf(DEZEMBER, [quelle])
+        for tag, lineup, erwartet in ((date(2027, 1, 4), ["Band X"], ["Band X"]),
+                                      (date(2027, 1, 11), [], ["Band X"])):
+            quelle.angaben["lineup"] = lineup
+            projekt.lauf(tag, [quelle])
+            assert self.eintrag(projekt, "Fest alt")["lineup"] == erwartet
+
+
+class TestEineQuelleWirdAbgeschaltet:
+    """„Auf eine kurze Nachricht hin werden die Daten entfernt" steht in jeder
+    Anfrage an einen Betreiber. Vorher gingen nach dem Abschalten nur die
+    Festivals, die sonst niemand kannte: Preis, Bands und Besucherzahl der
+    gemeinsamen blieben eine Woche stehen, ohne Nennung der Quelle, und ihr
+    erster Preis auf Dauer als „zum Start"."""
+
+    IHRES = ("Band X", "40,00", "5000", "festivalalarm", "nurdort")
+
+    def vorher(self, projekt):
+        beide = {"gemeinsam": date(2027, 7, 3), "vorbei": date(2026, 11, 7)}
+        weg = Behaelt("festivalalarm", {**beide, "nurdort": date(2027, 8, 1),
+                                        "dortgewesen": date(2026, 10, 3)},
+                      lineup=["Band X"], preis="ab EUR 40,00", besucher="5000")
+        bleibt = Behaelt("wannafest", {**beide, "nurhier": date(2027, 8, 20)},
+                         lineup=["Band Y"], preis="ab EUR 45,00")
+        projekt.lauf(DEZEMBER, [weg, bleibt])
+        assert all(x in self.dateien(projekt) for x in self.IHRES)
+        weg.ruht = "Der Betreiber möchte es nicht"
+        return [weg, bleibt]
+
+    def dateien(self, projekt) -> str:
+        return "".join((projekt.ordner / name).read_text(encoding="utf-8") for name in (
+            "festivals.json", "preis_verlauf.json", "bestand_verlauf.json", "datenstand.json"))
+
+    def pruefen(self, projekt):
+        assert projekt.bestand() == {"Fest gemeinsam", "Fest vorbei", "Fest nurhier"}
+        assert not [x for x in self.IHRES if x in self.dateien(projekt)]
+        for d in projekt.json("festivals.json"):
+            assert (d["lineup"], d["price"], d["price_start"]) == (["Band Y"], "ab EUR 45,00", "")
+
+    def test_schon_der_push_nimmt_alles_heraus(self, projekt):
+        self.vorher(projekt)
+        assert cli.befehl_abgeschaltete(Namespace(since=2026)) == 0
+        self.pruefen(projekt)
+        verlauf = projekt.json("bestand_verlauf.json")["feste"]
+        assert {e["seit"] for e in verlauf.values()} == {"2026-12-28"}, "nichts gilt als neu"
+
+    def test_der_montagslauf_ebenso(self, projekt):
+        projekt.lauf(date(2027, 1, 4), self.vorher(projekt))
+        self.pruefen(projekt)
+
+    def test_fehlt_ein_stand_bleibt_der_bestand_wie_er_ist(self, projekt):
+        """Sonst verschwände mit dem Stand von wannafest auch alles von dort."""
+        self.vorher(projekt)
+        (projekt.ordner / "schnappschuss" / "wannafest.json.gz").unlink()
+        vorher = self.dateien(projekt)
+        assert cli.befehl_abgeschaltete(Namespace(since=2026)) == 1
+        assert self.dateien(projekt) == vorher
+
+    def test_ohne_abgeschaltete_quelle_geschieht_nichts(self, projekt):
+        projekt.lauf(DEZEMBER, [Behaelt("wannafest", {"a": date(2027, 7, 3)})])
+        vorher = self.dateien(projekt)
+        assert cli.befehl_abgeschaltete(Namespace(since=2026)) == 0
+        assert self.dateien(projekt) == vorher
 
 
 class TestGespeicherteSeiten:

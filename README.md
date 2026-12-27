@@ -194,11 +194,12 @@ seiner Agenda).
 
 Eine Quelle kann **ruhen**: `ruht` in ihrer Datei nennt den Grund, der Lauf
 fragt sie nicht mehr, zählt ihre Null nicht als Einbruch und vermerkt sie in
-Bericht und Chronik unter `ruhend`. Ihre Daten gehen mit, auch die alten:
-Vergangene Ausgaben, an denen sie beteiligt war, behält der Bestand nicht, ihr
-letzter Stand reist nicht im Gedächtnis des Laufs mit, und schon der nächste
-Bau der Seite lässt weg, was nur sie kannte — auch wenn er, wie nach einem
-Push, aus einem Bestand von vor dem Abschalten baut. Ihre gespeicherten Seiten
+Bericht und Chronik unter `ruhend`. Ihre Daten gehen mit, auch die alten, und
+zwar schon mit dem nächsten Push: Er führt den Bestand aus den Ständen der
+übrigen Quellen neu zusammen, ohne eine Anfrage („Wenn ein Betreiber Nein
+sagt"). Vergangene Ausgaben, an denen sie beteiligt war, behält der Bestand
+nicht, wenn keine andere sie mehr führt, und ihr letzter Stand reist nicht im
+Gedächtnis des Laufs mit. Ihre gespeicherten Seiten
 löscht der nächste Lauf sofort, auch Listen und Sitemaps: Im Kopf jeder Datei
 steht, von welchem Rechner sie kommt. (Bei Dateien von vor dem 28. Dezember 2026
 fehlt das; sie gehen mit dem Aufräumen, spätestens nach sechs Wochen.) In Fußnote
@@ -933,6 +934,13 @@ gestanden, und eine echte Störung wäre dahinter nicht zu sehen gewesen.
   genau, dasselbe Land und ein gleicher oder verwandter Name, bei verwandtem
   Namen auch derselbe Ort. Zwei Stadtfeste am selben Wochenende sind zwei
   Feste.
+* **Nichts geht verloren.** Im Januar führt von drei Verzeichnissen oft nur
+  noch eines das alte Jahr. Das Fest steht dann noch da, aber Lineup und Preis
+  kannte ein anderes. Nachgerechnet für den 4. Januar 2027 hätten 5.917
+  vergangene Ausgaben 29.000 ihrer 52.000 Auftritte verloren. Was dem neuen
+  Eintrag fehlt, bekommt er deshalb aus dem alten zurück, mit dem Verweis auf
+  die Quelle. Kürzen dieselben Quellen ihr Lineup, haben sie es berichtigt, und
+  das kürzere gilt.
 * **Nichts von ruhenden Quellen.** War an einem Eintrag eine Quelle beteiligt,
   die ruht oder entfernt ist, bleibt er nicht. Welche Angaben von ihr stammen,
   weiß der Bestand nicht mehr, und ruht eine Quelle, sollen ihre Daten gehen,
@@ -1834,7 +1842,7 @@ einmal falsch in den Daten:
 | `tests/seite/test_aufbau.py` | Kette, Felder, Sortierung, Karte, Module, Faltung |
 | `tests/seite/test_rechtstexte.py` | Datenschutz, Fußnote und Impressum gegen das, was die Seite wirklich tut: Daten und Quellen, fremde Server und was an sie geht, was auf dem Gerät bleibt, wer sie ausliefert |
 | `tests/test_sammeln.py` | der Ablauf des Laufs: alle Quellen zugleich, Parsefehler, Schweigen, Zwischenspeicher, letzter guter Stand, Takt, Jahreswechsel, Antworten ohne Inhalt |
-| `tests/test_sammelbefehl.py` | der Sammelbefehl als Ganzes mit erfundenen Quellen: vom Dezember in den Januar, zurückgehaltener Bestand, Bericht |
+| `tests/test_sammelbefehl.py` | der Sammelbefehl als Ganzes mit erfundenen Quellen: vom Dezember in den Januar, eine Quelle wird abgeschaltet, zurückgehaltener Bestand, Bericht |
 | `tests/test_pruefung.py` | Selbstprüfung, Einbruchsmeldung, langsamer Schwund, Schranke vor dem Veröffentlichen |
 | `tests/test_sperrliste.py` | gesperrte Links und Festivals, und dass ein Tippfehler in der Liste keine Sperre aufhebt |
 | `tests/test_werkzeug.py` | Preisgeschichte und der Stand je Quelle |
@@ -1896,6 +1904,30 @@ Besucherzahl mit 66 Stellen, „Pop Punk" als Preis, eine doppelte Nachtwacht.
 Was die Prüfung an kommenden Festivals findet, steht als Warnung im Bericht und
 damit im Issue; bis Weihnachten 2026 stand es nur im Protokoll, und das liest
 niemand.
+
+### Wenn ein Betreiber Nein sagt
+
+Eine kurze Nachricht genügt, ohne Begründung; so steht es in den Anfragen.
+
+1. In der Datei der Quelle unter `festivalfinder/quellen/` `ruht = "…"` setzen,
+   mit Grund und Datum.
+2. Ihren Namen aus Fußnote und Impressum nehmen. Bis dahin schlagen die Tests an.
+3. Ihre Beispielseiten in `tests/seiten/` durch selbst geschriebene ersetzen.
+   Auch daran erinnert der Testlauf.
+4. Committen und pushen. Nach etwa zwei Minuten ist die Seite ohne ihre Daten:
+   Festivals, die nur sie kannte, sind fort, und in gemeinsamen Einträgen
+   stehen Preis, Bands, Besucherzahl und offizielle Adresse nur noch, wenn eine
+   andere Quelle sie nennt (Schritt „Abgeschaltete Quellen"). Fehlt dafür der
+   Stand einer anderen Quelle, bleiben von gemeinsamen Einträgen bis Montag nur
+   Name, Tag und Ort, und der Lauf meldet es.
+5. Den nächsten Montagslauf abwarten. Er löscht, was nie öffentlich war: ihren
+   letzten Stand, ihre gespeicherten Seiten und ihre Angaben im Preis- und
+   Neuheitenverlauf.
+6. Dem Betreiber antworten, was geschehen ist und was bleibt.
+
+Es bleiben die Zahl der Funde je Monat in `data/chronik.jsonl` und, in älteren
+Fassungen des Projekts, ihre Beispielseiten. Soll auch das weg, hilft nur, was
+unter „Am 24. Dezember 2026: das Projekt neu angelegt" steht.
 
 ### Die Prüfstelle für alle Quellen
 

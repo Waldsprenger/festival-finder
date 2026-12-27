@@ -192,7 +192,8 @@ class TestEineZeileKostetNurSichSelbst:
 
     def bestand(self, anzahl):
         return [Festival(name=f"Fest {n}", jahr="2027", stadt="Kiel", land="DE",
-                         von=date(2027, 7, 1), bis=date(2027, 7, 3), quellen={"q": "u"},
+                         von=date(2027, 7, 1), bis=date(2027, 7, 3),
+                         quellen={"q": f"https://q.test/{n}"},
                          lat=54.3, lon=10.1, bands={"ghost": "Ghost"}) for n in range(anzahl)]
 
     def test_das_eine_fehlt_und_die_uebrigen_bleiben(self, eigene_ordner):

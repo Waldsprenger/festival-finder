@@ -42,6 +42,9 @@ GEDULD_TAGE = 60
 #   stand   wann das Festival zuletzt gesehen wurde - daran misst sich die
 #           Geduld weiter unten, nicht an der letzten Preisänderung
 #   quelle  wer den Preis nennt; fehlt, wo es sich nicht sagen lässt
+#: Der erste Lauf, der die Quelle mitschreibt. Von wem ein älterer erster Preis
+#: kam, verrät höchstens seine Schreibweise
+MIT_QUELLE_SEIT = "2026-12-28"
 
 
 def _quelle(f: Festival, preise: dict[tuple[str, str], str]) -> str:
@@ -75,6 +78,22 @@ def _neu_ansetzen(alt: dict, preis: str, quelle: str) -> bool:
         return True
     jetzt = einstieg(preis)
     return bool(jetzt) and not vergleichbar(einstieg(alt["erst"]), jetzt)
+
+
+def vergessen(gemeinsam: set[str], aktiv: set[str]) -> int:
+    """Nach dem Abschalten einer Quelle: jeder Eintrag, dessen erster Preis von
+    ihr stammen kann, geht. Gibt zurück, wie viele.
+
+    Es bleibt, wessen Preis von einer laufenden Quelle kommt. In `gemeinsam`
+    stehen die Kennungen, an denen die abgeschaltete beteiligt war; dort reicht
+    das nur, wenn auch der erste Preis nach `MIT_QUELLE_SEIT` gesehen wurde.
+    """
+    verlauf = lies_json(DATEI, {}) or {}
+    bleibt = {k: e for k, e in verlauf.items() if e.get("quelle") in aktiv
+              and (k not in gemeinsam or e.get("seit", "") >= MIT_QUELLE_SEIT)}
+    if len(bleibt) < len(verlauf):
+        schreib_json(DATEI, bleibt)
+    return len(verlauf) - len(bleibt)
 
 
 def verfolgen(festivals: list[Festival], heute: str | None = None,

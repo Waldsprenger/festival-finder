@@ -41,6 +41,7 @@ from datetime import date
 from ..kern.festival import Festival, aus_bestand
 from ..kern.text import Kuerzel, band_key, bandname
 from ..kern.zeit import tage_her
+from ..netz import haus
 from ..pfade import DATA, lies_json, schreib_json
 
 #: Seit wann wir welches Festival und welche Band kennen
@@ -113,6 +114,39 @@ def verfolgen(festivals: list[Festival], heute: str | None = None) -> dict[str, 
     schreib_json(DATEI, {"beginn": beginn, "stand": heute, "feste": feste},
                  kompakt=True)
     return {"festivals": neue_feste, "bands": neue_bands, "bekannt": len(feste)}
+
+
+def vergessen(festivals: list[Festival], haeuser: set[str]) -> int:
+    """Nach dem Abschalten einer Quelle: was nur von ihr stammen kann, geht.
+    Gibt zurück, an wie vielen Festivals sie beteiligt war.
+
+    Zu erkennen ist sie am Rechner ihrer Seiten (`haeuser`). Ein Fest, das sonst
+    niemand führt, fällt heraus, ebenso eines ganz ohne Seiten. Den übrigen
+    bleiben die Bands, die auch heute im Lineup stehen: `festivals` ist schon
+    ohne die Quelle zusammengeführt.
+    """
+    zustand = lesen()
+    spielt: dict[str, set[str]] = {}
+    for f in festivals:
+        for url in f.quellen.values():
+            spielt.setdefault(url, set()).update(k for b in f.lineup for k in _schluessel(b))
+    bleibt = {}
+    beteiligt = 0
+    for kennung, e in _mit_seiten(zustand["feste"]).items():
+        seiten = [url for url in e["seiten"] if haus(url) not in haeuser]
+        if seiten and len(seiten) == len(e["seiten"]):
+            bleibt[kennung] = e
+            continue
+        beteiligt += 1
+        if seiten:
+            noch = set().union(*(spielt.get(url, ()) for url in seiten))
+            bleibt[kennung] = {
+                "seit": e.get("seit", ""), "stand": e.get("stand", ""), "seiten": seiten,
+                "bands": {b: tag for b, tag in (e.get("bands") or {}).items()
+                          if _schluessel(b) & noch}}
+    if beteiligt:
+        schreib_json(DATEI, {**zustand, "feste": bleibt}, kompakt=True)
+    return beteiligt
 
 
 def _mit_seiten(feste: dict[str, dict]) -> dict[str, dict]:

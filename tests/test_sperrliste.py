@@ -206,6 +206,7 @@ class TestImLauf:
         monkeypatch.setattr(sammeln, "funde_sammeln", lambda *a, **k: (
             funde, sammeln.Ergebnis(funde={"wannafest": 2}, frisch={"wannafest": 2})))
         monkeypatch.setattr(cli, "_netz", lambda args: SimpleNamespace(
+            haus_vergessen=lambda haeuser: 0,
             vergessen=lambda adressen: 0, fehlgeschlagen=[], verschwunden=[], meldungen=[],
             bestaetigt={}, unveraendert={}, ausgelassen={}, verboten={}))
 

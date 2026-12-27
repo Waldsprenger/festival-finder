@@ -31,11 +31,13 @@ from urllib.parse import urlparse
 from . import ausgabe, pruefung, sammeln, sperrliste
 from .bund import lauf, webseiten
 from .kern.festival import Festival, aus_bestand
+from .kern.zeit import tage_her
 from .netz import AUFHEBEN_TAGE, Abrufer, haus
 from .pfade import BASE, CACHE, DATA, lies_json, schreib_json, schreib_text
 from .quellen import alle
 from .werkzeug import (chronik, gazetteer, gedaechtnis, geokodieren, heimlauf, meldung,
                        neuheiten, preisverlauf, schnappschuss, schriften, weltkarte)
+from .werkzeug.schnappschuss import HOECHSTALTER_TAGE
 
 #: Wann der veröffentlichte Bestand gesammelt wurde und wann jede Quelle zuletzt
 #: geantwortet hat. Geschrieben nur zusammen mit `festivals.json`.
@@ -104,6 +106,90 @@ def _netz(args) -> Abrufer:
 # Sammeln
 # --------------------------------------------------------------------------
 
+def _bestand_aus(funde: list, bisher: list[dict], aktiv: set[str], heute: date,
+                 seit: int) -> tuple[list[Festival], dict]:
+    """Von den Funden zum Bestand, samt den vergangenen Ausgaben aus `bisher`.
+    Zurück kommt dazu die Statistik der Bandnamen."""
+    namen, bandstatistik, doppelt, kuerzel = lauf.vorbereiten(funde)
+    if doppelt:
+        print("  Kürzel als eigener Act im Programm, Alias bleibt aus: "
+              + ", ".join(x.upper() for x in doppelt))
+    festivals = lauf.zusammenfuehren(funde, namen, kuerzel)
+
+    # Vergangene Ausgaben bleiben 500 Tage, auch wenn keine Quelle sie mehr
+    # führt; was davor endete, fällt heraus. Einträge ohne Termin bleiben — das
+    # sind angekündigte Festivals —, es sei denn, ihr Name nennt ein
+    # vergangenes Jahr: Ohne Termin stünden sie in jeder Suche nach vorn.
+    grenze = lauf.untergrenze(heute, seit)
+    vorher = len(festivals)
+    festivals = [f for f in festivals
+                 if (not f.von or (f.bis or f.von) >= grenze)
+                 and not pruefung.gewesene_ausgabe(f, seit)]
+    if vorher != len(festivals):
+        print(f"  {vorher - len(festivals)} Einträge verworfen: vor dem "
+              f"{grenze:%d.%m.%Y} zu Ende oder Jahrgang im Namen vorbei")
+    if (behalten := lauf.vergangene_behalten(
+            festivals, [Festival.aus_json(d) for d in bisher], heute, grenze, aktiv)):
+        print(f"  {behalten} vergangene Ausgaben aus dem letzten Bestand behalten")
+    if (ersetzt := webseiten.waehlen(festivals, funde)):
+        print(f"  {ersetzt} offizielle Adressen mit altem Jahr durch bessere ersetzt")
+    # Sonst brächte jeder Montagslauf zurück, was jemand herausgenommen hat
+    return sperrliste.lesen().anwenden(festivals), bandstatistik
+
+
+def _verlaeufe(festivals: list[Festival], funde: list, bisher: list[dict],
+               aktiv: set[str]) -> tuple[dict, dict]:
+    """Preis- und Neuheitenverlauf fortschreiben.
+
+    War am letzten Bestand eine Quelle beteiligt, die nicht mehr läuft, geht
+    vorher, was von ihr stammen kann: Sonst stünde ihr Preis noch lange als
+    „zum Start" auf der Karte.
+    """
+    if (adressen := adressen_abgeschalteter(bisher, aktiv)):
+        preisverlauf.vergessen(
+            {f.kennung for f in aus_bestand(bisher) if not f.quellen.keys() <= aktiv}, aktiv)
+        neuheiten.vergessen(festivals, abgeschaltete_haeuser(adressen))
+    return preisverlauf.verfolgen(festivals, funde=funde), neuheiten.verfolgen(festivals)
+
+
+def befehl_abgeschaltete(args) -> int:
+    """Nach dem Abschalten einer Quelle gehen ihre Angaben mit dem nächsten Push.
+
+    Am gespeicherten Bestand ist nicht zu sehen, wer in einem gemeinsamen
+    Eintrag den Preis oder eine Band beigesteuert hat. Deshalb wird er aus den
+    letzten Ständen der übrigen Quellen neu zusammengeführt, ohne eine einzige
+    Anfrage. Ohne abgeschaltete Quelle im Bestand geschieht nichts.
+    """
+    bisher = lies_json(DATA / "festivals.json", []) or []
+    aktiv = {q.name for q in alle() if not q.ruht}
+    weg = {q for d in bisher for q in d.get("sources") or {}} - aktiv
+    if not weg:
+        print("Keine abgeschaltete Quelle im Bestand.")
+        return 0
+
+    heute = date.today()
+    funde = []
+    for q in alle():
+        if q.name in aktiv:
+            v = schnappschuss.vorrat(q.name)
+            funde += [f for f in v.funde if tage_her(v.gelesen.get(f.url, v.stand),
+                                                     heute.isoformat()) <= HOECHSTALTER_TAGE]
+    festivals, _ = _bestand_aus(funde, bisher, aktiv, heute, args.since)
+    if (grund := pruefung.schranke(festivals, bisher, aktiv=aktiv)):
+        # Ein Stand fehlt oder ist verdorben. Dann lässt `_festivals_lesen` in
+        # den gemeinsamen Einträgen alles weg, was von ihr stammen kann.
+        print(f"  ! Nicht neu zusammengeführt: {grund}", file=sys.stderr)
+        return 1
+    _verlaeufe(festivals, funde, bisher, aktiv)
+    ausgabe.dateien.bestand(festivals)
+    stand = lies_json(DATENSTAND, {}) or {}
+    schreib_json(DATENSTAND, {**stand, "festivals": len(festivals), "quellen": {
+        q: tag for q, tag in (stand.get("quellen") or {}).items() if q in aktiv}})
+    print(f"Ohne {', '.join(sorted(weg))} neu zusammengeführt: {len(festivals)} Festivals, "
+          f"vorher {len(bisher)}")
+    return 0
+
+
 def befehl_sammeln(args) -> int:
     netz = _netz(args)
     t0 = time.time()
@@ -116,27 +202,10 @@ def befehl_sammeln(args) -> int:
     je_quelle: dict[str, list] = {}
     for f in funde:
         je_quelle.setdefault(f.quelle, []).append(f)
-    namen, bandstatistik, doppelt, kuerzel = lauf.vorbereiten(funde)
-    if doppelt:
-        print("  Kürzel als eigener Act im Programm, Alias bleibt aus: "
-              + ", ".join(x.upper() for x in doppelt))
-    festivals = lauf.zusammenfuehren(funde, namen, kuerzel)
-
-    # Vergangene Ausgaben bleiben 500 Tage, auch wenn keine Quelle sie mehr
-    # führt; was davor endete, fällt heraus. Einträge ohne Termin bleiben — das
-    # sind angekündigte Festivals —, es sei denn, ihr Name nennt ein
-    # vergangenes Jahr: Ohne Termin stünden sie in jeder Suche nach vorn.
     heute = date.today()
-    grenze = lauf.untergrenze(heute, args.since)
-    vorher = len(festivals)
-    festivals = [f for f in festivals
-                 if (not f.von or (f.bis or f.von) >= grenze)
-                 and not pruefung.gewesene_ausgabe(f, args.since)]
-    if vorher != len(festivals):
-        print(f"  {vorher - len(festivals)} Einträge verworfen: vor dem "
-              f"{grenze:%d.%m.%Y} zu Ende oder Jahrgang im Namen vorbei")
     bisher = lies_json(DATA / "festivals.json", []) or []
     aktiv = {q.name for q in alle() if not q.ruht}
+    festivals, bandstatistik = _bestand_aus(funde, bisher, aktiv, heute, args.since)
     # Seiten von Quellen, die ruhen oder entfernt sind, bleiben nicht im
     # Zwischenspeicher, bis seine Frist sie erreicht: Ihre Daten sollen gehen,
     # auch ihre Übersichten, deren Adressen in keinem Festival stehen.
@@ -145,13 +214,6 @@ def befehl_sammeln(args) -> int:
         weg = netz.vergessen(adressen) + netz.haus_vergessen(abgeschaltete_haeuser(adressen))
         if weg:
             print(f"  {weg} gespeicherte Seiten abgeschalteter Quellen gelöscht")
-    if (behalten := lauf.vergangene_behalten(
-            festivals, [Festival.aus_json(d) for d in bisher], heute, grenze, aktiv)):
-        print(f"  {behalten} vergangene Ausgaben aus dem letzten Bestand behalten")
-    if (ersetzt := webseiten.waehlen(festivals, funde)):
-        print(f"  {ersetzt} offizielle Adressen mit altem Jahr durch bessere ersetzt")
-    # Sonst brächte jeder Montagslauf zurück, was jemand herausgenommen hat
-    festivals = sperrliste.lesen().anwenden(festivals)
 
     # Was vorbei ist, kommt teils aus älteren Beständen und wird nicht mehr
     # besser; gemeldet wird, was noch jemand sucht
@@ -169,8 +231,7 @@ def befehl_sammeln(args) -> int:
     if zurueck:
         print(f"  ! Zurückgehalten: {zurueck}", file=sys.stderr)
     else:
-        preise = preisverlauf.verfolgen(festivals, funde=funde)
-        neues = neuheiten.verfolgen(festivals)
+        preise, neues = _verlaeufe(festivals, funde, bisher, aktiv)
         ausgabe.dateien.bestand(festivals)
         schreib_json(DATENSTAND, {
             "stand": jetzt,
@@ -336,18 +397,24 @@ def befehl_heimlauf(args) -> int:
 def _festivals_lesen():
     """Den zuletzt gesammelten Bestand einlesen — für die Bauschritte allein.
 
-    Was nur Quellen kannten, die ruhen oder entfernt sind, bleibt draußen, und
-    Verweise auf sie fallen weg. Das greift, bis der nächste Lauf den Bestand
-    ohne sie neu zusammenführt: Ein Push baut aus dem Bestand des letzten
-    Laufs, und der stammt womöglich von vor dem Abschalten. Ebenso wirkt so eine
-    Sperre (sperrliste.py) gleich nach dem Eintragen.
+    Was nur Quellen kannten, die ruhen oder entfernt sind, bleibt draußen. War
+    eine an einem gemeinsamen Eintrag beteiligt, bleiben davon Name, Tag und Ort,
+    die auch die übrigen nennen; alles Weitere kann von ihr stammen. So weit
+    kommt es nur, wenn sich der Bestand nicht ohne sie neu zusammenführen ließ
+    (`befehl_abgeschaltete`). Ebenso wirkt so eine Sperre (sperrliste.py) gleich
+    nach dem Eintragen.
     """
     aktiv = {q.name for q in alle() if not q.ruht}
     festivals = []
     for f in aus_bestand(lies_json(DATA / "festivals.json", []) or []):
         if f.quellen and not f.quellen.keys() & aktiv:
             continue
-        f.quellen = {q: u for q, u in f.quellen.items() if q in aktiv}
+        if f.quellen.keys() - aktiv:
+            f.quellen = {q: u for q, u in f.quellen.items() if q in aktiv}
+            f.ort = f.plz = f.preis = f.preis_start = f.preis_start_seit = ""
+            f.webseite = f.genre = f.besucher = f.hinweis = ""
+            f.lat = f.lon = None
+            f.bands = {}
         festivals.append(f)
     webseiten.waehlen(festivals)
     return sperrliste.lesen().anwenden(festivals)
@@ -572,6 +639,7 @@ def befehl_orte(args) -> int:
 #: Jeder Lauf holte die Schrift sonst bei Google ab.
 ALLES = [
     ("Festivaldaten", befehl_sammeln),
+    ("Abgeschaltete Quellen", befehl_abgeschaltete),
     # Vor der Geokodierung: Was im Verzeichnis steht, fragt niemand bei Nominatim
     ("Ortsverzeichnis", befehl_verzeichnis),
     ("Ortskoordinaten", befehl_orte),
