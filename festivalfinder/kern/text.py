@@ -216,7 +216,8 @@ _FUELLWORT = re.compile(
     r"^(uvm\.?|u\.v\.m\.|und viele mehr|und weitere|and more|alle artists|t\.b\.a\.?|"
     r"tba!?|to be (?:announced|confirmed)|mehr|close|line ?-?up|weitere|"
     r"(?:special|secret|mystery|surprise) (?:act|guest)s?|surprise(?: set)?|"
-    r"open stage|programm \d{4}|support|n/a|popprijs|-{1,3})$",
+    r"open stage|programm \d{4}|(?:local )?support|(?:read|many) more|zum line-?up|"
+    r"tbd(?: soon)?|n/a|popprijs|-{1,3})$",
     re.I)
 
 #: „26. 7.2026" oder „04.07.2026 Auch der zweite Festivaltag"
