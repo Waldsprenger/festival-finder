@@ -203,6 +203,30 @@ class TestZweiVonDrei:
         assert v(fest(stadt="Viljandi", land="EE", lat=58.3629,
                       lon=26.5593))[:2] == (58.3632, 25.5916)
 
+    def test_die_spielstaette_schlaegt_den_blossen_ortsnamen(self):
+        """Das Gorge Amphitheatre steht bei George in Washington. Das kleine
+        George kennt kein Verzeichnis, nur eines in Iowa: Vier Festivals lagen
+        1.900 Kilometer daneben."""
+        gorge = dict(stadt="George", land="US", lat=47.0788, lon=-119.9967)
+        verortung = {"plz": [["51237", 43.34, -96.0, "US"]],
+                     "orte": [["George", 43.34, -96.0, "US"], ["Seattle", 47.6, -122.33, "US"]]}
+        v = Verorter([], {}, verortung, [], [])
+        assert v(fest(**gorge, quellen={"festivalabroad": "x"}))[:2] == (47.0788, -119.9967)
+        # Der Punkt von festivalsunited ist oft nur ein Ersatz, und eine
+        # Postleitzahl sagt mehr als ein Name
+        assert v(fest(**gorge, quellen={"festivalabroad": "x", "festivalsunited": "y"})
+                 )[:2] == (43.34, -96.0)
+        assert v(fest(**gorge, plz="51237", quellen={"festivalabroad": "x"}))[:2] == (43.34, -96.0)
+
+    def test_aber_nicht_mit_einem_zahlendreher(self):
+        """Rockaway Beach in Bognor Regis: Die Breite stimmt, der Länge fehlt
+        das Minus."""
+        verortung = {"plz": [], "orte": [["Bognor Regis", 50.7820, -0.6798, "GB"],
+                                         ["Dover", 51.12, 1.31, "GB"]]}
+        v = Verorter([], {}, verortung, [], [])
+        assert v(fest(stadt="Bognor Regis", land="GB", lat=50.7833, lon=0.6732,
+                      quellen={"festivalabroad": "x"}))[:2] == (50.7820, -0.6798)
+
     def test_der_vordere_teil_der_postleitzahl_zeugt_mit(self):
         """GeoNames kennt in Großbritannien nur „PO30". Das Isle of Wight
         Festival in Newport stand deshalb in Wales."""

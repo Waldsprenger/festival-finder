@@ -1139,6 +1139,13 @@ Festivals zurecht, darunter Jazzfest Gronau, Rock for People, Electric Picnic
 und Isle of Wight. Die Quellseite allein genügt nicht: Bei der Festung
 Königstein zeigt sie in den Taunus.
 
+Eine Ausnahme gilt für festivalabroad, denn dort steht der Punkt der Spielstätte.
+Fehlt die Postleitzahl und liegt der bloße Ortsname weit daneben, gilt er auch
+allein. Das Gorge Amphitheatre steht bei George in Washington; das Verzeichnis
+kennt nur ein George in Iowa, und vier Festivals lagen 1.900 Kilometer daneben.
+Rund 160 Festivals rückten so an ihren Ort. Stimmt eine der beiden Zahlen genau
+und die andere gar nicht, ist sie vertippt, und es bleibt beim Ortsnamen.
+
 **Das Land ist Bedingung, nicht Wunsch.** Beim Geokodieren stand es einmal nur
 im ersten von vier Versuchen; scheiterte der, suchte der zweite weltweit — und
 Nominatim antwortete willig. Buenos Aires lag danach in Spanien, Mumbai in
