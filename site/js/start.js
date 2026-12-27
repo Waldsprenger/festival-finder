@@ -198,6 +198,8 @@
       zeitZeigen();
     });
     el.addEventListener('blur', () => {
+      // Wer nur kurz in ein anderes Fenster wechselt, tippt danach weiter
+      if (document.activeElement === el) return;
       if (geaendert || el.validity.badInput) zeitRichten(el, name);
       geaendert = false;
     });

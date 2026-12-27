@@ -279,6 +279,7 @@ button.small { padding: .3rem .6rem; font-size: .8rem; }
 
 /* Ja oder Nein - gross genug, dass man am Telefon nicht danebentippt */
 .wahl { display: flex; gap: .6rem; margin: 0 0 1rem; }
+.hint + .wahl { margin-top: .8rem; }
 
 .wahl button {
   flex: 0 0 auto;
@@ -400,10 +401,8 @@ button.small { padding: .3rem .6rem; font-size: .8rem; }
 }
 
 /* Hierher springt der Fokus nach einer Antwort, damit Vorleseprogramme die
-   nächste Frage nennen. Einen Rahmen braucht nur, wer mit der Tastatur
-   unterwegs ist. */
-h2:focus:not(:focus-visible), .hint:focus:not(:focus-visible) { outline: none; }
-h2:focus-visible, .hint:focus-visible { outline: 2px solid var(--amber); outline-offset: 4px; }
+   nächste Frage nennen. Zu bedienen gibt es dort nichts, also kein Rahmen. */
+h2:focus, .nachfrage .hint:focus { outline: none; }
 
 /* Infofeld der Fragezeichen - auf Touchgeräten der einzige Weg zum Hilfetext */
 .help-box {

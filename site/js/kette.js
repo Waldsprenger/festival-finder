@@ -143,7 +143,7 @@
   function ansagen() {
     clearTimeout(ansageUhr);
     ansageUhr = setTimeout(() => {
-      const orte = $('s-ergebnis').hidden ? [sektion(state.offen).querySelector('[data-rest]')]
+      const orte = $('s-ergebnis').hidden ? [sektion(state.offen)?.querySelector('[data-rest]')]
         : [$('result-stat'), !$('ohne-treffer').hidden && $('ohne-treffer-grund')];
       const text = orte.filter(Boolean).map((el) => el.textContent).join(' ');
       if (angesagt !== null && text !== angesagt) $('ansage').textContent = text;
