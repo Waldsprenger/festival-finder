@@ -277,8 +277,9 @@ def test_den_abschnitt_den_die_fehlerzeile_nennt_gibt_es():
     assert "\n### Das Gedächtnis des Laufs\n" in README
 
 
-#: Fallen sie aus, gilt der Stand vom letzten Mal
-NEBENBEI = ("Ortsverzeichnis", "Ortskoordinaten", "Kartengrenzen", "Tabellen")
+#: Fallen sie aus, gilt der Stand vom letzten Mal. Aus dem Code gelesen, damit
+#: auch ein neuer Schritt hier geprüft wird.
+NEBENBEI = [name for name, _ in cli.ALLES if name not in cli.NOETIG]
 
 
 class TestAlles:
@@ -313,8 +314,10 @@ class TestAlles:
     def lies(ordner, datei: str) -> dict:
         return json.loads((ordner / datei).read_text(encoding="utf-8"))
 
-    def test_jeder_schritt_ist_noetig_oder_nebenbei(self):
-        assert {name for name, _ in cli.ALLES} == {*cli.NOETIG, *NEBENBEI}
+    def test_noetig_sind_nur_daten_und_seite(self):
+        assert set(cli.NOETIG) == {"Festivaldaten", "Webseite"}
+        assert set(cli.NOETIG) <= {name for name, _ in cli.ALLES}
+        assert {"Ortskoordinaten", "Kartengrenzen", "Tabellen"} <= set(NEBENBEI)
 
     @pytest.mark.parametrize("code", [0, 1], ids=["wirft", "gibt 1 zurueck"])
     @pytest.mark.parametrize("name", NEBENBEI)
