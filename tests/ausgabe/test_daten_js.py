@@ -146,8 +146,9 @@ class TestGemeinsameAuftritte:
     """„Cloudy b2b Ki/Ki" galt als eine Band: Wer Ki/Ki wählte, sah die Time Warp nicht."""
 
     def fest(self, name, *bands):
-        return Festival(name=name, jahr="2027", stadt="Mannheim", land="DE", quellen={"q": "u"},
+        return Festival(name=name, jahr="2027", stadt="Mannheim", land="DE",
                         von=date(2027, 4, 3), bis=date(2027, 4, 3),
+                        quellen={"wannafest": f"https://wannafest.com/{name}"},
                         bands={band_key(b): b for b in bands})
 
     def gebaut(self, ordner, *feste):
@@ -192,7 +193,8 @@ class TestEineZeileKostetNurSichSelbst:
 
     def bestand(self, anzahl):
         return [Festival(name=f"Fest {n}", jahr="2027", stadt="Kiel", land="DE",
-                         von=date(2027, 7, 1), bis=date(2027, 7, 3), quellen={"q": "u"},
+                         von=date(2027, 7, 1), bis=date(2027, 7, 3),
+                         quellen={"wannafest": f"https://wannafest.com/{n}"},
                          lat=54.3, lon=10.1, bands={"ghost": "Ghost"}) for n in range(anzahl)]
 
     def test_das_eine_fehlt_und_die_uebrigen_bleiben(self, eigene_ordner):
