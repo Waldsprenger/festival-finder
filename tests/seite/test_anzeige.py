@@ -73,6 +73,14 @@ class TestKarte:
         aufruf = re.search(r"KARTE\.setzePins\(.*?\n    \S", JS["js/liste.js"], re.S).group()
         assert "slice(" not in aufruf and "treffer.length" in aufruf
 
+    def test_vor_dem_sprung_zum_eintrag_sind_alle_hoehen_echt(self):
+        """Karten außerhalb des Bildes haben nur eine geschätzte Höhe. Unterwegs
+        schrumpften sie, und der Klick auf einen Punkt der Landkarte endete
+        2.000 Pixel hinter dem Eintrag."""
+        zeigen = re.search(r"function eintragZeigen\(.*?\n  \}", JS["js/liste.js"], re.S).group()
+        klasse = re.search(r"classList\.add\('(\w+)'\)", zeigen)
+        assert klasse and "content-visibility: visible" in regel(f".{klasse.group(1)} .fest")
+
 
 class TestSprachen:
     def test_die_fusszeile_steht_nirgends_nur_auf_deutsch(self):

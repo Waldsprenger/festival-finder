@@ -1142,9 +1142,10 @@ Bereich", wo über 2.700 passten, und der Rand blieb leer. Festivals mit derselb
 Koordinate sind ein Punkt mit ihrer Zahl, denn viele Quellen nennen nur die
 Stadt: In London lagen 45 Pins aufeinander, und nur einer war zu treffen. Ein
 Klick auf einen solchen Punkt zeigt sie unter der Karte zur Wahl, ein Klick auf
-einen einzelnen führt zum Eintrag in der Liste. Steht der hinter dem 300., kommt
-nur der Stapel um ihn dazu („Treffer 4.151 bis 4.192"). Die ganze Liste bis
-dorthin aufzuklappen dauert auf einem schwachen Telefon eine halbe Minute.
+einen einzelnen führt zum Eintrag in der Liste. Bis Weihnachten 2026 rollte die
+Seite dabei oft weit über ihn hinaus. Steht er hinter dem 300., kommt nur der
+Stapel um ihn dazu („Treffer 4.151 bis 4.192"). Die ganze Liste bis dorthin
+aufzuklappen dauert auf einem schwachen Telefon eine halbe Minute.
 
 Am Telefon rollt ein Finger die Seite, auch über der Landkarte; zwei Finger
 vergrößern und verschieben sie. Gewollt war das immer, aber bis Weihnachten 2026

@@ -45,6 +45,7 @@
     gezeigt = stapel();
     fern = null;
     $('festival-list').innerHTML = '';
+    $('festival-list').classList.remove('vermessen');
     nachlegen();
 
     // Alle Treffer, nicht nur die aufgeblätterten: Mit den ersten 300 wirkte
@@ -127,7 +128,12 @@
   /** Sorgt dafür, dass ein Eintrag gezeichnet ist — etwa nach einem Klick auf
       einen Kartenpin, dessen Eintrag noch im Nachschub steckt. Liegt er hinter
       der Höchstzahl, kommt nur der Stapel um ihn herum dazu: Die Liste bis zum
-      4.000. Eintrag aufzuklappen dauert auf einem Telefon viele Sekunden. */
+      4.000. Eintrag aufzuklappen dauert auf einem Telefon viele Sekunden.
+
+      Wer ihn holt, rollt gleich hin. Karten außerhalb des Bildes haben bis
+      dahin nur eine geschätzte Höhe (style.css) und schrumpften unterwegs: Ein
+      Klick auf den Punkt des 21. Treffers endete 2.000 Pixel dahinter. Deshalb
+      bekommen vorher alle ihre echte. */
   function eintragZeigen(eintragId) {
     const stelle = treffer.findIndex((s) => s.eintragId === eintragId);
     if (stelle >= 0 && !$(eintragId)) {
@@ -135,6 +141,7 @@
       else fern = Math.floor(stelle / stapel()) * stapel();
       nachlegen();
     }
+    $('festival-list').classList.add('vermessen');
     return $(eintragId);
   }
 

@@ -1021,9 +1021,12 @@ details.lineup .all button.band.on { color: var(--ok); font-weight: 700; }
   .genre-chip { font-size: .84rem; }
 }
 
-/* Lange Trefferlisten scrollen flüssiger, wenn der Browser Karten außerhalb
-   des Bildes überspringen darf. Die Platzhalterhöhe verhindert Springen. */
+/* Eine neue Trefferliste steht auf einem schwachen Telefon in der halben Zeit
+   da, wenn der Browser Karten außerhalb des Bildes überspringen darf. Er
+   rechnet dann mit einer geschätzten Höhe. Bevor die Seite zu einer Karte
+   springt, brauchen alle ihre echte (`eintragZeigen` in liste.js). */
 .fest {
   content-visibility: auto;
   contain-intrinsic-size: auto 320px;
 }
+.vermessen .fest { content-visibility: visible; }
