@@ -4,23 +4,29 @@ Die Quellen räumen ein Fest ab, sobald es vorbei ist, jede zu ihrer Zeit. Der
 Lauf übernimmt deshalb aus dem letzten Bestand, was vorbei ist und keine
 Quelle mehr führt. Dabei darf nichts doppelt dastehen und nichts von einer
 Quelle bleiben, die inzwischen ruht.
+
+Mit den vergangenen Ausgaben zur Hand ergänzt er danach, was einer Ankündigung
+ohne Termin fehlt.
 """
 
 from datetime import date
 
+import pytest
+
 from festivalfinder.bund.lauf import (AUFBEWAHREN_TAGE, untergrenze,
                                       vergangene_behalten)
-from festivalfinder.kern.festival import Festival
+from festivalfinder.kern.festival import Festival, aus_bestand
 
 HEUTE = date(2027, 1, 4)              # der erste Montagslauf 2027
 GRENZE = untergrenze(HEUTE, 2027)
 AKTIV = {"festivalticker", "festivalalarm"}
 
 
-def fest(name, von, bis=None, *, stadt="Kiel", land="DE", quellen=("festivalticker",)):
+def fest(name, von, bis=None, *, stadt="Kiel", land="DE", quellen=("festivalticker",),
+         seite="", **rest):
     return Festival(name=name, jahr=str(von.year), von=von, bis=bis or von,
                     stadt=stadt, land=land,
-                    quellen={q: f"https://{q}.example/{name}" for q in quellen})
+                    quellen={q: f"https://{q}.example/{seite or name}" for q in quellen}, **rest)
 
 
 def behalten(neu, alt):
@@ -107,6 +113,119 @@ class TestVergangeneBehalten:
         assert maerz.kennung != september.kennung
 
 
+    def test_jede_station_einer_tournee_bleibt(self):
+        """Das Irish Folk Festival spielt an zwei Dutzend Orten. Solange der Name
+        allein zählte, verdrängte die eine Station, die eine Quelle noch führte,
+        alle anderen."""
+        orte = ("Bonn", "Köln", "Jena", "Ulm")
+        alt = [fest("Irish Folk Festival", date(2026, 10, 9 + n), stadt=ort, seite=ort)
+               for n, ort in enumerate(orte)]
+        neu = [fest("Irish Folk Festival", date(2026, 10, 9), stadt="Bonn", seite="Bonn")]
+        n, festivals = behalten(neu, alt)
+        assert n == 3 and {f.stadt for f in festivals} == set(orte)
+
+    def test_ein_kleines_nachbarfest_verdraengt_kein_grosses(self):
+        alt = [fest("DAS FEST Karlsruhe", date(2026, 7, 23), date(2026, 7, 26),
+                    stadt="Karlsruhe")]
+        neu = [fest("Unifest Karlsruhe", date(2026, 7, 10), stadt="Karlsruhe")]
+        assert behalten(neu, alt)[0] == 1
+
+    @pytest.mark.parametrize("land", ["DE", ""])
+    def test_ein_berichtigtes_land_macht_kein_zweites_fest(self, land):
+        alt = [fest("Beispielfest", date(2026, 6, 12), stadt="Salzburg", land=land,
+                    quellen=("festivalalarm",))]
+        neu = [fest("Beispielfest", date(2026, 6, 12), stadt="Salzburg", land="AT")]
+        assert behalten(neu, alt)[0] == 0
+
+    def test_kurzfristig_verschoben_heisst_nicht_stattgefunden(self):
+        """Dieselbe Seite nennt in der Woche des Termins einen neuen im selben
+        Jahr: Der alte fand nie statt."""
+        alt = [fest("Beispielfest", date(2027, 1, 2))]
+        neu = [fest("Beispielfest", date(2027, 9, 18))]
+        n, [einzig] = behalten(neu, alt)
+        assert n == 0 and einzig.zusatz == ""
+
+    def test_dieselbe_seite_beschreibt_das_naechste_jahr(self):
+        """Die vergangene Ausgabe bleibt, auch wenn ihre Seite jetzt die von
+        2027 zeigt, mit Termin oder ohne."""
+        alt = [fest("Wacken Open Air", date(2026, 7, 29), stadt="Wacken", seite="wacken"),
+               fest("Rockharz", date(2026, 7, 1), stadt="Ballenstedt", seite="rockharz")]
+        neu = [fest("Wacken Open Air", date(2027, 7, 28), stadt="Wacken", seite="wacken"),
+               Festival(name="Rockharz", jahr="2027",
+                        quellen={"festivalticker": "https://festivalticker.example/rockharz"})]
+        n, festivals = behalten(neu, alt)
+        assert n == 2
+        assert sorted(f.jahr for f in festivals) == ["2026", "2026", "2027", "2027"]
+        assert len({f.kennung for f in festivals}) == 4
+
+    def test_das_zweite_wochenende_ersetzt_nicht_das_erste(self):
+        """In Bückeburg liegen beide eine Woche auseinander. Räumt die Quelle
+        das erste ab, ist das zweite kein Beleg dafür, dass es noch dasteht."""
+        alt = [fest("Spectaculum", date(2026, 7, 25), date(2026, 7, 26), seite="1"),
+               fest("Spectaculum", date(2026, 8, 1), date(2026, 8, 2), seite="2")]
+        neu = [fest("Spectaculum", date(2026, 8, 1), date(2026, 8, 2), seite="2")]
+        n, festivals = behalten(neu, alt)
+        assert n == 1 and [f.von.day for f in festivals] == [25, 1]
+
+    def test_ein_alter_hinweis_geht(self):
+        """364 vergangene Ausgaben standen mit Termin da und zugleich mit
+        „Termin offen", weil die Ankündigung des nächsten Jahres in ihnen
+        aufgegangen war."""
+        alt = [fest("Beispielfest", date(2026, 6, 12),
+                    hinweis="Termin offen; letzte gefundene Ausgabe 2026"),
+               fest("Anderes Fest", date(2026, 6, 13), hinweis="Ausverkauft")]
+        assert [f.hinweis for f in behalten([], alt)[1]] == ["", "Ausverkauft"]
+
+
+class TestAusFrueherenLernen:
+    """Einer Ankündigung ohne Termin fehlt meist noch mehr. Was sich von Jahr
+    zu Jahr kaum ändert, weiß die letzte Ausgabe."""
+
+    ALT = dict(stadt="Hockenheim", ort="Hockenheimring", plz="68766", genre="Pop",
+               webseite="https://gluecksgefuehle-festival.de")
+
+    def offen(self, name="Glücksgefühle Festival", **rest):
+        return Festival(name=name, quellen={"festivalalarm": "https://x.example/1"},
+                        **{"land": "DE", **rest})
+
+    def test_ort_adresse_und_genre(self):
+        alt = [fest("Glücksgefühle Festival", date(2025, 9, 11), stadt="Hockenheim",
+                    genre="Schlager"),
+               fest("Glücksgefühle Festival", date(2026, 9, 3), **self.ALT)]
+        _, festivals = behalten([self.offen(jahr="2027")], alt)
+        offen = festivals[-1]
+        assert {k: getattr(offen, k) for k in self.ALT} == self.ALT
+
+    def test_nichts_was_nur_fuer_damals_galt(self):
+        """Eine Suche nach vorn fände sonst, was vorbei ist."""
+        alt = fest("Glücksgefühle Festival", date(2026, 9, 3), **self.ALT, preis="VVK 99 €",
+                   besucher="200000", hinweis="Ausverkauft", bands={"ghost": "Ghost"},
+                   abgesagt=True)
+        offen = behalten([self.offen()], [alt])[1][-1]
+        assert offen.stadt == "Hockenheim"
+        assert (offen.von, offen.preis, offen.besucher, offen.hinweis, offen.lineup,
+                offen.abgesagt) == (None, "", "", "", [], False)
+
+    def test_was_die_ankuendigung_nennt_gilt(self):
+        """Zieht das Fest um, passt die alte Spielstätte nicht mehr."""
+        alt = [fest("Glücksgefühle Festival", date(2026, 9, 3), **self.ALT)]
+        offen = behalten([self.offen(stadt="Mannheim", genre="Schlager")], alt)[1][-1]
+        assert (offen.stadt, offen.ort, offen.plz, offen.genre) == (
+            "Mannheim", "", "", "Schlager")
+
+    def test_aus_mehreren_staedten_keine(self):
+        alt = [fest("Irish Folk Festival", date(2026, 10, 9), stadt="Bonn"),
+               fest("Irish Folk Festival", date(2026, 10, 10), stadt="Jena")]
+        assert behalten([self.offen("Irish Folk Festival")], alt)[1][-1].stadt == ""
+
+    def test_eine_kommende_ausgabe_verraet_nichts(self):
+        """Sie ist nicht dieselbe wie die ohne Termin, sonst stünden sie nicht
+        nebeneinander."""
+        neu = [fest("Glücksgefühle Festival", date(2027, 9, 2), **self.ALT),
+               self.offen(jahr="2028")]
+        assert behalten(neu, [])[1][-1].stadt == ""
+
+
 class TestRueckweg:
     def test_was_hinausging_kommt_genauso_zurueck(self):
         f = fest("Wacken Open Air", date(2026, 7, 29), date(2026, 8, 1), stadt="Wacken")
@@ -115,3 +234,12 @@ class TestRueckweg:
         zurueck = Festival.aus_json(f.als_json())
         assert zurueck.als_json() == f.als_json()
         assert zurueck.kennung == f.kennung
+
+    def test_die_zweite_ausgabe_behaelt_ihre_kennung(self):
+        """Ihr Zusatz steht nicht in der ausgelieferten Form. Ohne ihn zeigte
+        die Seite bei der zweiten die Neuigkeiten der ersten."""
+        _, hinaus = behalten([fest("Bo-Mit-Rock", date(2026, 9, 12), seite="2")],
+                             [fest("Bo-Mit-Rock", date(2026, 3, 7), seite="1")])
+        zurueck = aus_bestand([f.als_json() for f in hinaus])
+        assert [f.kennung for f in zurueck] == [f.kennung for f in hinaus]
+        assert len({f.kennung for f in zurueck}) == 2

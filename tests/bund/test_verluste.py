@@ -1,10 +1,12 @@
 """Beim Zusammenführen darf nichts verschwinden.
 
-Acht Stufen legen Funde zusammen. Jede davon kann zu viel zusammenlegen — dann
+Neun Stufen legen Funde zusammen. Jede davon kann zu viel zusammenlegen — dann
 fehlt ein Festival in der Liste, und niemand vermisst es, weil ja etwas
 Ähnliches dasteht. Die Gegenprobe ist einfach: Jede Quelladresse, die
 hineingeht, muss hinterher bei genau einem Festival stehen.
 """
+
+from datetime import date
 
 import pytest
 
@@ -22,7 +24,7 @@ def f(quelle, name, nr=0, *, von=None, bis=None, stadt="", land="DE", lineup=())
 def bund(funde):
     liste = list(funde)
     namen, _s, _d, kuerzel = vorbereiten(liste)
-    return zusammenfuehren(liste, namen, kuerzel)
+    return zusammenfuehren(liste, namen, kuerzel, date(2026, 1, 1))
 
 
 def adressen(festivals):

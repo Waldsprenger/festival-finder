@@ -6,10 +6,10 @@ warum die Regel so aussieht, wie sie aussieht.
 
 import pytest
 
-from festivalfinder.kern.text import (FESTIVAL_ALIAS, Kuerzel, band_key,
+from festivalfinder.kern.text import (FESTIVAL_ALIAS, Kuerzel, band_key, bandname,
                                       canonical_band, city_key, clean,
                                       festival_key, festival_name, fold,
-                                      genres_vereinen, plz_und_stadt,
+                                      genres_vereinen, jahr_im_namen, plz_und_stadt,
                                       besucherzahl, valid_band)
 
 
@@ -96,6 +96,14 @@ class TestEntschluesseln:
         im Lauf vom 4. Oktober 2026 diesen Zeichensalat, meist im Lineup."""
         assert clean(roh) == erwartet
 
+    @pytest.mark.parametrize("trenner", ["\xad", "&shy;"])
+    def test_das_weiche_trennzeichen_faellt_ersatzlos_weg(self, trenner):
+        """Fünfzehn Orchester standen so im Lineup, und die Suche nach
+        „Bundesjugendorchester" fand nichts."""
+        roh = trenner.join(("Bun", "des", "jugend", "or", "ches", "ter"))
+        assert clean(roh) == "Bundesjugendorchester"
+        assert fold(clean(roh)) == "bundesjugendorchester"
+
 
 class TestBandKey:
     def test_getrennt_und_zusammen_ist_dieselbe_band(self):
@@ -151,6 +159,14 @@ class TestFestivalName:
         assert not {ziel.casefold() for ziel in FESTIVAL_ALIAS.values()} & set(FESTIVAL_ALIAS)
 
 
+class TestJahrImNamen:
+    @pytest.mark.parametrize("name, jahr", [
+        ("NOS Alive 2026", "2026"), ("Total Music Meeting '91", ""), ("Festival 1000", ""),
+        ("Rückblick 2019–2021", "2021"), ("", "")])
+    def test_das_letzte_zaehlt(self, name, jahr):
+        assert jahr_im_namen(name) == jahr
+
+
 class TestCityKey:
     def test_postleitzahl_faellt_weg(self):
         assert city_key("55116 Mainz") == "mainz"
@@ -173,6 +189,31 @@ class TestValidBand:
     def test_echte_bandnamen(self, name):
         assert valid_band(name)
 
+    @pytest.mark.parametrize("name", [
+        "Wednesday", "Thursday", "Sun", "Wednesday 13", "Friday Night Posse", "Live",
+        "Surprise Chef", "Secret Chiefs 3", "The Secret Guest List", "Janine Freitag",
+        "Freitag der 13te", "Blauer Montag", "Uhrwerk", "12 Uhren", "More Than A Thousand",
+        "Siehe Oben"])
+    def test_bands_die_fast_wie_programm_klingen(self, name):
+        """Englische Wochentage sind deshalb nicht gesperrt."""
+        assert bandname(name) == name
+
+    @pytest.mark.parametrize("kein_name", [
+        "Freitag", "Freitag 23.", "Samstag – 01.08.2026", "Sonntag, 9. August",
+        "10.7.: 16 bis 24 Uhr Sonntag", "11.7.: 15 bis 22 Uhr", "ab 18 Uhr",
+        "To be announced", "TBA!", "Surprise", "Secret Act", "Special Guests",
+        "Open Stage", "Programm 2026", "uvm.", "siehe auch BaDaBoom"])
+    def test_was_der_zeitplan_ins_lineup_traegt(self, kein_name):
+        assert bandname(kein_name) == "" and not valid_band(kein_name)
+
+    @pytest.mark.parametrize("roh, name", [
+        ("Kinderband uvm", "Kinderband"), ("Kinderband u.v.m.", "Kinderband"),
+        ("19 Uhr Friffer Galore", "Friffer Galore"),
+        ("Marie Diot und weitere siehe auch BaDaBoom", "Marie Diot")])
+    def test_was_um_den_namen_herum_steht(self, roh, name):
+        """Die Band bleibt, nur der Zusatz fällt weg."""
+        assert bandname(roh) == name
+
     @pytest.mark.parametrize("kein_name", [
         "", "u.v.m.", "TBA", "line-up", "weitere", "-", "Popprijs",
         "26. 7.2026", "04.07.2026 Auch der zweite Festivaltag",
@@ -190,6 +231,13 @@ class TestCanonicalBand:
 
     def test_grossbuchstabe_am_anfang_schlaegt_kleinschreibung(self):
         assert canonical_band(["b.o.s.c.h.", "B.O.S.C.H."]) == "B.O.S.C.H."
+
+    def test_bei_gleichstand_zaehlt_nicht_die_reihenfolge(self):
+        """Sonst hieße die Band in jedem Lauf anders: Die Seiten kommen aus vier
+        Fäden zurück."""
+        for paar in (["dArtagnan", "Dartagnan"], ["Âme", "Ame"],
+                     ["Kochkraft Durch Kma", "Kochkraft durch KMA"]):
+            assert canonical_band(paar) == canonical_band(paar[::-1])
 
 
 class TestGenresVereinen:

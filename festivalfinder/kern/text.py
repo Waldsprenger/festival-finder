@@ -194,11 +194,6 @@ def jahr_im_namen(name: str) -> str:
     return max((m.group() for m in _JAHR.finditer(name)), default="")
 
 
-def eng(name: str) -> str:
-    """Festivalschlüssel ohne Leerzeichen."""
-    return festival_key(name).replace(" ", "")
-
-
 @lru_cache(maxsize=GEDAECHTNIS)
 def city_key(value: str) -> str:
     """Ortsschlüssel ohne Postleitzahl."""
