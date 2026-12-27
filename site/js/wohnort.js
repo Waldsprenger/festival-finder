@@ -315,8 +315,8 @@
 
   /* ---------------- Ortsnamen ----------------
      Einen Namen tragen oft viele Orte, und im Alltag schreibt kaum jemand den
-     ganzen: „Landau" heißt Landau in der Pfalz und ist zugleich ein Weiler in
-     Hessen, „Straßburg" liegt im Elsass und steht außerdem für ein Dorf im
+     ganzen: „Landau" ist meist Landau in der Pfalz, so heißt aber auch ein
+     kleiner Ort in Hessen, und „Straßburg" gibt es außer im Elsass auch im
      Odenwald. Deshalb gewinnt nicht der erste Treffer, sondern der höchste
      Wert:
 

@@ -106,7 +106,7 @@ Der Service Worker und die gebündelte Einzelseite lesen genau diese Liste.
 | `site/js/zustand.js` | was eingestellt ist, was daraus folgt, wie sortiert wird |
 | `site/js/wohnort.js` | von einer Eingabe aus jedem Land — Postleitzahl, Ort, Adresse — zu einem Punkt auf der Erde |
 | `site/js/karte.js` | die Landkarte auf Canvas: Umrisse, Bereich, Pins, Zoom |
-| `site/js/kette.js` | die sieben Schritte: aufklappen, zusammenklappen, weiterreichen |
+| `site/js/kette.js` | die sieben Schritte: aufklappen, zusammenklappen, weiterreichen, Fokus und Ansagen |
 | `site/js/auswahl.js` | Bandsuche und Genreauswahl |
 | `site/js/liste.js` | Treffer: Satz, Sortierung, Karten |
 | `site/js/wunsch.js` | gemerkte Suchen und was seit dem letzten Besuch dazukam |
@@ -1031,15 +1031,6 @@ billigsten Stufe zur teuersten:
    „Москва", „東京", „القاهرة") und 24.207 Orte der USA, Kanadas und
    Australiens mit ihrem Bundesstaat — es gibt 33 Springfields in den USA, und
    „Springfield, IL" meint keines in Missouri.
-
-Jeder Ort trägt seine Einwohnerzahl, und bei gleichem Namen gewinnt erst die
-genaue Schreibweise, dann die Größe. Ohne das fand „München" ein Dorf in
-Brandenburg und „Mailand" einen Weiler im Allgäu: Die mitgelieferte Liste
-führt Deutschland vollständig, und GeoNames nennt die Städte „Munich" und
-„Milan" — die deutschen Namen sind dort nur Zweitnamen. Die 2.376 Zweitnamen,
-die wie ein Ort der kleinen Liste lauten, liegen deshalb gleich in `geo.js`.
-Und „Åbo" ist Turku, nicht das „Abo" in Osttimor: Wer den Kringel schreibt,
-meint ihn auch.
 3. **Postleitzahlen nachgeladen** (`plz.js`, 2,2 MB übertragen): 117 Länder.
    GeoNames führt 1,08 Millionen Codes, Portugal jede Straße, Singapur jedes
    Haus; für einen Umkreis in Kilometern genügt das Viertel. Jedes Land wird
@@ -1048,15 +1039,51 @@ meint ihn auch.
    319.000 Einträge bleiben. Höchstens zwei Stellen dürfen dabei wegfallen;
    sonst läge Monaco ganz auf dem leeren Präfix, und jede fünfstellige Zahl
    der Welt wäre eine Postleitzahl in Monaco.
-4. **Nominatim** — erst wenn nichts davon passt, mit der ganzen Eingabe.
+4. **OpenStreetMap** (Nominatim), aber nur auf Knopfdruck: Steht der Ort in
+   keinem der drei Verzeichnisse, sagt die Seite das und bietet an, dort zu
+   suchen. Erst der Klick schickt die Eingabe hin. In der Einzelseite ist diese
+   Anfrage gesperrt, dort fehlt der Knopf.
 5. Bleibt auch das ohne Treffer, sagt die Seite das — statt still den falschen
    Ort zu nehmen.
 
-Welches Land gemeint ist, wenn es einen Code mehrfach gibt („2000" ist
-Unterzögersdorf, Sydney, Antwerpen, Kopenhagen-Frederiksberg …): ein genannter
-Ort in der Nähe, ein genanntes Land oder Bundesstaat, sonst die Sprache und
-Region des Browsers — wer mit „en-AU" surft, landet in Sydney —, zuletzt
-DE/AT/CH. Die übrigen Länder nennt die Seite dazu. Bis Oktober 2026 kannte sie
+**Welcher Ort gemeint ist.** Viele Namen gibt es mehrfach, und kaum jemand
+schreibt den ganzen: „Landau" ist meist Landau in der Pfalz, so heißt aber auch
+ein kleiner Ort in Hessen. Dazu führt die mitgelieferte Liste Deutschland
+vollständig, während GeoNames die großen Städte „Munich" und „Milan" nennt:
+„München" ist dort auch ein Dorf in Brandenburg, „Mailand" ein Weiler im
+Allgäu. Bis Dezember 2026 gewann der Ort, der genau so heißt. Von 305
+Kurzformen, mit denen man im Alltag Orte ab 5.000 Einwohnern in DE/AT/CH nennt,
+landeten 166 am falschen Ort, 91 davon ohne jeden Hinweis.
+
+Jetzt bekommt jeder Ort, der passen kann, eine Wertung: seine Einwohnerzahl,
+mal dem Land, mal der Art des Namens, mal der Schreibweise. Das eigene Land
+zählt zehnfach. Ein Zweitname zählt halb, die übliche Kurzform einer Stadt voll
+(„Marburg" für Marburg an der Lahn). Stimmen auch die Akzente, zählt das
+zwanzigfach: „Åbo" ist Turku und nicht das „Abo" in Osttimor. „St." passt auf
+Sankt und auf Saint, und „Hansestadt" oder „Ostseebad" darf fehlen. Falsch sind
+damit noch 5 der 305, und keiner mehr still. Die 2.376 Zweitnamen, die wie ein
+Ort der kleinen Liste lauten, liegen gleich in `geo.js`, damit „Mailand" nichts
+nachlädt.
+
+Ist es knapp, bleibt der Schritt offen: Der wahrscheinlichste Ort gilt schon,
+und darunter stehen bis zu vier andere als Knöpfe, kleine mit einer Stadt in
+der Nähe („Bernau (DE), nahe Freiburg"). Früher stand der Hinweis auf
+gleichnamige Orte in einem Schritt, der im selben Moment zuklappte.
+
+Kommt ein Verzeichnis nicht an, sagt die Seite auch das und lädt es beim
+nächsten Versuch neu. Früher hieß es dann bis zum Neuladen der Seite „nicht
+gefunden", und die Eingabe ging an Nominatim. Jede Suche hat außerdem eine
+Nummer: `orte.js` lädt unterwegs mehrere Sekunden, und wer inzwischen einen
+anderen Ort sucht oder ohne Wohnort weitergeht, bekommt den ersten nicht mehr
+nachträglich gesetzt.
+
+**Welches Land gemeint ist,** wenn es eine Postleitzahl mehrfach gibt („2000"
+ist Unterzögersdorf, Sydney, Antwerpen, Kopenhagen-Frederiksberg …),
+entscheidet ein genannter Ort in der Nähe, ein genanntes Land, ein Bundesstaat
+oder Kanton („9000 SG"), sonst die Sprache und Region des Browsers — wer mit
+„en-AU" surft, landet in Sydney —, zuletzt DE/AT/CH und dann das Land mit den
+meisten Festivals. Die übrigen Länder stehen als Knöpfe darunter. Bis Oktober
+2026 kannte die Seite
 außerhalb Europas fast nur Ortsnamen ab 15.000 Einwohnern: Von 49 Eingaben aus
 aller Welt löste sie 11 selbst auf, und drei landeten falsch — „1600
 Pennsylvania Ave …, Washington" in Wien, „1012 AB Amsterdam" in Lausanne,
@@ -1066,6 +1093,23 @@ Größe und Zeitraum, jeweils mit Schalter „auch ohne Angabe zeigen", und eine
 für abgesagte Festivals. Die Karte ist ein Canvas aus mitgelieferten
 Vektorgrenzen — keine Kartenkacheln, also erfährt kein fremder Server, wo
 jemand sucht.
+
+**Der Zeitraum** zeigt, was in ihn hineinreicht, also auch ein Festival, das
+schon am Tag davor begonnen hat. Beim Tippen lässt die Seite das Feld in Ruhe:
+Nach der ersten Ziffer des Jahres meldet der Browser den 08.08.0002, und bis
+Dezember 2026 machte die Seite daraus sofort einen gültigen Zeitraum. Wer „bis
+08.08.2027" tippte, stand vor einem leeren Feld, und der Beginn war auf den
+August 2025 gesprungen. Gerichtet wird jetzt erst, wenn man das Feld verlässt:
+Aus dem Jahr 27 wird 2027, ein halbes Datum weicht dem vorigen, und liegt das
+Ende vor dem Beginn, rückt der Beginn mit. Was gerichtet wurde, steht darunter.
+
+**Kilometer und Preis** sind Textfelder mit eigenem Zahlenleser: „1.000",
+„1 000" und „1'000" sind tausend, auch „99,90", „1,000.50" und „150 €" versteht
+er. Genau drei Ziffern hinter einem einzelnen Trennzeichen sind Tausender. Das
+Zahlenfeld des Browsers las „1.000" als 1. Was sich nicht lesen lässt, etwa
+„-5", ist keine Grenze, und das steht dann darunter. Ohne Wohnort lässt sich
+die Frage nach der Entfernung nicht mit „Ja" beantworten; bringt eine gemerkte
+Suche eine Grenze mit, steht dabei, dass sie erst mit Wohnort gilt.
 
 **Die Größe** beantwortet „gemütlich oder riesig" in drei Stufen: klein bis
 5.000 Besucher, mittel bis 20.000, groß darüber. Die Grenzen gelten
@@ -1091,6 +1135,22 @@ verschieden voreingestellt (Bands: Treffer zuerst, Genre: Datum zuerst),
 fehlende Angaben immer am Ende. Gezeichnet wird in Stapeln — 25 Karten am
 Telefon, 50 am Rechner; alle 300 auf einmal ergaben eine Seite von 109.000
 Pixeln Höhe.
+
+**Von Frage zu Frage.** Nach jeder Antwort springt die Seite zur nächsten
+Frage, und der Fokus steht auf deren Überschrift. So nennt ein Vorleseprogramm
+die neue Frage, die Tastatur macht dort weiter, und am Handy klappt keine
+Bildschirmtastatur auf. Wie viele Festivals übrig sind, wird nach einer kurzen
+Pause angesagt, nicht nach jedem Tastendruck. Wer im System weniger Bewegung
+eingestellt hat, sieht kein Gleiten. Passt am Ende nichts, nennt die Seite den
+ersten Schritt, nach dem keins mehr übrig ist, und wie viele es davor noch
+waren; ein Knopf öffnet genau diesen Schritt.
+
+**Ein neuer Tag.** Als App auf dem Handy bleibt die Seite tagelang geladen.
+Kommt sie an einem anderen Tag wieder nach vorn, lädt sie neu: Sonst galt am
+Sonntag noch als kommend, was am Freitag zu Ende ging, und die Daten vom
+letzten Lauf fehlten. Die Antworten gehen dabei im Verlaufseintrag des Tabs mit
+und werden gleich danach dort gelöscht. Wer gerade etwas eintippt oder eine
+Rückmeldung begonnen hat, wird nicht unterbrochen.
 
 **Auf der Karte.** Jeder Name im Lineup ist ein Schalter: Ein Klick nimmt die
 Band in die Suche auf, ein zweiter nimmt sie wieder heraus. Steht die
@@ -1169,7 +1229,7 @@ jedem Regler, Installation als App mit Offline-Betrieb und Rückmeldung per
 `mailto`. Besuche zählt die Seite nicht. Bis Weihnachten 2026 meldete sie jeden
 Aufruf an GoatCounter; seither fragt sie nur noch einen fremden Server,
 Nominatim, und auch den nur, wenn kein eigenes Verzeichnis den gesuchten Ort
-kennt.
+kennt und jemand die Suche dort eigens anklickt.
 
 **Welche Sprachen.** Genau die Landessprachen der zwanzig Länder mit den
 meisten Festivals (Oktober 2026: DE, US, GB, NL, FR, ES, AU, CH, CA, BE, IT,
@@ -1616,6 +1676,7 @@ einmal falsch in den Daten:
 | `tests/ausgabe/test_verorten.py` | vier Ränge auf dem Weg zur Koordinate |
 | `tests/seite/test_sprachdatei.py` | Anführungszeichen, dreizehn Sprachen, Platzhalter, Schlüssel |
 | `tests/seite/test_aufbau.py` | Kette, Felder, Sortierung, Karte, Module, Faltung |
+| `tests/seite/test_eingaben.py` | Ortssuche, Datum, Zahlenfelder: was beim Tippen geschieht, was die Seite dazu sagt und wann sie OpenStreetMap fragt; Ansagen, Gleiten, neuer Tag |
 | `tests/seite/test_rechtstexte.py` | Datenschutz, Fußnote und Impressum gegen das, was die Seite wirklich tut: Daten und Quellen, fremde Server und was an sie geht, was auf dem Gerät bleibt, wer sie ausliefert |
 | `tests/test_sammeln.py` | der Ablauf des Laufs: alle Quellen zugleich, Parsefehler, Schweigen, Zwischenspeicher, letzter guter Stand, Takt |
 | `tests/test_pruefung.py` | Selbstprüfung, Einbruchsmeldung, Schranke vor dem Veröffentlichen |
