@@ -33,6 +33,9 @@ AUFBEWAHREN_TAGE = 500
 #: Quellen, die nicht Besucher zählen, sondern Plätze
 NENNT_KAPAZITAET = frozenset({"festivalsunited", "festivalplaner", "festivalabroad"})
 
+#: Quellen, die nie einen Termin nennen, also auch keinen mitbestimmt haben
+OHNE_TERMINE = frozenset({"festivism"})
+
 
 def zusammenfuehren(funde: list[Fund], namen: dict[str, str], kuerzel: Kuerzel,
                     heute: date | None = None) -> list[Festival]:
@@ -287,7 +290,8 @@ def _bewahren(neu: Festival, alt: Festival) -> None:
     Fiel eine weg, gilt auch bei Termin, Ort und allem Übrigen, was vorher
     dastand: Das haben alle zusammen gesagt. Die eine, die noch übrig ist,
     verlegte sonst im Januar 54 Feste, die längst gewesen sind — Sick New World
-    dauerte ein halbes Jahr, und Yard zog von Portugal nach Schweden.
+    dauerte ein halbes Jahr, und Yard zog von Portugal nach Schweden. War es
+    nur eine ohne Termine, gilt, was die übrigen heute sagen.
     """
     weg = alt.quellen.keys() - neu.quellen.keys()
     if weg or not neu.bands:
@@ -296,7 +300,7 @@ def _bewahren(neu: Festival, alt: Festival) -> None:
     if weg:
         neu.abgesagt = neu.abgesagt or alt.abgesagt
     neu.quellen.update((q, url) for q, url in alt.quellen.items() if q in weg)
-    if weg:
+    if weg - OHNE_TERMINE:
         jetzt = replace(neu)
         for feld in _VORHER:
             setattr(neu, feld, getattr(alt, feld))

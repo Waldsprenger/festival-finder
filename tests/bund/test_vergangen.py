@@ -230,6 +230,17 @@ class TestVergangeneBehalten:
         n, festivals = behalten(neu, alt)
         assert n == 1 and [f.von.month for f in festivals] == [3, 9]
 
+    def test_ein_verzeichnis_ohne_termine_haelt_keinen_alten_termin_fest(self):
+        """festivism nennt nie einen Tag. Steht seine Seite jetzt für sich,
+        gilt der berichtigte Termin der übrigen: SXSW begann am 12. März."""
+        alt = [fest("SXSW", date(2026, 3, 10), stadt="Austin", land="US",
+                    quellen=("festivalticker", "festivism"))]
+        neu = [fest("SXSW", date(2026, 3, 12), stadt="Austin", land="US")]
+        festivals = list(neu)
+        vergangene_behalten(festivals, alt, HEUTE, GRENZE, AKTIV | {"festivism"})
+        [einzig] = festivals
+        assert einzig.von == date(2026, 3, 12) and "festivism" in einzig.quellen
+
     def test_dieselben_quellen_duerfen_sich_berichtigen(self):
         alt = [fest("Kieler Woche", date(2026, 6, 20), date(2026, 6, 28))]
         neu = [fest("Kieler Woche", date(2026, 6, 21), date(2026, 6, 28))]
