@@ -114,7 +114,7 @@ def _bestand_aus(funde: list, bisher: list[dict], aktiv: set[str], heute: date,
     if doppelt:
         print("  Kürzel als eigener Act im Programm, Alias bleibt aus: "
               + ", ".join(x.upper() for x in doppelt))
-    festivals = lauf.zusammenfuehren(funde, namen, kuerzel)
+    festivals = lauf.zusammenfuehren(funde, namen, kuerzel, heute)
 
     # Vergangene Ausgaben bleiben 500 Tage, auch wenn keine Quelle sie mehr
     # führt; was davor endete, fällt heraus. Einträge ohne Termin bleiben — das
