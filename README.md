@@ -101,8 +101,8 @@ Der Service Worker und die gebündelte Einzelseite lesen genau diese Liste.
 | `site/style.css` | Aussehen, inklusive der Regeln fürs Telefon |
 | `site/js/i18n.js` | rund 300 Texte in dreizehn Sprachen |
 | `site/js/daten.js` | `window.DATA`, Spaltennamen, abgeleitete Register, Geodaten nachladen |
-| `site/js/text.js` | `fold` nach den Regeln aus `data/faltung.json`, Formatierung |
-| `site/js/sprache.js` | Übersetzen und Umschalten |
+| `site/js/text.js` | `fold` nach den Regeln aus `data/faltung.json`; Datum, Land und Preis in der Sprache der Seite |
+| `site/js/sprache.js` | Übersetzen und Umschalten, Zahlen in Hilfetexten |
 | `site/js/zustand.js` | was eingestellt ist, was daraus folgt, wie sortiert wird |
 | `site/js/wohnort.js` | von einer Eingabe aus jedem Land — Postleitzahl, Ort, Adresse — zu einem Punkt auf der Erde |
 | `site/js/karte.js` | die Landkarte auf Canvas: Umrisse, Bereich, Pins, Zoom |
@@ -863,8 +863,8 @@ zurückreicht. Eine Suche nach vorn merkt von ihr nichts, auch an keiner Zahl:
   gewählten Zeitraum. Über alle gezählt stand bei Powerwolf „7 Festivals",
   obwohl keines mehr bevorstand, und die Bandliste ordnete danach.
 * „Noch 120 von 5.592 Festivals" zählt nur, was nicht schon vor dem Zeitraum
-  vorbei war; Fußzeile und Hilfetexte zählen, was bevorsteht oder keinen
-  Termin hat.
+  vorbei war. Hilfetexte wie „Festivals ohne Preisangabe: 2.263" zählen im
+  gewählten Zeitraum, die Fußzeile zählt, was bevorsteht oder keinen Termin hat.
 * Eine gemerkte Suche, die in die Zukunft reicht, beginnt beim Öffnen heute.
   Als Neuigkeit meldet sie nie ein Fest, das vorbei ist — auch nicht, wenn eine
   Quelle nach dem Fest das ganze Lineup nachträgt. Liegt ihr ganzer Zeitraum
@@ -999,13 +999,15 @@ wenn sich das Verzeichnis wirklich ändert. Die Seite zeichnet die Liste, bevor
 `geo.js` da ist, und holt sie im Leerlauf nach — Karte und Wohnortsuche warten
 darauf, die Liste nicht.
 
-Der Code liegt in zwölf Teilen: `karte.js` zeichnet die Landkarte und kennt vom
+Der Code liegt in fünfzehn Teilen: `karte.js` zeichnet die Landkarte und kennt vom
 Rest nur vier Handgriffe (`start`, `zeichnen`, `setzePins`, `zentrieren`), die
 übrigen teilen sich `FF` als einzigen Namensraum. Deutsche Texte stehen ausschließlich in
 `i18n.js` — auch die Hilfetexte hinter den Fragezeichen, die früher zusätzlich
 im HTML standen und dort auseinanderliefen. Zahlen in diesen Texten kommen aus
-den Daten (`Für {ohnePreis} Festivals nennt die Quelle keinen Preis`), damit
-sie nicht in dreizehn Sprachen veralten.
+den Daten (`Festivals ohne Preisangabe im gewählten Zeitraum: {ohnePreis}`),
+damit sie nicht in dreizehn Sprachen veralten. Gezählt wird im gewählten
+Zeitraum. Bis Weihnachten 2026 zählten sie den ganzen Bestand: „6.177 ohne
+Preis" stand neben einem Haken, der 2.265 Festivals betraf.
 
 **Schritt 1 — Rahmen setzen.** Der Wohnort lässt sich aus jedem Land angeben —
 so, wie man ihn dort schreibt: „97209 Veitshöchheim", „Austin, TX", „SW1A 1AA",
@@ -1067,6 +1069,13 @@ für abgesagte Festivals. Die Karte ist ein Canvas aus mitgelieferten
 Vektorgrenzen — keine Kartenkacheln, also erfährt kein fremder Server, wo
 jemand sucht.
 
+**Der Preis** ist der günstigste, den eine Quelle nennt. Die Grenze gibt man in
+der Währung des Wohnorts an; zur Wahl steht jede, für die `data.js` einen Kurs
+mitbringt. Verglichen wird in Euro, mit einem Cent Spielraum: 60 £ stehen als
+70,20 € in den Daten, und die Grenze „bis 60 £" ergab 70,19999999999999 €. Bis
+Weihnachten 2026 fielen deshalb 134 von 754 Festivals mit einem Preis in fremder
+Währung heraus, sobald man genau ihren Preis als Grenze setzte.
+
 **Die Größe** beantwortet „gemütlich oder riesig" in drei Stufen: klein bis
 5.000 Besucher, mittel bis 20.000, groß darüber. Die Grenzen gelten
 einschließlich, denn die Quellen nennen runde Zahlen, und sie stehen einmal in
@@ -1086,18 +1095,68 @@ eine gibt („Größe: klein, ca. 3.000 Besucher"). In `data.js` ist sie die
 **Schritt 2 — Bands oder Genre.** Bandsuche mit Kürzelauflösung und Gewichtung
 (×1/×2) oder Genrefilter über die 17 Oberbegriffe.
 
-**Schritt 3 — Treffer.** Übereinstimmung in Prozent, Sortierung je Filterart
-verschieden voreingestellt (Bands: Treffer zuerst, Genre: Datum zuerst),
-fehlende Angaben immer am Ende. Gezeichnet wird in Stapeln — 25 Karten am
-Telefon, 50 am Rechner; alle 300 auf einmal ergaben eine Seite von 109.000
-Pixeln Höhe.
+**Die Bandsuche** geht bei jedem Buchstaben über alle Bands. Vorn steht, wer
+genau so heißt, dann wer so anfängt, dann wer ein Wort mit diesem Anfang im
+Namen hat, dann der Rest; innerhalb davon, wer auf den meisten Festivals spielt.
+Bis Weihnachten 2026 zählte allein die Zahl der Festivals, und gezeigt werden
+höchstens 80 Bands: „The The" stand hinter 739 anderen und war nicht zu wählen,
+ebenso 129 der 858 Bands, deren Name höchstens drei Zeichen hat. Gibt es mehr
+als 80 Treffer, steht das darunter.
+
+Um „Motörhead" auch unter „motorhead" zu finden, bringt die Seite alle Namen in
+eine vergleichbare Form. Auf einem schwachen Telefon dauert das rund eine
+Sekunde, und bis Weihnachten 2026 geschah es bei jedem Aufruf, auch für
+Besucher, die nie eine Band suchen. Jetzt beginnt es in kleinen Stücken, sobald
+die Bandfrage an der Reihe ist. Sind alle Dateien geladen, dauert es dort
+seither zwei statt vier Sekunden bis zum ersten möglichen Klick (gemessen in
+Edge, auf ein Sechstel gebremst).
+
+**Ohne bekanntes Lineup** sind fast drei von vier Festivals, Ende Dezember 2026
+3.068 der 4.192, die mit Termin bevorstehen. Ob eine Band dort spielt, weiß die
+Seite nicht, und sie sagt es: im Bandschritt mit der Zahl für den gewählten
+Zeitraum und noch einmal über den Treffern. Ein Haken zeigt diese Festivals mit,
+hinter denen, auf denen eine der Bands sicher spielt. Bis Weihnachten 2026
+fielen sie ohne ein Wort heraus, und wer seine Band nicht fand, musste glauben,
+sie spiele nirgends. Beim Festival selbst steht „Kein Lineup bekannt" statt
+„Noch kein Lineup veröffentlicht" und „Bekannte Acts (6)" statt „Komplettes
+Lineup", denn mehr geben die Quellen nicht her.
+
+**Schritt 3 — Treffer.** Sind Bands oder Genres gewählt, steht die
+Übereinstimmung in Prozent an der Karte, und die höchste steht vorn. Sonst
+beginnt die Liste mit dem nächstgelegenen Festival, ohne Wohnort mit dem
+frühesten. Umstellen lässt sie sich auf Entfernung, Datum, Preis und „Neueste
+zuerst"; was dafür keine Angabe hat, steht am Ende.
+
+Was ein Filter nur durchlässt, weil eine Angabe fehlt, steht hinter allem, was
+ihn sicher erfüllt. Das gilt für Preis, Größe, Bands und Genre. Beim Preis
+standen beide bis Weihnachten 2026 durcheinander: Bei „Berlin, 300 km, bis 50 €"
+nannten 11 der ersten 25 Karten gar keinen Preis, und der Filter wirkte kaputt.
+
+Gezeichnet wird in Stapeln — 25 Karten am Telefon, 50 am Rechner; alle 300 auf
+einmal ergaben eine Seite von 109.000 Pixeln Höhe. Weiter als bis zum 300.
+Treffer blättert die Liste nicht. Wie viele fehlen, steht an ihrem Ende.
+
+**Die Landkarte** zeigt alle Treffer, deren Ort bekannt ist. Bis Weihnachten 2026
+waren es nur die ersten 300: Bei „Würzburg, 1.000 km" stand „300 Festivals im
+Bereich", wo über 2.700 passten, und der Rand blieb leer. Festivals mit derselben
+Koordinate sind ein Punkt mit ihrer Zahl, denn viele Quellen nennen nur die
+Stadt: In London lagen 45 Pins aufeinander, und nur einer war zu treffen. Ein
+Klick auf einen solchen Punkt zeigt sie unter der Karte zur Wahl, ein Klick auf
+einen einzelnen führt zum Eintrag in der Liste. Steht der hinter dem 300., kommt
+nur der Stapel um ihn dazu („Treffer 4.151 bis 4.192"). Die ganze Liste bis
+dorthin aufzuklappen dauert auf einem schwachen Telefon eine halbe Minute.
+
+Am Telefon rollt ein Finger die Seite, auch über der Landkarte; zwei Finger
+vergrößern und verschieben sie. Gewollt war das immer, aber bis Weihnachten 2026
+tat ein Finger dort gar nichts.
 
 **Auf der Karte.** Jeder Name im Lineup ist ein Schalter: Ein Klick nimmt die
-Band in die Suche auf, ein zweiter nimmt sie wieder heraus. Steht die
-Bandfrage auf „Nein", springt sie auf „Ja"; die Liste zeigt dann, wo die Band
-sonst noch spielt. Die angeklickte Karte bleibt dabei, wo sie auf dem
-Bildschirm stand, ihr Lineup offen — so lassen sich mehrere Bands nacheinander
-übernehmen, während sich die Liste darum herum neu ordnet.
+Band in die Suche auf, ein zweiter nimmt sie wieder heraus. Das steht sichtbar
+über den Namen, denn einen Hinweis unter dem Mauszeiger gibt es am Telefon
+nicht. Steht die Bandfrage auf „Nein", springt sie auf „Ja"; die Liste zeigt
+dann, wo die Band sonst noch spielt. Die angeklickte Karte bleibt dabei, wo sie
+auf dem Bildschirm stand, ihr Lineup offen — so lassen sich mehrere Bands
+nacheinander übernehmen, während sich die Liste darum herum neu ordnet.
 
 Die Entfernung auf der Karte ist Luftlinie. „Anreise planen" öffnet Google Maps
 mit dem Festival als Ziel: mit seiner Koordinate, sonst mit Spielort und Stadt.
@@ -1185,6 +1244,26 @@ Wer früher Russisch oder Türkisch gewählt hatte, bekommt ebenfalls die
 Browsersprache. Die Adresssuche versteht Ländernamen weiter auch auf Russisch
 und Türkisch.
 
+**Datum, Länder, Preise** stehen in der Sprache der Seite. Der Monat ist
+ausgeschrieben („5 Jan 2027"), nur auf Deutsch bleibt es bei 05.01.2027: Das
+läse ein Besucher aus den USA als 1. Mai. Aus „London, CA" wurde „London,
+Kanada", denn CA hält er für Kalifornien. Die Preistexte der Quellen sind
+deutsch („VVK ab 62,40 € - Tickets kaufen"); in den anderen Sprachen stehen nur
+Betrag und Währung da, der Wortlaut erscheint unter dem Mauszeiger. Datum,
+Ländernamen und Geldbeträge schreibt der Browser, eigene Listen dafür gibt es
+nicht. Die Uhrzeit des Datenstands gilt dort, wo der Besucher gerade ist. Wo auf
+Polnisch, Tschechisch oder Kroatisch das Wort von der Zahl abhängt, steht die
+Zahl hinter einem Doppelpunkt („festiwale: 2"). Deutsch bleiben der Titel der
+installierten App und die Vorschau eines geteilten Links: Beides steht fest in
+einer Datei, bevor jemand eine Sprache gewählt hat.
+
+**Farben.** Die Seite ist dunkel und sagt das dem Browser, sonst zeichnet er das
+Kalendersymbol im Datumsfeld schwarz auf schwarz. Text hat mindestens 4,5:1
+Kontrast, der Rand eines Eingabefelds 3:1; `tests/seite/test_anzeige.py` rechnet
+es aus den Farben der Stildatei nach. Was zurücktreten soll, etwa ein abgesagtes
+Festival, bekommt eine ruhigere Farbe und keine Durchsichtigkeit: Die nähme auch
+der Marke „Abgesagt" den Kontrast.
+
 **Gemerkte Suchen.** Ein Filter lässt sich unter einem Namen ablegen; beim
 nächsten Besuch steht darüber, was seither dazugekommen ist. Zwei Arten von
 Neuigkeit zählen, und die zweite ist die interessantere: ein Festival, das es
@@ -1196,7 +1275,9 @@ Alles bleibt auf dem Gerät. Gespeichert wird im lokalen Speicher des Browsers,
 verglichen wird im Browser; es gibt kein Konto, keinen Server und keine
 Anmeldung. Wer eine Suche auf ein zweites Gerät bringen will, nimmt den Link:
 Der Filter steht darin, base64-verpackt hinter `#l=`. Suchen und Links von
-vor dem Größenfilter gelten für jede Größe.
+vor dem Größenfilter gelten für jede Größe; solche von vor dem Haken für
+unbekannte Lineups zeigen wie bisher nur Festivals, auf denen eine der Bands
+sicher spielt.
 
 Beim Öffnen stellt eine gemerkte Suche auch die Felder der Schritte wieder ein
 (`FF.formularZeigen` in `site/js/start.js`): Eingaben, Haken, „Ja" oder
@@ -1616,6 +1697,7 @@ einmal falsch in den Daten:
 | `tests/ausgabe/test_verorten.py` | vier Ränge auf dem Weg zur Koordinate |
 | `tests/seite/test_sprachdatei.py` | Anführungszeichen, dreizehn Sprachen, Platzhalter, Schlüssel |
 | `tests/seite/test_aufbau.py` | Kette, Felder, Sortierung, Karte, Module, Faltung |
+| `tests/seite/test_anzeige.py` | was man sieht: Kontraste, Fußzeile in jeder Sprache, Länder ausgeschrieben, Einzahl und Mehrzahl, Zahlen in Hilfetexten, alle Treffer auf der Landkarte |
 | `tests/seite/test_rechtstexte.py` | Datenschutz, Fußnote und Impressum gegen das, was die Seite wirklich tut: Daten und Quellen, fremde Server und was an sie geht, was auf dem Gerät bleibt, wer sie ausliefert |
 | `tests/test_sammeln.py` | der Ablauf des Laufs: alle Quellen zugleich, Parsefehler, Schweigen, Zwischenspeicher, letzter guter Stand, Takt |
 | `tests/test_pruefung.py` | Selbstprüfung, Einbruchsmeldung, Schranke vor dem Veröffentlichen |
@@ -2017,7 +2099,8 @@ Ausfall wird morgen erneut gefragt.
   Voreingestellt sind sie ausgeblendet; der Schalter „Festivals ohne Termin
   mitzeigen" holt sie herein.
 - **Lineups gibt es für 4.328 Festivals**, überwiegend aus festivalsunited und
-  festivalhopper. festivalabroad hat 10.000 Künstlerseiten, die
+  festivalhopper. Der Bandschritt sagt, von wie vielen der gerade übrigen
+  keines bekannt ist. festivalabroad hat 10.000 Künstlerseiten, die
   Auftritte nennen könnten — in einer Stichprobe von acht hatte genau eine
   einen Eintrag. 10.000 Abrufe für schätzungsweise 1.500 Zeilen wären der
   Quelle gegenüber unverhältnismäßig.
