@@ -1682,8 +1682,8 @@ von festivalplaner und festileaks sind auf das gekürzt, was ihr Leser braucht.
 Geprüft wird dreierlei:
 
 - **Findet der Leser, was da steht?** `verzeichnis.json` nennt zu jeder Seite
-  Termin, Stadt, Land, Preis, Zahl der Acts, einen Bandnamen, Besucherzahl und
-  Absage, von der Seite selbst abgelesen. Verliert oder erfindet ein Leser
+  Termin, Stadt, Land, Preis, Zahl der Acts, einen Bandnamen, die Größe und ob
+  es abgesagt ist, von der Seite selbst abgelesen. Verliert oder erfindet ein Leser
   eines davon, wird der Test rot.
 - **Hält sich das Ergebnis an die Regeln,** die auch der Lauf anlegt?
 - **Was macht der Leser aus einer kaputten Seite?** Jede kommt noch einmal leer,

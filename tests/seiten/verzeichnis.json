@@ -16,7 +16,7 @@
    "preis": null,
    "acts": 0,
    "band": null,
-   "besucher": 18000,
+   "groesse": 18000,
    "abgesagt": false
   }
  },
@@ -33,7 +33,7 @@
    "preis": null,
    "acts": 0,
    "band": null,
-   "besucher": 3000,
+   "groesse": 3000,
    "abgesagt": false
   }
  },
@@ -49,7 +49,7 @@
    "preis": 109,
    "acts": 0,
    "band": null,
-   "besucher": 15000,
+   "groesse": 15000,
    "abgesagt": false
   }
  },
@@ -65,7 +65,7 @@
    "preis": null,
    "acts": 0,
    "band": null,
-   "besucher": 17000,
+   "groesse": 17000,
    "abgesagt": false
   }
  },
@@ -81,7 +81,7 @@
    "preis": null,
    "acts": 0,
    "band": null,
-   "besucher": null,
+   "groesse": null,
    "abgesagt": false
   }
  },
@@ -97,7 +97,7 @@
    "preis": null,
    "acts": 0,
    "band": null,
-   "besucher": null,
+   "groesse": null,
    "abgesagt": false
   }
  },
@@ -114,7 +114,7 @@
    "preis": null,
    "acts": 12,
    "band": "KÖRPUS",
-   "besucher": null,
+   "groesse": null,
    "abgesagt": false
   }
  },
@@ -131,7 +131,7 @@
    "preis": 179,
    "acts": 73,
    "band": "The Offspring",
-   "besucher": 100000,
+   "groesse": 100000,
    "abgesagt": false
   }
  },
@@ -147,7 +147,7 @@
    "preis": 249,
    "acts": 92,
    "band": "Eivør",
-   "besucher": 32000,
+   "groesse": 32000,
    "abgesagt": false
   }
  },
@@ -169,7 +169,7 @@
    "preis": 199,
    "acts": 44,
    "band": "Dexter & The Moonrocks",
-   "besucher": 78001,
+   "groesse": 78001,
    "abgesagt": false
   }
  },
@@ -185,7 +185,7 @@
    "preis": 348,
    "acts": 48,
    "band": "Untitled (Halo)",
-   "besucher": 100000,
+   "groesse": 100000,
    "abgesagt": false
   }
  },
@@ -201,7 +201,7 @@
    "preis": 135,
    "acts": 284,
    "band": "Die Störung",
-   "besucher": 40000,
+   "groesse": 40000,
    "abgesagt": false
   }
  },
@@ -217,7 +217,7 @@
    "preis": 252,
    "acts": 1,
    "band": "Blink-182",
-   "besucher": 80000,
+   "groesse": 80000,
    "abgesagt": false
   }
  },
@@ -233,7 +233,7 @@
    "preis": null,
    "acts": 0,
    "band": null,
-   "besucher": null,
+   "groesse": null,
    "abgesagt": false
   }
  },
@@ -249,7 +249,7 @@
    "preis": null,
    "acts": 0,
    "band": null,
-   "besucher": null,
+   "groesse": null,
    "abgesagt": false
   }
  },
@@ -266,7 +266,7 @@
    "preis": null,
    "acts": 0,
    "band": null,
-   "besucher": null,
+   "groesse": null,
    "abgesagt": false
   }
  },
@@ -283,7 +283,7 @@
    "preis": null,
    "acts": 0,
    "band": null,
-   "besucher": null,
+   "groesse": null,
    "abgesagt": false
   }
  },
@@ -300,7 +300,7 @@
    "preis": null,
    "acts": 4,
    "band": "Dj Personne",
-   "besucher": null,
+   "groesse": null,
    "abgesagt": false
   }
  },
@@ -316,7 +316,7 @@
    "preis": null,
    "acts": 0,
    "band": null,
-   "besucher": null,
+   "groesse": null,
    "abgesagt": false
   }
  },
@@ -332,7 +332,7 @@
    "preis": null,
    "acts": 0,
    "band": null,
-   "besucher": null,
+   "groesse": null,
    "abgesagt": false
   }
  }

@@ -93,7 +93,8 @@ def kernwerte(f, band: str | None) -> dict:
         # „BLVTH" und „Blvth" sind ein Act; das Zusammenführen macht daraus einen
         "acts": len({a.casefold() for a in f.lineup}),
         "band": band if band in f.lineup else None,
-        "besucher": int(f.besucher) if f.besucher else None,
+        # Manche Seiten nennen Besucher, andere, wie viele hineinpassen
+        "groesse": int(f.besucher or getattr(f, "kapazitaet", "") or 0) or None,
         "abgesagt": f.abgesagt,
     }
 
