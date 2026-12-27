@@ -138,6 +138,13 @@ class TestVergangeneBehalten:
                     land="NL")]
         assert behalten(neu, alt)[0] == 0
 
+    def test_zwei_alte_eintraege_werden_nach_einem_neuen_zweitnamen_einer(self):
+        """Führt keine Quelle das Fest mehr, kämen sonst beide zurück."""
+        alt = [fest(name, date(2026, 7, 2), stadt="Lublin", land="PL")
+               for name in ("Different Sounds Festival", "Inne Brzmienia")]
+        n, festivals = behalten([], alt)
+        assert (n, [f.name for f in festivals]) == (1, ["Inne Brzmienia"])
+
     @pytest.mark.parametrize("land", ["DE", ""])
     def test_ein_berichtigtes_land_macht_kein_zweites_fest(self, land):
         alt = [fest("Beispielfest", date(2026, 6, 12), stadt="Salzburg", land=land,
