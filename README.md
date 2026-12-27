@@ -897,8 +897,9 @@ Zweitname von „Nigrock" eingetragen, und das Land Beyond Festival führt nur n
 eine Quelle.
 
 An den 19.518 Funden vom Dezember 2026 noch einmal nachgezählt, vor und nach dem
-Umbau: 65 Paare kamen neu zusammen, jedes einzeln angesehen, und drei Feste
-teilten sich zu Recht in zwei Ausgaben. Getrennt bleibt, was nur ähnlich klingt.
+Umbau: 71 Feste, die doppelt dastanden, sind jetzt eines, jedes einzeln
+angesehen, und drei teilten sich zu Recht in zwei Ausgaben. Getrennt bleibt, was
+nur ähnlich klingt.
 Zwei echte Festivals zu einem zu machen, wiegt schwerer als eine übrige
 Doppelung.
 
