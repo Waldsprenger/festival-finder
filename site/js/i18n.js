@@ -3643,7 +3643,7 @@ window.I18N = {
     },
     'lists.newMany': {
       de: '{n} neu', en: '{n} new', fr: '{n} nouveaux', es: '{n} nuevos',
-      it: '{n} nuovi', nl: '{n} nieuw', pl: '{n} nowych', pt: '{n} novos',
+      it: '{n} nuovi', nl: '{n} nieuw', pl: 'nowe: {n}', pt: '{n} novos',
       cs: 'nové: {n}',
       fi: '{n} uutta',
       sv: '{n} nya',
@@ -3672,7 +3672,7 @@ window.I18N = {
       es: '{n} novedades encajan con tus búsquedas guardadas.',
       it: '{n} novità corrispondono alle tue ricerche salvate.',
       nl: '{n} nieuwkomers passen bij je bewaarde zoekopdrachten.',
-      pl: '{n} nowości pasuje do twoich zapisanych wyszukiwań.',
+      pl: 'Nowości pasujące do twoich zapisanych wyszukiwań: {n}.',
       pt: '{n} novidades correspondem às tuas pesquisas guardadas.',
       cs: 'Novinky k tvým uloženým hledáním: {n}.',
       fi: '{n} uutta kohdetta vastaa tallennettuja hakujasi.',
