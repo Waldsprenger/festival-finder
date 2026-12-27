@@ -305,7 +305,9 @@ def stufe4_ueberlappung(bestand: Bestand) -> None:
     Einträge nie.
 
     Wer genau gleich heißt, muss nur noch laut Karte am selben Ort liegen: „I-Days"
-    in „Mailand" und in „Milan", „Paradise City" in Perk und in Steenokkerzeel.
+    in „Mailand" und in „Milan", „Krach am Bach" in Rauhenebrach und im Ortsteil
+    Prölsdorf. Kennt sie einen der Orte nicht, bürgt dieselbe eigene Adresse:
+    „Paradise City" in Perk und in Steenokkerzeel.
     """
     gruppen: dict[tuple[str, str], list[tuple]] = {}
     for key, rec in bestand.items():
@@ -322,8 +324,14 @@ def stufe4_ueberlappung(bestand: Bestand) -> None:
     for key, rec in bestand.items():
         for jahrgang in _jahrgaenge(rec) if rec.von else ():
             gleichnamig.setdefault((jahrgang, key[0]), []).append((key, rec))
-    _paarweise(bestand, gleichnamig,
-               lambda ka, a, kb, b: ueberlappt(a, b) and derselbe_ort(a, b))
+
+    def passt(ka, a, kb, b):
+        if not ueberlappt(a, b):
+            return False
+        am_selben_ort = derselbe_ort(a, b)
+        return webseite_passt(a, b) if am_selben_ort is None else am_selben_ort
+
+    _paarweise(bestand, gleichnamig, passt)
 
 
 def stufe5_schreibweise(bestand: Bestand) -> None:
@@ -488,8 +496,8 @@ def stufe7_gleiche_quelle(bestand: Bestand) -> None:
     Deshalb zum Schluss diese Ausnahme, an drei Seiten gesichert: gleiche
     Stadt, gleicher Jahrgang, überlappender Zeitraum — und derselbe Namenskern.
     Der Kern verzeiht Ausgabenummer, Orts- und Landesnamen im Titel und die
-    Umlautschreibung, sonst nichts: „Gay Pride Festival" und „Hunkering Gay
-    Pride Festival" stehen am selben Tag in Amsterdam und bleiben zwei.
+    Umlautschreibung, sonst nichts: „Innings Festival" und „Extra Innings
+    Festival" laufen am selben Wochenende in Tempe und bleiben zwei.
     """
     gruppen: dict[tuple[str, str], list[tuple]] = {}
     for key, rec in bestand.items():

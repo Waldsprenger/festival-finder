@@ -492,6 +492,26 @@ class TestGleicherNameLautKarte:
         b = f("festivalhopper", "Sommer im Park", von="25.06.2026", bis="10.09.2026", stadt="Gera")
         assert len(bund(a, b)) == 2
 
+    @pytest.mark.parametrize("zweite_seite, wie_viele", [
+        ("https://paradisecity.be/", 2), ("https://www.facebook.com/x", 3), ("", 3)])
+    def test_was_die_karte_nicht_kennt_klaert_die_adresse(self, zweite_seite, wie_viele):
+        """wannafest nennt nur den letzten Tag und die Nachbargemeinde. Und es
+        führt den Namen ein zweites Mal, deshalb hält sich Stufe 2 zurück."""
+        a = f("festivalsunited", "Paradise City Festival", von="26.06.2026", bis="28.06.2026",
+              stadt="Perk", land="BE", webseite="https://paradisecity.be")
+        b = f("wannafest", "Paradise City", von="28.06.2026", bis="29.06.2026",
+              stadt="Steenokkerzeel", land="BE", webseite=zweite_seite)
+        c = f("wannafest", "Paradise City Open Air", von="05.09.2026", stadt="Brussel", land="BE")
+        assert len(bund(a, b, c)) == wie_viele
+
+    def test_dieselbe_postleitzahl_ist_derselbe_ort(self):
+        a = f("festivalsunited", "Beach Bitch Rock", von="22.08.2026", stadt="Alfeld",
+              plz="31061", land="DE", webseite="https://www.beachbitchrock.de")
+        b = f("festivalalarm", "Beach B!tch Rock Festival", von="22.08.2026",
+              stadt="Alfeld OT Wispenstein", plz="31061", land="DE",
+              webseite="https://www.beachbitchrock.de/")
+        assert len(bund(a, b)) == 1
+
 
 class TestBesucherUndKapazitaet:
     def test_besucher_gehen_vor(self):
@@ -647,7 +667,7 @@ class TestDieselbeVeranstaltung:
 
     @pytest.mark.parametrize("a,b,ort", [
         # Ein Wort mit eigener Bedeutung — zwei Feste am selben Tag
-        ("Gay Pride Festival", "Hunkering Gay Pride Festival", "Amsterdam"),
+        ("Innings Festival", "Extra Innings Festival", "Tempe"),
         ("Amsterdam Open Air", "Amsterdam Dance Event", "Amsterdam"),
         # Zwei Abende einer nummerierten Reihe
         ("ИОНОСФЕРА №15", "ИОНОСФЕРА №24", "Sankt-Peterburg"),
@@ -719,12 +739,12 @@ class TestDubletteAusEinerQuelle:
         assert len(bund(a, b)) == 1
 
     def test_zwei_feste_am_selben_tag_bleiben_zwei(self):
-        """„Gay Pride Festival" und „Hunkering Gay Pride Festival" stehen am
-        selben Tag in Amsterdam."""
-        a = f("wannafest", "Gay Pride Festival", von="01.08.2026",
-              stadt="Amsterdam", land="NL")
-        b = f("wannafest", "Hunkering Gay Pride Festival", von="01.08.2026",
-              stadt="Amsterdam", land="NL")
+        """„Innings Festival" und „Extra Innings Festival" laufen im Februar 2027
+        am selben Wochenende in Tempe, unter derselben Adresse."""
+        a = f("festivalabroad", "Innings Festival", von="26.02.2027", stadt="Tempe",
+              land="US", webseite="https://www.inningsfestival.com")
+        b = f("festivalabroad", "Extra Innings Festival", von="26.02.2027", stadt="Tempe",
+              land="US", webseite="https://www.inningsfestival.com")
         assert len(bund(a, b)) == 2
 
     def test_zwei_ausgaben_im_jahr_bleiben_zwei(self):
