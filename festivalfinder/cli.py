@@ -29,7 +29,7 @@ from urllib.parse import urlparse
 
 from . import ausgabe, pruefung, sammeln
 from .bund import lauf
-from .kern.festival import Festival
+from .kern.festival import Festival, aus_bestand
 from .netz import Abrufer
 from .pfade import BASE, CACHE, DATA, lies_json, schreib_json, schreib_text
 from .quellen import alle
@@ -287,8 +287,7 @@ def _festivals_lesen():
     """
     aktiv = {q.name for q in alle() if not q.ruht}
     festivals = []
-    for d in lies_json(DATA / "festivals.json", []) or []:
-        f = Festival.aus_json(d)
+    for f in aus_bestand(lies_json(DATA / "festivals.json", []) or []):
         if f.quellen and not f.quellen.keys() & aktiv:
             continue
         f.quellen = {q: u for q, u in f.quellen.items() if q in aktiv}

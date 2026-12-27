@@ -8,35 +8,53 @@ zwei Läufe über denselben Funden um bis zu 29 Festivals — ohne dass sich an 
 Quellen etwas geändert hätte.
 """
 
+from collections.abc import Callable
+from dataclasses import replace
 from datetime import date, timedelta
 
 from ..kern import zeit
-from ..kern.festival import Festival
+from ..kern.festival import Festival, kennungen_eindeutig
 from ..kern.fund import Fund
 from ..kern.orte import land_code, punkt_passt_zum_land
-from ..kern.text import Kuerzel, city_key, festival_key
+from ..kern.text import (Kuerzel, bandname, clean, festival_key, festival_name,
+                         jahr_im_namen)
 from ..quellen import RANG
 from . import bandnamen
-from .regeln import dieselbe_veranstaltung, namen_verwandt, ort_deckt_sich
-from .stufen import NACH_STUFE1, NAHER_TERMIN, stufe1_exakt
+from .naehe import derselbe_ort
+from .regeln import adresse, dieselbe_veranstaltung, kuendigt_an, namen_verwandt, stamm
+from .stufen import eine_stadt, nach_stufe1, stufe1_exakt
+from .termine import KURZ, NAHER_TERMIN, SEHR_LANG, anderes_land, tage
 
 #: So lange bleibt eine Ausgabe nach ihrem letzten Tag im Bestand, auch wenn
 #: keine Quelle sie mehr führt. Auf der Seite erscheint sie nur, wenn der
 #: gewählte Zeitraum so weit zurückreicht; Suchen nach vorn sehen sie nicht.
 AUFBEWAHREN_TAGE = 500
 
+#: Quellen, die nicht Besucher zählen, sondern Plätze
+NENNT_KAPAZITAET = frozenset({"festivalsunited", "festivalplaner", "festivalabroad"})
 
-def zusammenfuehren(funde: list[Fund], namen: dict[str, str],
-                    kuerzel: Kuerzel) -> list[Festival]:
-    """Alle Funde zu Festivals bündeln, chronologisch sortiert."""
-    funde = sorted(funde, key=lambda f: (RANG.get(f.quelle, 99), f.url, f.name))
+
+def zusammenfuehren(funde: list[Fund], namen: dict[str, str], kuerzel: Kuerzel,
+                    heute: date | None = None) -> list[Festival]:
+    """Alle Funde zu Festivals bündeln, chronologisch sortiert.
+
+    `heute` entscheidet, welche Ausgabe eine Seite ohne Termin ankündigt: eine
+    vergangene kann es nicht sein.
+    """
+    funde = sorted(map(_aufgefrischt, funde),
+                   key=lambda f: (RANG.get(f.quelle, 99), f.url, f.name))
 
     bestand = stufe1_exakt(funde, namen, kuerzel.band_key, RANG)
-    for stufe in NACH_STUFE1:
+    for stufe in nach_stufe1(heute or date.today()):
         stufe(bestand)
 
     festivals = list(bestand.values())
     for f in festivals:
+        # Erst jetzt, nachdem jede Quelle gefragt ist: Wofür niemand ein Ende
+        # kennt, das dauert einen Tag. Und nur, wenn niemand Besucher zählt,
+        # sagt die Kapazität etwas über die Größe.
+        f.bis = f.bis or f.von
+        f.besucher = f.besucher or f.kapazitaet
         f.land = land_code(f.land)
         # Noch einmal, jetzt gegen das zusammengetragene Land: Beim
         # Verschmelzen kann die Koordinate der einen Quelle auf das Land der
@@ -46,8 +64,29 @@ def zusammenfuehren(funde: list[Fund], namen: dict[str, str],
             f.lat = f.lon = None
 
     festivals.sort(key=_reihenfolge)
-    _kennungen_eindeutig(festivals)
+    kennungen_eindeutig(festivals)
     return festivals
+
+
+def _aufgefrischt(f: Fund) -> Fund:
+    """Ein Fund aus einem gespeicherten Stand, so gelesen wie einer von heute.
+
+    Jede Quelle hat einen Stand für Seiten, die gerade nicht zu holen sind, und
+    der von festivalticker trägt bis Februar 2027. Was darin steht, ist durch
+    die Regeln von damals gegangen: Die Namen kennen weder die neuen Zweitnamen
+    noch das weiche Trennzeichen, und die Kapazität steht als Besucherzahl da.
+
+    Und wer keinen Termin nennt, aber eine Jahreszahl im Namen führt, nennt
+    damit seinen Jahrgang: „NOS Alive 2026" kündigt nicht die Ausgabe 2027 an.
+    """
+    aenderung: dict[str, str] = {}
+    if (name := festival_name(clean(f.name))) != f.name:
+        aenderung["name"] = name
+    if not f.von and not f.jahr and (jahr := jahr_im_namen(name)):
+        aenderung["jahr"] = jahr
+    if f.besucher and not f.kapazitaet and f.quelle in NENNT_KAPAZITAET:
+        aenderung.update(kapazitaet=f.besucher, besucher="")
+    return replace(f, **aenderung) if aenderung else f
 
 
 def untergrenze(heute: date, seit: int) -> date:
@@ -62,11 +101,16 @@ def untergrenze(heute: date, seit: int) -> date:
     return min(heute - timedelta(days=AUFBEWAHREN_TAGE), date(seit, 1, 1))
 
 
+# --------------------------------------------------------------------------
+# Was vorbei ist
+# --------------------------------------------------------------------------
+
 def vergangene_behalten(festivals: list[Festival], alt: list[Festival], heute: date,
                         grenze: date, aktiv: set[str]) -> int:
     """Vergangene Ausgaben aus dem letzten Bestand, die keine Quelle mehr führt.
 
-    Die Quellen räumen ein Fest ab, sobald es vorbei ist, jede zu ihrer Zeit.
+    Die Quellen räumen ein Fest ab, sobald es vorbei ist, jede zu ihrer Zeit,
+    und manche beschreibt auf derselben Seite schon die nächste Ausgabe.
     Übernommen wird aus `alt`, was vorbei ist, aber noch nicht vor `grenze`
     endete, und was nicht ohnehin noch dasteht. Das kann es auch unter neuem
     Namen: Räumt die Quelle ab, die bisher den Namen gab, gibt ihn jetzt eine
@@ -77,79 +121,180 @@ def vergangene_behalten(festivals: list[Festival], alt: list[Festival], heute: d
     gehen, auch die alten; welche Angaben eines Eintrags von ihr stammen, weiß
     der Bestand nicht mehr.
 
-    Ergänzt `festivals` und ordnet neu; gibt zurück, wie viele dazukamen.
+    Mit den vergangenen Ausgaben zur Hand werden danach die kommenden ergänzt
+    (`_aus_frueheren_lernen`). Ergänzt und ordnet `festivals`; gibt zurück, wie
+    viele dazukamen.
     """
-    nach_woche: dict[tuple[str, int], list[Festival]] = {}
-    for f in festivals:
-        if f.von:
-            nach_woche.setdefault((f.land, _woche(f.von)), []).append(f)
-
-    def steht_noch_da(a: Festival) -> bool:
-        w = _woche(a.von)
-        return any(_dieselbe_ausgabe(a, b)
-                   for land in {a.land, ""}
-                   for k in range(w - 3, w + 4)
-                   for b in nach_woche.get((land, k), ()))
-
-    dazu = [a for a in alt
+    steht_noch_da = _noch_im_bestand(festivals, alt, heute)
+    dazu = [_bereinigt(a) for a in alt
             if a.von and grenze <= (a.bis or a.von) < heute
             and a.quellen and set(a.quellen) <= aktiv
             and not steht_noch_da(a)]
-    if dazu:
-        festivals.extend(dazu)
-        festivals.sort(key=_reihenfolge)
-        _kennungen_eindeutig(festivals)
+    festivals.extend(dazu)
+    _aus_frueheren_lernen(festivals, heute)
+    festivals.sort(key=_reihenfolge)
+    kennungen_eindeutig(festivals)
     return len(dazu)
+
+
+def _noch_im_bestand(neu: list[Festival], alt: list[Festival],
+                     heute: date) -> Callable[[Festival], bool]:
+    """Die Frage, ob eine alte Ausgabe im neuen Bestand noch dasteht."""
+    neue, alte = _Verzeichnis(neu), _Verzeichnis(alt)
+    nach_woche: dict[tuple[str, int], list[Festival]] = {}
+    for b in neu:
+        if b.von:
+            nach_woche.setdefault((b.land, _woche(b.von)), []).append(b)
+
+    def vergeben(b: Festival, a: Festival) -> bool:
+        """Steht `b` schon für eine andere alte Ausgabe als `a`?
+
+        Räumt eine Quelle das erste der beiden Wochenenden in Bückeburg ab, ist
+        das zweite kein Ersatz dafür.
+        """
+        return any(x is not a and _ueberlappt(x, b) and _dieselbe_ausgabe(x, b)
+                   for x in alte.verwandte(b))
+
+    def meint(a: Festival, b: Festival) -> bool:
+        return _dieselbe_ausgabe(a, b) and (_ueberlappt(a, b) or not vergeben(b, a))
+
+    def verlegt(a: Festival) -> bool:
+        """In der Woche seines Termins verschoben: Die eigene Seite nennt jetzt
+        einen anderen Tag desselben Jahres, und der alte fand nie statt.
+
+        Später ist ein anderer Termin auf derselben Seite kein Umzug mehr,
+        sondern die nächste Ausgabe: Bo-Mit-Rock gibt es im März und im
+        September.
+        """
+        return ((heute - (a.bis or a.von)).days <= NAHER_TERMIN
+                and any(b.von.year == a.von.year for b in neue.auf_seite(a)))
+
+    def steht_noch_da(a: Festival) -> bool:
+        w = _woche(a.von)
+        return (any(meint(a, b) for b in neue.verwandte(a)) or verlegt(a)
+                or any(meint(a, b) for land in {a.land, ""} for k in range(w - 3, w + 4)
+                       for b in nach_woche.get((land, k), ())))
+
+    return steht_noch_da
+
+
+class _Verzeichnis:
+    """Festivals mit Termin, nachzuschlagen über Quellseite und Namen."""
+
+    def __init__(self, festivals: list[Festival]):
+        self.seiten: dict[str, list[Festival]] = {}
+        self.namen: dict[str, list[Festival]] = {}
+        for f in festivals:
+            if f.von:
+                for url in f.quellen.values():
+                    self.seiten.setdefault(url, []).append(f)
+                self.namen.setdefault(festival_key(f.name), []).append(f)
+
+    def auf_seite(self, f: Festival) -> list[Festival]:
+        return [x for url in f.quellen.values() for x in self.seiten.get(url, ())]
+
+    def verwandte(self, f: Festival) -> list[Festival]:
+        return self.auf_seite(f) + self.namen.get(festival_key(f.name), [])
 
 
 def _woche(tag: date) -> int:
     return tag.toordinal() // 7
 
 
+def _ueberlappt(a: Festival, b: Festival) -> bool:
+    return zeit.ueberlappt(a.von, a.bis, b.von, b.bis)
+
+
 def _dieselbe_ausgabe(a: Festival, b: Festival) -> bool:
-    """Steht die alte Ausgabe `a` als `b` noch im Bestand?
+    """Sind `a` aus dem alten und `b` aus dem neuen Bestand dieselbe Ausgabe?
 
-    Der Termin muss passen, auf zwei Wochen genau wie beim Zusammenführen. Bei
-    verwandtem statt gleichem Namen muss zusätzlich der Ort passen: Zwei
-    Stadtfeste am selben Wochenende sind zwei Feste. Lieber fehlt einmal eine
-    alte Ausgabe als dass ein Fest doppelt dasteht.
+    Der Termin muss passen, auf zwei Wochen genau wie beim Zusammenführen. Dann
+    genügt eine gemeinsame Quellseite. Sonst entscheiden Name und Ort: Von
+    vierundzwanzig Stationen des „Irish Folk Festival" blieb eine übrig, solange
+    der Name allein zählte, und „DAS FEST Karlsruhe" verschwand hinter dem
+    „Unifest Karlsruhe". Stimmen Name, Ort und Tag überein, darf das Land
+    abweichen: Es wird mitunter berichtigt oder nachgetragen.
     """
-    if not (zeit.ueberlappt(a.von, a.bis, b.von, b.bis)
-            or abs((a.von - b.von).days) <= NAHER_TERMIN):
+    if not (_ueberlappt(a, b) or abs((a.von - b.von).days) <= NAHER_TERMIN):
         return False
-    if festival_key(a.name) == festival_key(b.name):
+    if set(a.quellen.values()) & set(b.quellen.values()):
         return True
-    ort = (not a.stadt or not b.stadt
-           or ort_deckt_sich(city_key(a.stadt), city_key(b.stadt)))
-    return ort and (namen_verwandt(a.name, b.name)
-                    or dieselbe_veranstaltung(a.name, b.name, a.stadt))
+    gleichnamig = festival_key(a.name) == festival_key(b.name)
+    am_ort = derselbe_ort(a, b)
+    if gleichnamig and am_ort and a.von == b.von:
+        return True
+    if am_ort is None:
+        # Ein Ort fehlt oder steht nicht auf der Karte. Führt ihn dieselbe
+        # Quelle unter zwei Adressen, meint sie zwei Feste.
+        am_ort = (not a.stadt or not b.stadt
+                  or gleichnamig and not set(a.quellen) & set(b.quellen))
+    return (am_ort and not anderes_land(a.land, b.land)
+            and (gleichnamig or namen_verwandt(a.name, b.name)
+                 or dieselbe_veranstaltung(a.name, b.name, a.stadt)))
 
 
-def _kennungen_eindeutig(festivals: list[Festival]) -> None:
-    """Jedem Festival seine eigene Kennung.
+def _bereinigt(a: Festival) -> Festival:
+    """Eine Ausgabe aus dem alten Bestand nach den Regeln von heute.
 
-    Bo-Mit-Rock im März und im September, Edgefest in Kanada und in
-    Neuseeland: Name, Jahr und Ort sind gleich, Preisgeschichte und Neuzugänge
-    gehören trotzdem getrennt. Der früheste Eintrag behält die bisherige
-    Kennung — so wird kein schon bekanntes Fest über Nacht „neu" —, die übrigen
-    bekommen ihr Land oder, im selben Land, ihren Termin dazu.
+    Bis Dezember 2026 ging die Ankündigung des nächsten Jahres in der
+    vergangenen Ausgabe auf und ließ dort ihren Hinweis zurück: 364 Feste
+    standen mit Termin da und zugleich mit „Termin offen".
     """
-    gruppen: dict[str, list[Festival]] = {}
+    a.name = festival_name(clean(a.name))
+    a.bands = {b: b for b in map(bandname, a.lineup) if b}
+    if a.hinweis.startswith("Termin "):
+        a.hinweis = ""
+    return a
+
+
+def _aus_frueheren_lernen(festivals: list[Festival], heute: date) -> None:
+    """Was über eine kommende Ausgabe fehlt, weiß oft eine frühere.
+
+    * Einer Ankündigung ohne Termin fehlt meist noch mehr. Stadt, Land,
+      Postleitzahl, Spielstätte, offizielle Adresse und Genre bekommt sie von
+      der jüngsten vergangenen Ausgabe desselben Festes. Termin, Lineup, Preis,
+      Besucherzahl und Hinweis nie: Eine Suche nach vorn fände sonst, was
+      vorbei ist.
+    * Dauert ein Fest laut einer einzigen Quelle über einen Monat und in einem
+      anderen Jahr nur ein paar Tage, ist das Ende vertippt („Rock im Feld"
+      vom 20.08. bis 22.12.) und es gilt die Dauer der anderen Ausgabe.
+    """
+    unter_namen: dict[tuple[str, str], list[Festival]] = {}
+    unter_adresse: dict[str, list[Festival]] = {}
+    auf_seite: dict[str, list[Festival]] = {}
     for f in festivals:
-        gruppen.setdefault(f.kennung, []).append(f)
-    vergeben = set(gruppen)
-    for gruppe in gruppen.values():
-        if len(gruppe) < 2:
-            continue
-        erster, *rest = sorted(gruppe, key=lambda f: (f.von or date.max, f.land, f.name))
-        for f in rest:
-            zusatz = (f.land if f.land != erster.land
-                      else f.von.isoformat() if f.von else f.land) or "2"
-            f.zusatz = zusatz
-            n = 2
-            while f.kennung in vergeben:
-                f.zusatz, n = f"{zusatz}-{n}", n + 1
-            vergeben.add(f.kennung)
+        if f.von:
+            unter_namen.setdefault((stamm(f.name), f.land), []).append(f)
+            if (seite := adresse(f.webseite)):
+                unter_adresse.setdefault(seite, []).append(f)
+            for url in f.quellen.values():
+                auf_seite.setdefault(url, []).append(f)
+
+    for f in festivals:
+        if not f.von:
+            fruehere = [p for p in (
+                *(p for url in f.quellen.values() for p in auf_seite.get(url, ())),
+                *(p for p in unter_adresse.get(adresse(f.webseite), ())
+                  if kuendigt_an(p.name, f.name, p.stadt)),
+                *unter_namen.get((stamm(f.name), f.land), ()))
+                if (p.bis or p.von) < heute and derselbe_ort(f, p) is not False]
+            if fruehere and eine_stadt(fruehere):
+                _ergaenzen(f, max(fruehere, key=lambda p: p.von))
+        elif tage(f.von, f.bis) > SEHR_LANG and len({a.quelle for a in f.angaben}) < 2:
+            andere = [x for x in unter_namen[stamm(f.name), f.land]
+                      if x is not f and derselbe_ort(f, x)]
+            dauer = [tage(x.von, x.bis) for x in sorted(andere, key=lambda x: x.von)]
+            kurz = [n for n in dauer if 1 < n <= KURZ]
+            if kurz and max(dauer) <= SEHR_LANG:
+                f.bis = f.von + timedelta(days=kurz[-1] - 1)
+
+
+def _ergaenzen(f: Festival, frueher: Festival) -> None:
+    for feld in ("land", "webseite", "genre"):
+        setattr(f, feld, getattr(f, feld) or getattr(frueher, feld))
+    if not f.stadt or derselbe_ort(f, frueher):
+        for feld in ("stadt", "plz", "ort"):
+            setattr(f, feld, getattr(f, feld) or getattr(frueher, feld))
 
 
 def _reihenfolge(f: Festival):

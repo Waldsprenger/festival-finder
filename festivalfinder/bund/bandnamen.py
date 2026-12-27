@@ -6,7 +6,7 @@ andere Band meinen.
 """
 
 from ..kern.fund import Fund
-from ..kern.text import Kuerzel, canonical_band, clean, festival_key, fold
+from ..kern.text import Kuerzel, bandname, canonical_band, festival_key, fold
 
 
 def kollisionen(funde: list[Fund], kuerzel: Kuerzel) -> list[str]:
@@ -50,8 +50,8 @@ def verzeichnis(funde: list[Fund], kuerzel: Kuerzel) -> tuple[dict[str, str], di
     """Je Bandschlüssel eine verbindliche Schreibweise, plus Statistik."""
     varianten: dict[str, list[str]] = {}
     for f in funde:
-        for b in f.lineup:
-            varianten.setdefault(kuerzel.band_key(b), []).append(clean(b))
+        for b in map(bandname, f.lineup):
+            varianten.setdefault(kuerzel.band_key(b), []).append(b)
 
     # Ein hinterlegter Alias schlägt die Mehrheitsregel: sonst gewänne bei
     # gleicher Häufigkeit die Abkürzung statt des ausgeschriebenen Namens.

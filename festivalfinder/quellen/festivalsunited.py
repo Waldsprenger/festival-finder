@@ -165,7 +165,7 @@ class FestivalsUnited(Quelle):
             webseite=erster_link(s, ausser="festivalsunited.com",
                                  text=r"offizielle|website|webseite|homepage",
                                  titel=r"offizielle|website|homepage"),
-            genre=self._genre(text, html), besucher=bm.group(1) if bm else "",
+            genre=self._genre(text, html), kapazitaet=bm.group(1) if bm else "",
             hinweis=hinweis, abgesagt=abgesagt, lineup=lineup_aus_karten(s),
         )
 

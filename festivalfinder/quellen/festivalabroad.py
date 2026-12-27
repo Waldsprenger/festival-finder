@@ -67,7 +67,7 @@ class FestivalAbroad(Quelle):
                 lon=zahl_oder_nichts(geo.get("longitude")),
                 webseite="" if "festivalabroad.com" in webseite else webseite,
                 genre=feld(d.get("keywords")),
-                besucher=feld(d.get("maximumAttendeeCapacity")),
+                kapazitaet=feld(d.get("maximumAttendeeCapacity")),
                 preis="Eintritt frei" if d.get("isAccessibleForFree") is True else "",
                 abgesagt="cancel" in feld(d.get("eventStatus")).lower(),
             )

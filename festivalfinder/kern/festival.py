@@ -49,6 +49,12 @@ class Festival:
     preis_start_seit: str = ""
     #: Unterscheidet Festivals, die sich Name, Jahr und Ort teilen (`kennung`)
     zusatz: str = ""
+    # Die beiden braucht nur das Zusammenführen (`bund`); ausgeliefert werden
+    # sie nicht.
+    #: Wie viele hineinpassen; zählt nur, wenn keine Quelle Besucher nennt
+    kapazitaet: str = ""
+    #: Welche Quelle welchen Termin nennt (`bund.termine.Angabe`)
+    angaben: list = field(default_factory=list)
 
     @classmethod
     def aus_fund(cls, f: Fund, rang: int) -> "Festival":
@@ -57,7 +63,7 @@ class Festival:
             stadt=f.stadt, land=f.land, ort=f.ort, plz=f.plz,
             lat=f.lat, lon=f.lon, preis=f.preis, webseite=f.webseite,
             genre=f.genre, besucher=f.besucher, hinweis=f.hinweis,
-            abgesagt=f.abgesagt, rang=rang,
+            abgesagt=f.abgesagt, rang=rang, kapazitaet=f.kapazitaet,
         )
 
     @property
@@ -127,3 +133,43 @@ class Festival:
             preis_start=d["price_start"], preis_start_seit=d["price_start_seit"])
         f.bands = {b: b for b in d["lineup"]}
         return f
+
+
+def kennungen_eindeutig(festivals: list[Festival]) -> None:
+    """Jedem Festival seine eigene Kennung.
+
+    Bo-Mit-Rock im März und im September, Edgefest in Kanada und in
+    Neuseeland: Name, Jahr und Ort sind gleich, Preisgeschichte und Neuzugänge
+    gehören trotzdem getrennt. Der früheste Eintrag behält die bisherige
+    Kennung — so wird kein schon bekanntes Fest über Nacht „neu" —, die übrigen
+    bekommen ihr Land oder, im selben Land, ihren Termin dazu.
+    """
+    gruppen: dict[str, list[Festival]] = {}
+    for f in festivals:
+        f.zusatz = ""
+        gruppen.setdefault(f.kennung, []).append(f)
+    vergeben = set(gruppen)
+    for gruppe in gruppen.values():
+        if len(gruppe) < 2:
+            continue
+        erster, *rest = sorted(gruppe, key=lambda f: (f.von or date.max, f.land, f.name))
+        for f in rest:
+            zusatz = (f.land if f.land != erster.land
+                      else f.von.isoformat() if f.von else f.land) or "2"
+            f.zusatz = zusatz
+            n = 2
+            while f.kennung in vergeben:
+                f.zusatz, n = f"{zusatz}-{n}", n + 1
+            vergeben.add(f.kennung)
+
+
+def aus_bestand(zeilen: list[dict]) -> list[Festival]:
+    """Der ganze gespeicherte Bestand, jedes Festival unter seiner Kennung.
+
+    Der `zusatz` steht nicht in der ausgelieferten Form. Ohne ihn schlug jeder
+    Bauschritt für die zweite Ausgabe eines Jahres die Neuigkeiten der ersten
+    nach. Aus demselben Bestand ergibt sich derselbe.
+    """
+    festivals = [Festival.aus_json(d) for d in zeilen]
+    kennungen_eindeutig(festivals)
+    return festivals

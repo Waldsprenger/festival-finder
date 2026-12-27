@@ -119,7 +119,7 @@ class FestivalPlaner(Quelle):
                 # Meist nur der Ort noch einmal — dann fällt er im Trichter weg
                 ort=feld(platz.get("name")),
                 preis=angaben.get("Preis", ""),
-                besucher=angaben.get("Kapazität", ""),
+                kapazitaet=angaben.get("Kapazität", ""),
                 webseite=webseite(s),
                 abgesagt="cancel" in feld(d.get("eventStatus")).lower(),
                 lineup=[n for a in s.select("a.lineup-pill")
