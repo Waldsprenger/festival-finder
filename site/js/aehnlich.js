@@ -18,7 +18,7 @@
   'use strict';
   if (FF.keineDaten) return;
 
-  const { t, zahl, F, BANDS, SPALTE, sets } = FF;
+  const { t, zahl, F, BANDS, SPALTE, acts: sets } = FF;
 
   //: So viele Bands müssen zwei Festivals mindestens gemeinsam haben …
   const MINDESTENS = 3;

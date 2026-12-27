@@ -1155,9 +1155,10 @@ eine gibt („Größe: klein, ca. 3.000 Besucher"). In `data.js` ist sie die
 Bei einem gemeinsamen Auftritt wie „Cloudy b2b Ki/Ki" (auch „b3b" und mehr)
 findet die Suche das Festival unter dem Auftritt und unter jedem der Namen. Bis
 Dezember 2026 galt er nur als eigene Band, und wer Ki/Ki wählte, bekam die Time
-Warp nicht zu sehen. Auf der Karte bleibt es ein Auftritt und zählt einmal; die
-einzelnen Namen stehen in `data.js` in einer eigenen, der 18. Spalte. „vs", „x"
-und „&" trennt die Suche nicht: Sie kommen auch in Bandnamen vor.
+Warp nicht zu sehen. Auf der Karte und unter „Ähnliche Festivals" bleibt es ein
+Auftritt und zählt einmal; die einzelnen Namen stehen in `data.js` in einer
+eigenen, der 18. Spalte. „vs", „x" und „&" trennt die Suche nicht: Sie kommen
+auch in Bandnamen vor.
 
 **Schritt 3 — Treffer.** Übereinstimmung in Prozent, Sortierung je Filterart
 verschieden voreingestellt (Bands: Treffer zuerst, Genre: Datum zuerst),
