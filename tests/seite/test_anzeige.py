@@ -164,7 +164,7 @@ class TestStehenbleiben:
         """Am Telefon rollt das Lineup in sich. Nach dem Antippen einer Band
         stand es wieder am Anfang, die Band war bei 556 Acts weit weg."""
         liste = JS["js/liste.js"]
-        assert re.search(r"details\.lineup \.all \{[^}]*overflow-y: auto", STIL), "rollt nicht mehr"
+        assert re.search(r"\.lineup \.all \{[^}]*overflow-y: auto", STIL), "rollt nicht mehr"
         gemerkt = liste.index("const gerollt = vorher ? vorher.closest('.all').scrollTop : 0;")
         neu_gebaut = liste.index("FF.bandUmschalten(b);")
         zurueck = liste.index("nachher.closest('.all').scrollTop = gerollt;")
