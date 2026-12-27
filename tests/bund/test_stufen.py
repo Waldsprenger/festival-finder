@@ -515,26 +515,22 @@ class TestGleicherNameLautKarte:
 
 class TestBesucherUndKapazitaet:
     def test_besucher_gehen_vor(self):
-        """DAS FEST hat Platz für 20.000 und 250.000 Besucher. festivalsunited
-        nennt den Platz und steht im Rang vor festivalalarm."""
-        a = f("festivalsunited", "Das Fest", von="23.07.2026", stadt="Karlsruhe",
-              kapazitaet="20.000")
-        b = f("festivalalarm", "Das Fest", von="23.07.2026", stadt="Karlsruhe",
-              besucher="250.000")
-        assert bund(a, b)[0].besucher == "250000"
+        """Ins Ulmer Zelt passen 1.000 Menschen, und über den Sommer kommen
+        80.000. festivalsunited nennt den Platz und steht im Rang vor
+        festivalhopper."""
+        a = f("festivalsunited", "Ulmer Zelt", von="20.05.2026", stadt="Ulm", kapazitaet="1.000")
+        b = f("festivalhopper", "Ulmer Zelt", von="20.05.2026", stadt="Ulm", besucher="80.000")
+        assert bund(a, b)[0].besucher == "80000"
 
     def test_sonst_zaehlt_die_kapazitaet(self):
-        a = f("festivalsunited", "Das Fest", von="23.07.2026", stadt="Karlsruhe",
-              kapazitaet="20.000")
-        assert bund(a)[0].besucher == "20000"
+        a = f("festivalsunited", "Ulmer Zelt", von="20.05.2026", stadt="Ulm", kapazitaet="1.000")
+        assert bund(a)[0].besucher == "1000"
 
     def test_ein_alter_stand_nannte_die_kapazitaet_besucher(self):
         """Der gespeicherte Stand einer Quelle ist vor der Trennung gelesen."""
-        a = f("festivalsunited", "Das Fest", von="23.07.2026", stadt="Karlsruhe",
-              besucher="20.000")
-        b = f("festivalalarm", "Das Fest", von="23.07.2026", stadt="Karlsruhe",
-              besucher="250.000")
-        assert bund(a, b)[0].besucher == "250000"
+        a = f("festivalsunited", "Ulmer Zelt", von="20.05.2026", stadt="Ulm", besucher="1.000")
+        b = f("festivalhopper", "Ulmer Zelt", von="20.05.2026", stadt="Ulm", besucher="80.000")
+        assert bund(a, b)[0].besucher == "80000"
 
 
 class TestReihenfolgeSpieltKeineRolle:

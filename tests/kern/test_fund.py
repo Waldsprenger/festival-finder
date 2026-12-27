@@ -23,8 +23,8 @@ class TestTrichter:
         assert f.lineup == ()
 
     def test_kapazitaet_ist_keine_besucherzahl(self):
-        f = fund("festivalsunited", "u", "Das Fest", kapazitaet="20.000")
-        assert (f.kapazitaet, f.besucher) == ("20000", "")
+        f = fund("festivalsunited", "u", "Ulmer Zelt", kapazitaet="1.000")
+        assert (f.kapazitaet, f.besucher) == ("1000", "")
 
     def test_ein_alter_stand_kennt_das_feld_noch_nicht(self):
         """Der gespeicherte Stand einer Quelle wird Wochen später gelesen."""
