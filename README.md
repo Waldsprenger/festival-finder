@@ -135,9 +135,10 @@ Ein vollständiger Lauf holt rund 24.000 Detailseiten. Alle Quellen sammeln
 zugleich, jede in dem Abstand, den ihr Rechner verträgt (siehe „Am 22. August
 2026: zu schnell gefragt"). Damit dauert der Lauf so lange wie seine langsamste
 Quelle; nacheinander, wie bis zum 4. Oktober 2026, waren es acht Stunden.
-Jede Seite landet gepackt unter `cache/`, ein zweiter Lauf am selben Tag kommt
-ohne einen einzigen Abruf aus. Einzelne Schritte lassen sich auch getrennt
-starten:
+Jede Seite landet gepackt unter `cache/`. Gefragt wird jede Quelle höchstens
+einmal je Woche: Ein zweiter Lauf davor nimmt ihren abgelegten Stand und kommt
+ohne einen einzigen Abruf aus, auch mit `--frisch`. Einzelne Schritte lassen
+sich auch getrennt starten:
 
 ```bash
 python -m festivalfinder sammeln --limit 20   # Testlauf mit wenigen Seiten
@@ -395,7 +396,7 @@ Trefferlisten liegen blieben; ihre 400 Festivals kamen aus dem Lauf vom
 14. Dezember, und der Lauf meldete das, noch im Vorgängerprojekt, in einem
 Issue. Seither fragt er dort höchstens einmal je Sekunde.
 
-Fünf Regeln halten das ehrlich, alle durch Tests festgehalten:
+Sechs Regeln halten das ehrlich, alle durch Tests festgehalten:
 
 * **Geschrieben** wird nur, was auch gefunden wurde. Ein Lauf mit null Funden
   lässt die Datei unangetastet — sonst löschte ausgerechnet der Lauf, der
@@ -412,8 +413,15 @@ Fünf Regeln halten das ehrlich, alle durch Tests festgehalten:
 * **Nicht wieder** kommt, was es nicht mehr gibt (404, 410), was die
   robots.txt heute verbietet und was die Quelle beantwortet hat, ohne dass ein
   Festival darauf stand. Letzteres nur, solange die Quelle wenigstens die
-  Hälfte ihres Standes liefert — darunter ist eine Seite mit Status 200 eher
+  Hälfte ihres Standes liefert und nicht auf einmal mehr als jedes zwanzigste
+  kommende Festival verstummt ist — sonst ist eine Seite mit Status 200 eher
   eine Sperrseite als ein leeres Verzeichnis.
+* **Einzeln gefragt** wird, was bekannt ist und noch bevorsteht, in der
+  Übersicht der Quelle aber fehlt. Ein zurückgezogenes Festival verschwindet so
+  beim nächsten Lauf und nicht erst nach acht Wochen; eines, das es noch gibt,
+  bleibt. Nennt die Übersicht gar nichts, ist sie selbst ausgefallen, und der
+  Stand springt ein. Fehlen mehr als 15 %, steht das im Bericht: Neue Festivals
+  fände der Lauf dann nicht.
 * **Gemeldet** wird jede Quelle außer festivalticker, die gar nicht
   geantwortet hat, und jede, bei der mehr als 15 % aus früheren Läufen kommen.
   Ab drei Wochen steht das Alter eines mitgebrachten Standes im Bericht, nach
@@ -429,8 +437,27 @@ Gedächtnis des Serverlaufs (siehe „Veröffentlichen"). Bis zum 24. Dezember 2
 war der von festivalticker die Ausnahme, weil nur ein Lauf von zu Hause ihn
 auffrischen konnte.
 
-festivism wird nur alle vier Wochen gefragt (`takt_tage`): rund 5.700 Seiten,
-die sich kaum ändern. Dazwischen gilt ihr Stand, und das ist keine Störung.
+**Höchstens einmal je Woche** fragt der Lauf eine Quelle (`takt_tage`, sechs
+Tage). Bis Weihnachten 2026 stand das nur im Zeitplan: Jeder Lauf von Hand
+fragte alle noch einmal, und dieses README riet sogar dazu. Jetzt gilt bis zum
+nächsten Montag ihr Stand, und das ist keine Störung. War der letzte Abruf nur
+ein halber, etwa weil die Frist ablief, kommt dran, was damals liegen blieb,
+und nur das. festivism wird sogar nur alle vier Wochen gefragt: rund 5.700
+Seiten, die sich kaum ändern.
+
+**Eine Antwort ist noch kein Festival.** Drei Störungen sähen aus wie ein
+gelungener Lauf, weil jede Seite mit „200 OK" kommt:
+
+* Unter zehn oder mehr Adressen steht dieselbe Seite, etwa ein Hinweis auf
+  Wartungsarbeiten. Aus jeder würde ein Festival dieses Namens, und der gute
+  Stand wäre überschrieben. Solche Funde zählen nicht. Ein „Oktoberfest" in
+  zwölf Städten bleibt, wenn die Quelle diese Seiten schon beim letzten Mal so
+  nannte.
+* Die Festivals kommen, aber ohne Termin, weil die Quelle ihn anders schreibt.
+  Trägt nicht einmal die Hälfte der kommenden Festivals ihren Termin noch, gilt
+  der Leser als überholt, und der letzte Stand springt ein.
+* Die abgelegte Datei selbst ist beschädigt. Das kostet diese Quelle ihren
+  Stand, nicht den Lauf.
 
 #### Am 22. August 2026: zu schnell gefragt
 
@@ -853,6 +880,14 @@ Bestand der Vorwoche. Gefragt werden die Quellen weiter nur nach dem laufenden
 Jahrgang, die 500 Tage kosten also keinen einzigen Abruf. Am Bestand vom
 Oktober durchgespielt, blieben am 4. Januar 2027 rund 5.700 vergangene
 Ausgaben, die sonst herausgefallen wären.
+
+Am ersten Montag im Januar nennen festival-alarm, festivalhopper und
+festivalsunited deshalb viel weniger Festivals, festival-alarm rund 100 statt
+1.000. Eine Störung ist das nicht: Was zu einem Jahrgang gehört, nach dem der
+Lauf nicht mehr fragt, zählt weder als ausgefallen noch als übernommen, und die
+Einbruchsmeldung vergleicht nur den neuen Jahrgang mit dem neuen. Ohne diese
+Regel hätten alle drei von Januar bis in den Herbst als gestört im Issue
+gestanden, und eine echte Störung wäre dahinter nicht zu sehen gewesen.
 
 * **Nichts doppelt.** Steht dieselbe Ausgabe noch da, gilt der neue Eintrag —
   auch unter anderem Namen: Räumt die Quelle ab, die bisher den Namen gab,
@@ -1354,7 +1389,7 @@ unter **Settings → Pages → Source** *GitHub Actions* wählen.
 | montags 03:17 UTC | `alles --frisch --frist 240`: jede Seite neu abrufen, die sich geändert haben kann, danach verwaisten Cache löschen |
 | donnerstags und samstags 03:17 UTC | nur den Zwischenspeicher zurückholen, damit GitHub ihn nicht löscht |
 | bei jedem Push auf `main` | `alles --ohne-sammeln`: aus dem Bestand des letzten Laufs neu erzeugen und veröffentlichen |
-| von Hand unter *Actions* | wie montags; ohne Haken bei *Alles neu abrufen* nur Veraltetes |
+| von Hand unter *Actions* | wie montags, aber ohne die Quellen, die in dieser Woche schon geantwortet haben |
 
 **Einmal die Woche**, seit Dezember 2026; bis dahin lief der Lauf jeden Tag.
 Festivals ändern sich nicht täglich, die Quellen trugen aber jeden Tag
@@ -1473,12 +1508,18 @@ Bestand — gezählt werden kommende und solche ohne Termin; vergangene zählen
 nicht mit —, geht der neue Bestand nicht hinaus. Im alten Bestand zählt
 dabei nicht mit, was allein Quellen kannten, die ruhen oder entfernt sind:
 Dass eine Quelle ruht oder herausfällt, hat ein Mensch entschieden, und was
-mit ihr wegfällt, soll nicht vom Spielraum für echte Störungen abgehen. Die Seite bleibt beim
-letzten guten Stand, der Laufbericht nennt den Grund, und der Lauf meldet sich
-(siehe unten). Ist der Rückgang echt, startet man den Lauf von Hand mit *Auch
-veröffentlichen, wenn deutlich weniger Festivals kommen*. Mit dem Bestand
-bleiben auch Preis- und Bestandsverlauf und die Chronik stehen: Ein Lauf, der
-nicht hinausgeht, soll nichts aufzeichnen, was die Seite nie gezeigt hat.
+mit ihr wegfällt, soll nicht vom Spielraum für echte Störungen abgehen. Festivals
+mit Termin zählen noch einmal für sich: Verlören mehrere Quellen nur ihre
+Termine, bliebe die Summe gleich, und auf der Seite wären die Festivals trotzdem
+nicht mehr zu finden, denn Terminlose zeigt sie erst auf Wunsch.
+
+Die Seite bleibt beim letzten guten Stand, der Laufbericht nennt den Grund, und
+der Lauf meldet sich (siehe unten). Ist der Rückgang echt, startet man den Lauf
+von Hand mit *Auch veröffentlichen, wenn deutlich weniger Festivals kommen*. Die
+Quellen fragt er dabei nicht noch einmal, und die neuen Zahlen gelten von da an
+als Maßstab. Mit dem Bestand bleiben auch Preis- und Bestandsverlauf, Chronik und
+Maßstab stehen: Ein Lauf, der nicht hinausgeht, soll nichts aufzeichnen, was die
+Seite nie gezeigt hat.
 
 ### Wenn der Lauf Hilfe braucht
 
@@ -1629,8 +1670,9 @@ einmal falsch in den Daten:
 | `tests/seite/test_sprachdatei.py` | Anführungszeichen, dreizehn Sprachen, Platzhalter, Schlüssel |
 | `tests/seite/test_aufbau.py` | Kette, Felder, Sortierung, Karte, Module, Faltung |
 | `tests/seite/test_rechtstexte.py` | Datenschutz, Fußnote und Impressum gegen das, was die Seite wirklich tut: Daten und Quellen, fremde Server und was an sie geht, was auf dem Gerät bleibt, wer sie ausliefert |
-| `tests/test_sammeln.py` | der Ablauf des Laufs: alle Quellen zugleich, Parsefehler, Schweigen, Zwischenspeicher, letzter guter Stand, Takt |
-| `tests/test_pruefung.py` | Selbstprüfung, Einbruchsmeldung, Schranke vor dem Veröffentlichen |
+| `tests/test_sammeln.py` | der Ablauf des Laufs: alle Quellen zugleich, Parsefehler, Schweigen, Zwischenspeicher, letzter guter Stand, Takt, Jahreswechsel, Antworten ohne Inhalt |
+| `tests/test_sammelbefehl.py` | der Sammelbefehl als Ganzes mit erfundenen Quellen: vom Dezember in den Januar, zurückgehaltener Bestand, Bericht |
+| `tests/test_pruefung.py` | Selbstprüfung, Einbruchsmeldung, langsamer Schwund, Schranke vor dem Veröffentlichen |
 | `tests/test_werkzeug.py` | Preisgeschichte und der Stand je Quelle |
 | `tests/test_heimlauf.py` | der wöchentliche Heimlauf: dass er zurzeit steht, Takt bis zum Samstag, Ruhe nach einer Absage, nur der Stand wird veröffentlicht, die Aufgabe |
 | `tests/test_gedaechtnis.py` | das Gedächtnis des Serverlaufs: der neuere Stand gewinnt, nichts landet außerhalb von `data/`, was von den drei entfernten Quellen stammen kann, geht, ein gescheitertes Packen lässt das letzte liegen, und ohne Gedächtnis endet der Lauf |
@@ -1661,9 +1703,18 @@ geprüft werden sie deshalb für sich, in `test_eigenheiten.py`.
 ## Wenn eine Quelle sich ändert
 
 Ändert eine Seite ihren Aufbau, liefert ihr Leser stillschweigend weniger — in
-der Gesamtliste fällt das kaum auf, weil sieben andere weiter füllen. Der Lauf
+der Gesamtliste fällt das kaum auf, weil die anderen weiter füllen. Der Lauf
 vergleicht deshalb jede Quelle mit dem letzten Mal (`data/quellen_stand.json`)
-und meldet, wenn eine um mehr als ein Fünftel einbricht. Ebenso gemeldet wird,
+und meldet, wenn eine um mehr als ein Fünftel einbricht.
+
+Dazu vergleicht er mit den letzten drei Monaten, und zwar das, was nach dem
+laufenden Monat noch kommt: Festivals, Termine, Line-ups und Preise. Von allein
+wird das nicht weniger, denn angekündigt wird laufend dazu. Fehlt mehr als ein
+Viertel, steht es im Bericht. So fällt auf, wenn eine Quelle ihre Preise anders
+schreibt — die Zahl der Funde bleibt dabei gleich — oder wenn sie Woche für
+Woche ein paar Prozent verliert, jedes Mal zu wenig für eine Meldung.
+
+Ebenso gemeldet wird,
 wie viele Detailseiten ein Leser gar nicht verarbeiten konnte: Ein einzelner
 unerwarteter Wert kostet dieses Festival, nicht den Lauf — aber er soll
 auffallen. Ein Preis wie „8.900.00" im Datenblatt hat auf diese Weise 26
@@ -1678,7 +1729,9 @@ Besucherzahl plausibel, steht im Preisfeld ein Preis, blieb eine Dublette
 übrig? Jeder dieser Punkte war schon einmal falsch — zehn Koordinaten in Mexiko
 und Buenos Aires, ein Jahrgang 2027 mit Termin im August 2026, eine
 Besucherzahl mit 66 Stellen, „Pop Punk" als Preis, eine doppelte Nachtwacht.
-Was die Prüfung findet, steht am Ende des Laufs im Protokoll.
+Was die Prüfung an kommenden Festivals findet, steht als Warnung im Bericht und
+damit im Issue; bis Weihnachten 2026 stand es nur im Protokoll, und das liest
+niemand.
 
 ### Die Prüfstelle für alle Quellen
 

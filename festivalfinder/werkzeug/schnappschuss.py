@@ -36,7 +36,8 @@ im Projekt. Bis zum 24. Dezember 2026 war die von festivalticker die Ausnahme
 
 import gzip
 import json
-from dataclasses import asdict, dataclass, field
+import zlib
+from dataclasses import asdict, dataclass, field, fields
 from datetime import date, datetime
 
 from ..kern import zeit
@@ -55,6 +56,9 @@ ORDNER = DATA / "schnappschuss"
 ALTERSGRENZE_TAGE = 21
 #: Länger trägt ein Datensatz nicht, den die Quelle nicht mehr bestätigt hat
 HOECHSTALTER_TAGE = 56
+#: Was beim Lesen einer beschädigten Datei herauskommt
+UNLESBAR = (OSError, EOFError, zlib.error, ValueError, TypeError, AttributeError)
+_FELDER = {f.name for f in fields(Fund)}
 
 
 @dataclass
@@ -66,6 +70,8 @@ class Vorrat:
     stand: str = ""
     #: Adresse → wann sie zuletzt gelesen wurde, wo das vor `stand` liegt
     gelesen: dict[str, str] = field(default_factory=dict)
+    #: Warum die Datei nicht zu lesen war; leer, wenn es nichts zu klagen gibt
+    fehler: str = ""
 
     def datum(self, f: Fund) -> str:
         """Wann die Quelle diesen Datensatz zuletzt beantwortet hat."""
@@ -86,7 +92,9 @@ def _als_zeile(f: Fund) -> dict:
 
 
 def _aus_zeile(d: dict) -> Fund:
-    return Fund(**{**d,
+    """Ein Datensatz von damals. Felder, die es im `Fund` nicht mehr gibt,
+    fallen weg: Sonst wäre nach dem Umbenennen eines Feldes jeder Stand unlesbar."""
+    return Fund(**{**{k: v for k, v in d.items() if k in _FELDER},
                    "von": zeit.aus_iso(d.get("von")),
                    "bis": zeit.aus_iso(d.get("bis")),
                    "lineup": tuple(d.get("lineup") or ())})
@@ -136,16 +144,26 @@ def schreiben(quelle: str, funde: list[Fund], *, frisch: bool = True,
 
 
 def stand_von(quelle: str) -> str:
-    """Nur das Datum des abgelegten Standes; leer, wenn es keinen gibt."""
-    return _inhalt(quelle).get("stand", "")
+    """Nur das Datum des abgelegten Standes; leer, wenn es keinen lesbaren gibt."""
+    try:
+        return _inhalt(quelle).get("stand", "")
+    except UNLESBAR:
+        return ""
 
 
 def vorrat(quelle: str) -> Vorrat:
-    """Der abgelegte Stand samt Datum je Datensatz; leer, wenn es keinen gibt."""
-    inhalt = _inhalt(quelle)
-    return Vorrat(funde=[_aus_zeile(d) for d in (inhalt.get("records") or [])],
-                  stand=inhalt.get("stand", ""),
-                  gelesen=dict(inhalt.get("gelesen") or {}))
+    """Der abgelegte Stand samt Datum je Datensatz; leer, wenn es keinen gibt.
+
+    Eine beschädigte Datei kostet diese Quelle ihren Stand, nicht den Lauf. Der
+    Grund steht dann in `fehler`, damit er gemeldet werden kann.
+    """
+    try:
+        inhalt = _inhalt(quelle)
+        return Vorrat(funde=[_aus_zeile(d) for d in (inhalt.get("records") or [])],
+                      stand=inhalt.get("stand", ""),
+                      gelesen=dict(inhalt.get("gelesen") or {}))
+    except UNLESBAR as exc:
+        return Vorrat(fehler=f"{type(exc).__name__}: {exc}")
 
 
 def lesen(quelle: str) -> tuple[list[Fund], str]:

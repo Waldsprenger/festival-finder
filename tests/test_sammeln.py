@@ -4,9 +4,12 @@ Geprüft wird hier, was `sammeln.py` selbst entscheidet: dass ein Parsefehler
 das Festival kostet und nicht den Lauf, dass eine schweigende oder umgebaute
 Quelle ihren mitgebrachten Stand bekommt — und dass ein Lauf, der jede Seite
 von der Platte nimmt, diesen Stand nicht neu datiert. Dazu, Seite für Seite,
-wann ein Datensatz aus einem früheren Lauf einspringen darf und wann nicht mehr.
+wann ein Datensatz aus einem früheren Lauf einspringen darf und wann nicht mehr,
+und woran zu merken ist, dass eine Quelle zwar antwortet, aber nichts Brauchbares.
 """
 
+import gzip
+import json
 import threading
 from datetime import date, timedelta
 
@@ -18,6 +21,11 @@ from festivalfinder.quellen import Quelle, alle
 from festivalfinder.werkzeug import chronik, schnappschuss
 
 from .conftest import StillerAbrufer
+
+#: Ein heiler Stand, gepackt — zum Abschneiden und Verdrehen
+GANZ = gzip.compress(json.dumps({"quelle": "wannafest", "stand": "2026-12-01", "records": [
+    {"quelle": "wannafest", "url": f"https://ft.test/{i}", "name": f"Fest {i}"}
+    for i in range(50)]}).encode("utf-8"))
 
 
 class Verzeichnis(Quelle):
@@ -51,6 +59,10 @@ def netz_mit(seiten):
                            for s in seiten})
 
 
+def vor_tagen(tage: int) -> str:
+    return (date.today() - timedelta(days=tage)).isoformat()
+
+
 class TestEinlesen:
     def test_ein_parsefehler_kostet_das_festival_nicht_den_lauf(self, ordner):
         netz = netz_mit(["a", "b"])
@@ -81,11 +93,12 @@ class TestMitgebrachterStand:
     def test_eine_schweigende_quelle_bekommt_ihren_stand(self, ordner):
         schnappschuss.schreiben("festivalticker", [
             fund("festivalticker", "https://ft.test/alt", "Fest alt")])
+        _stand_setzen(vor_tagen(7))
         netz = netz_mit([])                        # keine Seite antwortet
         funde, ergebnis = sammeln.funde_sammeln(netz, 2026,
                                                 quellen=[Verzeichnis()])
         assert [f.name for f in funde] == ["Fest alt"]
-        assert ergebnis.mitgebracht == {"festivalticker": date.today().isoformat()}
+        assert ergebnis.mitgebracht == {"festivalticker": vor_tagen(7)}
 
     def test_ein_lauf_aus_dem_zwischenspeicher_datiert_nichts_um(self, ordner):
         """Der Zwischenspeicher liefert die Seiten weiter, auch wenn die Quelle
@@ -112,10 +125,6 @@ class TestMitgebrachterStand:
         assert schnappschuss.stand_von("festivalticker") == date.today().isoformat()
 
 
-def vor_tagen(tage: int) -> str:
-    return (date.today() - timedelta(days=tage)).isoformat()
-
-
 class Andere(Verzeichnis):
     """Eine Quelle ohne mitgebrachten Stand — ihren legt der Lauf selbst ab."""
 
@@ -131,11 +140,12 @@ class Andere(Verzeichnis):
         return super().lesen(netz, url, html)
 
 
-def vorrat_anlegen(*kennungen: str, stand: str = "") -> None:
+def vorrat_anlegen(*kennungen: str, stand: str = "", **angaben) -> None:
+    """Der Stand vom letzten Lauf, also von vor einer Woche."""
     schnappschuss.schreiben("wannafest", [
-        fund("wannafest", f"https://ft.test/{k}", f"Fest {k}") for k in kennungen])
-    if stand:
-        _stand_setzen(stand, "wannafest")
+        fund("wannafest", f"https://ft.test/{k}", f"Fest {k}", **angaben)
+        for k in kennungen])
+    _stand_setzen(stand or vor_tagen(7), "wannafest")
 
 
 def namen(funde) -> list[str]:
@@ -264,11 +274,12 @@ class TestSammelquelle:
         (quelle,) = (q for q in alle() if q.name == "festileaks")
         schnappschuss.schreiben("festileaks", [
             fund("festileaks", "https://festileaks.com/festival/pitfest/2027/", "Pitfest")])
+        _stand_setzen(vor_tagen(7), "festileaks")
         netz = StillerAbrufer()                    # die Agenda antwortet nicht
         funde, ergebnis = sammeln.funde_sammeln(netz, 2026, quellen=[quelle])
         assert len(netz.gefragt) == 1 and "/agenda-ajax/" in netz.gefragt[0]
         assert namen(funde) == ["Pitfest"]
-        assert ergebnis.mitgebracht == {"festileaks": date.today().isoformat()}
+        assert ergebnis.mitgebracht == {"festileaks": vor_tagen(7)}
 
 
 class TestGescheiterteQuelle:
@@ -303,6 +314,220 @@ class TestGescheiterteQuelle:
         funde, ergebnis = sammeln.funde_sammeln(netz_mit([]), 2026, quellen=[Umgebaut()])
         assert funde == [] and ergebnis.funde == {"wannafest": 0}
 
+    def test_auch_ein_unerwarteter_fehler_kostet_nur_seine_quelle(self, ordner, monkeypatch):
+        def bricht(name):
+            if name == "wannafest":
+                raise RuntimeError("Platte weg")
+            return schnappschuss.Vorrat()
+
+        monkeypatch.setattr(schnappschuss, "vorrat", bricht)
+        netz = netz_mit(["a", "b"])
+        funde, ergebnis = sammeln.funde_sammeln(netz, 2026, quellen=[Andere(), Verzeichnis()])
+        assert {f.quelle for f in funde} == {"festivalticker"} and len(funde) == 2
+        assert ergebnis.funde == {"wannafest": 0, "festivalticker": 2}
+        assert any("Platte weg" in m for m in netz.meldungen)
+
+    def test_laesst_sich_der_stand_nicht_ablegen_bleiben_die_funde(self, ordner, monkeypatch):
+        def voll(*args, **kw):
+            raise OSError(28, "No space left on device")
+
+        monkeypatch.setattr(schnappschuss, "schreiben", voll)
+        netz = netz_mit(["a", "b"])
+        funde, ergebnis = sammeln.funde_sammeln(netz, 2026, quellen=[Andere()])
+        assert namen(funde) == ["Fest a", "Fest b"]
+        assert ergebnis.parsefehler == {}
+        assert any("Stand nicht abgelegt" in m for m in netz.meldungen)
+
+    @pytest.mark.parametrize("inhalt", [
+        b"", b"kein gzip", GANZ[:60], GANZ[:20] + b"\xff\x07\xff" + GANZ[23:],
+        gzip.compress(b'{"records": [{"quelle"'), gzip.compress(b'["keine", "Quelle"]')])
+    def test_ein_beschaedigter_stand_kostet_nur_sich_selbst(self, ordner, inhalt):
+        """Vorher brach das Lesen ab, bevor die Quelle gefragt wurde — und zwar
+        in jeder Woche wieder, denn die Datei blieb liegen."""
+        vorrat_anlegen("a", "b", "c")
+        schnappschuss.datei("wannafest").write_bytes(inhalt)
+        netz = netz_mit(["a", "b"])
+        funde, ergebnis = sammeln.funde_sammeln(netz, 2026, quellen=[Andere()])
+        assert namen(funde) == ["Fest a", "Fest b"]
+        assert any("ist nicht lesbar" in m for m in netz.meldungen)
+        # … und der nächste Lauf findet wieder einen heilen
+        assert len(schnappschuss.vorrat("wannafest").funde) == 2
+
+
+class TestJahreswechsel:
+    """Am 4. Januar 2027 springt der Jahrgang weiter. Mehrere Quellen werden
+    dann nach dem Vorjahr nicht mehr gefragt, und was nicht gefragt wurde, ist
+    nicht ausgefallen."""
+
+    @pytest.mark.parametrize("von,bis,jahr,alt", [
+        (date(2026, 7, 1), date(2026, 7, 3), "", True),
+        (date(2026, 12, 30), date(2027, 1, 1), "", False),     # endet im neuen Jahr
+        (date(2027, 7, 1), None, "", False),
+        (None, None, "2026", True),                            # nur der Jahrgang genannt
+        (None, None, "2027", False),
+        (None, None, "", False),                               # gar nichts: weiter offen
+    ])
+    def test_was_zum_alten_jahrgang_gehoert(self, von, bis, jahr, alt):
+        f = fund("wannafest", "https://ft.test/x", "Fest", von=von, bis=bis, jahr=jahr)
+        assert sammeln.vorbei(f, 2027) is alt
+        assert sammeln.vorbei(f, 2026) is False
+
+    def test_der_vorjahrgang_ist_nicht_ausgefallen(self, ordner):
+        """Sonst stünden von Januar bis in den Herbst „1.785 von 3.625
+        Datensätzen aus früheren Läufen" im Issue."""
+        alt = [fund("wannafest", f"https://ft.test/alt{i}", f"Alt {i}",
+                    von=date(2026, 7, 1)) for i in range(20)]
+        neu = [fund("wannafest", f"https://ft.test/{k}", f"Fest {k}",
+                    von=date(2027, 7, 1)) for k in "ab"]
+        schnappschuss.schreiben("wannafest", alt + neu)
+        _stand_setzen(vor_tagen(7), "wannafest")
+        netz = netz_mit(["a", "b"])
+        funde, ergebnis = sammeln.funde_sammeln(netz, 2027, quellen=[Andere()])
+        assert namen(funde) == ["Fest a", "Fest b"]
+        assert ergebnis.uebernommen == {} and ergebnis.ungenannt == {}
+        assert pruefung.rueckgriffe(ergebnis) == []
+        # Gefragt wurde auch keine der alten Adressen
+        assert not [u for u in netz.gefragt if "alt" in u]
+
+    def test_antworten_gelten_auch_wenn_der_jahrgang_klein_ist(self, ordner):
+        """Gemessen an 23 Festivals wären zwei Funde verdächtig wenig, gemessen
+        an den drei des neuen Jahrgangs nicht: Die leere Seite c ist eine Antwort."""
+        alt = [fund("wannafest", f"https://ft.test/alt{i}", f"Alt {i}",
+                    von=date(2026, 7, 1)) for i in range(20)]
+        neu = [fund("wannafest", f"https://ft.test/{k}", f"Fest {k}",
+                    von=date(2027, 7, 1)) for k in "abc"]
+        schnappschuss.schreiben("wannafest", alt + neu)
+        _stand_setzen(vor_tagen(7), "wannafest")
+        funde, _ = sammeln.funde_sammeln(netz_mit("abc"), 2027,
+                                         quellen=[Andere("abc", leer="c")])
+        assert namen(funde) == ["Fest a", "Fest b"]
+
+
+class Neutral(Andere):
+    """Liest, was auf der Seite steht: `Name|Termin`."""
+
+    def lesen(self, netz, url, html):
+        name, _, tag = html.partition("|")
+        return fund(self.name, url, name, von=date.fromisoformat(tag) if tag else None)
+
+
+def viele(n: int, zeile) -> StillerAbrufer:
+    return StillerAbrufer({f"https://ft.test/{i}": zeile(i) for i in range(n)})
+
+
+class TestAntwortOhneInhalt:
+    """Die Quelle antwortet mit „200 OK", aber nicht mit ihren Festivals."""
+
+    BALD = (date.today() + timedelta(days=60)).isoformat()
+
+    def test_ueberall_dieselbe_seite(self, ordner):
+        """Eine Wartungsseite unter jeder Adresse: 30 Funde wie immer, alle
+        gleichen Namens. Der letzte gute Stand darf ihnen nicht weichen."""
+        vorrat_anlegen(*map(str, range(30)))
+        netz = viele(30, lambda i: "Wartungsarbeiten")
+        funde, ergebnis = sammeln.funde_sammeln(netz, 2026, quellen=[Neutral(range(30))])
+        assert {f.name for f in funde} == {f"Fest {i}" for i in range(30)}
+        assert ergebnis.parsefehler == {"wannafest": 30}
+        assert any("Wartungsarbeiten" in m for m in netz.meldungen)
+        assert {f.name for f in schnappschuss.vorrat("wannafest").funde} == {
+            f"Fest {i}" for i in range(30)}
+        assert pruefung.rueckgriffe(ergebnis)
+
+    def test_nur_auf_einem_teil_der_seiten(self, ordner):
+        vorrat_anlegen(*map(str, range(40)))
+        netz = viele(40, lambda i: "Fehler" if i < 12 else f"Fest {i}")
+        funde, ergebnis = sammeln.funde_sammeln(netz, 2026, quellen=[Neutral(range(40))])
+        assert {f.name for f in funde} == {f"Fest {i}" for i in range(40)}
+        assert ergebnis.uebernommen == {"wannafest": 12}
+
+    def test_ein_oktoberfest_gibt_es_in_vielen_staedten(self, ordner):
+        """Hießen sie schon beim letzten Mal so, ist nichts passiert."""
+        schnappschuss.schreiben("wannafest", [
+            fund("wannafest", f"https://ft.test/{i}", "Oktoberfest 2026") for i in range(12)])
+        _stand_setzen(vor_tagen(7), "wannafest")
+        netz = viele(12, lambda i: "Oktoberfest")
+        funde, ergebnis = sammeln.funde_sammeln(netz, 2026, quellen=[Neutral(range(12))])
+        assert len(funde) == 12 and ergebnis.parsefehler == {}
+        assert {f.name for f in funde} == {"Oktoberfest"}
+
+    def test_die_termine_sind_verschwunden(self, ordner):
+        """Schreibt die Quelle ihr Datum anders, kommen alle Festivals an, nur
+        ohne Termin — und fielen damit lautlos aus jeder Suche."""
+        vorrat_anlegen(*map(str, range(30)), von=date.fromisoformat(self.BALD))
+        netz = viele(30, lambda i: f"Fest {i}")
+        funde, ergebnis = sammeln.funde_sammeln(netz, 2026, quellen=[Neutral(range(30))])
+        assert all(f.von for f in funde) and len(funde) == 30
+        assert ergebnis.mitgebracht == {"wannafest": vor_tagen(7)}
+        assert all(f.von for f in schnappschuss.vorrat("wannafest").funde)
+        assert any("nur noch bei 0 einen" in m for m in netz.meldungen)
+        (warnung,) = pruefung.rueckgriffe(ergebnis)
+        assert warnung.startswith("wannafest: ließ sich nicht lesen")
+
+    def test_ein_paar_verschobene_festivals_sind_kein_umbau(self, ordner):
+        vorrat_anlegen(*map(str, range(30)), von=date.fromisoformat(self.BALD))
+        netz = viele(30, lambda i: f"Fest {i}" + (f"|{self.BALD}" if i > 9 else ""))
+        funde, ergebnis = sammeln.funde_sammeln(netz, 2026, quellen=[Neutral(range(30))])
+        assert sum(1 for f in funde if f.von) == 20
+        assert ergebnis.mitgebracht == {}
+
+    def test_ein_termin_der_vorbei_ist_darf_gehen(self, ordner):
+        """festivalabroad nimmt ihn weg, sobald das Fest vorüber ist."""
+        vorrat_anlegen(*map(str, range(30)), von=date.today() - timedelta(days=3))
+        netz = viele(30, lambda i: f"Fest {i}")
+        funde, ergebnis = sammeln.funde_sammeln(netz, 2020, quellen=[Neutral(range(30))])
+        assert not any(f.von for f in funde) and ergebnis.mitgebracht == {}
+
+    def test_viele_verstummte_seiten_auf_einmal_sind_keine_antwort(self, ordner):
+        """Ein Drittel der Seiten kommt ohne Festival: Vor Weihnachten 2026 war
+        das eine Antwort, und die 40 Festivals waren weg."""
+        kennungen = [str(i) for i in range(120)]
+        vorrat_anlegen(*kennungen)
+        funde, ergebnis = sammeln.funde_sammeln(
+            netz_mit(kennungen), 2026, quellen=[Andere(kennungen, leer=kennungen[:40])])
+        assert len(funde) == 120 and ergebnis.uebernommen == {"wannafest": 40}
+        assert ergebnis.seiten == {"wannafest": 120}
+        assert ergebnis.ohne_fund == {"wannafest": 40}
+
+
+class TestNichtMehrGenannt:
+    """Was eine Übersicht nicht mehr nennt, wird einzeln gefragt."""
+
+    def test_eine_404_nimmt_es_sofort_heraus(self, ordner):
+        """Ein zurückgezogenes Festival blieb sonst bis zu acht Wochen stehen."""
+        class Weg(StillerAbrufer):
+            def fetch(self, url, retries=3, pruefen=None):
+                if url.endswith("/z"):
+                    self.verschwunden.add(url)
+                return super().fetch(url, retries, pruefen)
+
+        vorrat_anlegen("a", "b", "z")
+        netz = Weg({"https://ft.test/a": "x", "https://ft.test/b": "x"})
+        funde, ergebnis = sammeln.funde_sammeln(netz, 2026, quellen=[Andere()])
+        assert namen(funde) == ["Fest a", "Fest b"]
+        assert "https://ft.test/z" in netz.gefragt
+        assert ergebnis.ungenannt == {"wannafest": 1}
+
+    def test_eine_seite_die_es_noch_gibt_bleibt(self, ordner):
+        vorrat_anlegen("a", "b", "z")
+        funde, ergebnis = sammeln.funde_sammeln(netz_mit("abz"), 2026, quellen=[Andere()])
+        assert namen(funde) == ["Fest a", "Fest b", "Fest z"]
+        assert ergebnis.uebernommen == {}
+
+    def test_was_vorbei_ist_wird_nicht_mehr_gefragt(self, ordner):
+        vorrat_anlegen("a", "z", von=date.today() - timedelta(days=3))
+        netz = netz_mit("az")
+        _, ergebnis = sammeln.funde_sammeln(netz, 2020, quellen=[Andere()])
+        assert not [u for u in netz.gefragt if u.endswith("/z")]
+        assert ergebnis.ungenannt == {}
+
+    def test_nennt_sie_gar_nichts_wird_auch_nichts_einzeln_gefragt(self, ordner):
+        """Dann ist die Übersicht selbst ausgefallen."""
+        vorrat_anlegen("a", "b")
+        netz = netz_mit("ab")
+        funde, ergebnis = sammeln.funde_sammeln(netz, 2026, quellen=[Andere(seiten=())])
+        assert netz.gefragt == [] and namen(funde) == ["Fest a", "Fest b"]
+        assert ergebnis.mitgebracht == {"wannafest": vor_tagen(7)}
+
 
 class Selten(Andere):
     """Eine Quelle, die nur alle vier Wochen gefragt wird."""
@@ -310,11 +535,15 @@ class Selten(Andere):
     takt_tage = 25
 
 
+#: Der Jahrgang, nach dem ein gewöhnlicher Lauf fragt — ein früherer holt das Archiv
+DIESES_JAHR = date.today().year
+
+
 class TestTakt:
     def test_solange_ihr_stand_gilt_wird_sie_nicht_gefragt(self, ordner):
         vorrat_anlegen("a", "b", stand=vor_tagen(3))
         netz = netz_mit(["a", "b"])
-        funde, ergebnis = sammeln.funde_sammeln(netz, 2026, quellen=[Selten()])
+        funde, ergebnis = sammeln.funde_sammeln(netz, DIESES_JAHR, quellen=[Selten()])
         assert netz.gefragt == []
         assert namen(funde) == ["Fest a", "Fest b"]
         assert ergebnis.takt == {"wannafest": vor_tagen(3)}
@@ -326,6 +555,74 @@ class TestTakt:
         _, ergebnis = sammeln.funde_sammeln(netz, 2026, quellen=[Selten()])
         assert netz.gefragt
         assert ergebnis.takt == {}
+
+    def test_ohne_eigene_angabe_hoechstens_einmal_je_woche(self, ordner):
+        """So ist es den Betreibern zugesagt. Bis Weihnachten 2026 fragte jeder
+        Handlauf alle Quellen noch einmal, und das README riet sogar dazu."""
+        vorrat_anlegen("a", "b", stand=vor_tagen(5))
+        netz = netz_mit(["a", "b"])
+        funde, ergebnis = sammeln.funde_sammeln(netz, DIESES_JAHR, quellen=[Andere()])
+        assert netz.gefragt == [] and namen(funde) == ["Fest a", "Fest b"]
+        assert ergebnis.takt == {"wannafest": vor_tagen(5)}
+        assert pruefung.rueckgriffe(ergebnis) == []
+
+        vorrat_anlegen("a", "b", stand=vor_tagen(6))        # der nächste Montag
+        sammeln.funde_sammeln(netz, DIESES_JAHR, quellen=[Andere()])
+        assert len(netz.gefragt) == 2
+
+    def test_wer_das_archiv_holt_fragt_nur_nach_dem_was_fehlt(self, ordner):
+        """`--since 2006` will Jahrgänge, die im Stand nicht stehen."""
+        vorrat_anlegen("a", "b", stand=vor_tagen(2))
+        netz = netz_mit(["a", "b", "von2006"])
+        funde, ergebnis = sammeln.funde_sammeln(netz, 2006, quellen=[Andere(["a", "b", "von2006"])])
+        assert netz.gefragt == ["https://ft.test/von2006"]
+        assert namen(funde) == ["Fest a", "Fest b", "Fest von2006"]
+        assert ergebnis.takt == {} and ergebnis.uebernommen == {}
+
+    def test_auch_eine_liste_wartet(self, ordner):
+        class Gefragt(Liste):
+            def sammeldatei(self, netz, seit):
+                pytest.fail("wurde gefragt")
+
+        vorrat_anlegen("a", stand=vor_tagen(2))
+        funde, _ = sammeln.funde_sammeln(netz_mit([]), DIESES_JAHR, quellen=[Gefragt()])
+        assert namen(funde) == ["Fest a"]
+
+    def test_nach_einem_halben_abruf_kommt_der_rest_dran(self, ordner):
+        """Lief die Frist ab, trug der Stand trotzdem das Datum von heute, und
+        eine Quelle mit vier Wochen Takt ließ den Rest so lange liegen."""
+        schnappschuss.schreiben("wannafest", [
+            fund("wannafest", f"https://ft.test/{k}", f"Alt {k}") for k in "abcd"],
+            gelesen={f"https://ft.test/{k}": vor_tagen(30) for k in "cd"})
+        netz = netz_mit("abcd")
+        netz.geholt["ft.test"] = 1
+        funde, ergebnis = sammeln.funde_sammeln(netz, DIESES_JAHR, quellen=[Selten("abcd")])
+        assert sorted(netz.gefragt) == ["https://ft.test/c", "https://ft.test/d"]
+        assert namen(funde) == ["Alt a", "Alt b", "Fest c", "Fest d"]
+        assert ergebnis.uebernommen == {} and ergebnis.takt == {}
+        assert ergebnis.funde == {"wannafest": 4}
+        # Jeder Datensatz behält das Datum, an dem er gelesen wurde
+        vorrat = schnappschuss.vorrat("wannafest")
+        assert {vorrat.datum(f) for f in vorrat.funde} == {date.today().isoformat()}
+
+    def test_ein_paar_liegen_gebliebene_warten(self, ordner):
+        """Fünf von hundert Seiten antworten nie auf Anhieb."""
+        kennungen = [str(i) for i in range(100)]
+        schnappschuss.schreiben("wannafest", [
+            fund("wannafest", f"https://ft.test/{k}", f"Fest {k}") for k in kennungen],
+            gelesen={f"https://ft.test/{k}": vor_tagen(30) for k in kennungen[:5]})
+        netz = netz_mit(kennungen)
+        funde, ergebnis = sammeln.funde_sammeln(netz, DIESES_JAHR, quellen=[Selten(kennungen)])
+        assert netz.gefragt == [] and len(funde) == 100
+        assert ergebnis.takt == {"wannafest": date.today().isoformat()}
+
+    def test_offline_gilt_kein_takt(self, ordner):
+        """`--offline` liest die gespeicherten Seiten mit den Lesern von heute."""
+        vorrat_anlegen("a", stand=vor_tagen(1))
+        netz = netz_mit(["a"])
+        netz.offline = True
+        sammeln.funde_sammeln(netz, 2026, quellen=[Andere("a")])
+        assert netz.gefragt
 
     def test_ohne_stand_sofort(self, ordner):
         netz = netz_mit(["a"])
@@ -496,8 +793,6 @@ class TestRuhendeQuelle:
 
 def _stand_setzen(datum: str, quelle: str = "festivalticker") -> None:
     """Den abgelegten Stand künstlich altern lassen."""
-    import gzip
-    import json
     p = schnappschuss.datei(quelle)
     inhalt = json.loads(gzip.decompress(p.read_bytes()).decode("utf-8"))
     inhalt["stand"] = datum

@@ -30,10 +30,12 @@ class Quelle:
     #: keine Anfrage, auch keine nach der robots.txt, und bleibt im Bestand,
     #: bis ihr Stand zu alt ist.
     angehalten: str = ""
-    #: So viele Tage gilt ihr letzter Stand, bevor sie wieder gefragt wird; 0
-    #: heißt: in jedem Lauf. Für Verzeichnisse, die sich kaum ändern und viele
-    #: Seiten haben — jeder Abruf dort ist Last ohne Neuigkeit.
-    takt_tage: int = 0
+    #: So viele Tage gilt ihr letzter Stand, bevor sie wieder gefragt wird. Die
+    #: Vorgabe hält, was den Betreibern zugesagt ist: höchstens einmal je Woche,
+    #: auch wenn jemand den Lauf von Hand noch einmal startet. Mehr steht bei
+    #: Verzeichnissen, die sich kaum ändern und viele Seiten haben — jeder Abruf
+    #: dort ist Last ohne Neuigkeit.
+    takt_tage: int = 6
 
     def adressen(self, netz: Abrufer, seit: int) -> list[str]:
         """Die Detailseiten ab Jahrgang `seit`."""

@@ -20,6 +20,7 @@ Für den Lauf auf GitHub (nicht für zu Hause: das Packen räumt den Seitencache
 """
 
 import argparse
+import re
 import sys
 import tarfile
 import time
@@ -59,6 +60,27 @@ def _zaehlen(fehlgeschlagen: list[str], mit_grund: bool) -> dict[str, int]:
     return dict(sorted(zaehler.items(), key=lambda p: -p[1]))
 
 
+def _zusammenfassen(meldungen: list[str], je_art: int = 3, hoechstens: int = 40) -> list[str]:
+    """Die Meldungen für den Bericht: von jeder Art die ersten, vom Rest die Zahl.
+
+    Bis Weihnachten 2026 kamen schlicht die ersten vierzig hinein. Am
+    21. Dezember blieben bei einer einzigen Quelle vierzig Listen liegen, und
+    was danach geschah, stand nirgends mehr.
+    """
+    arten: dict[str, list[str]] = {}
+    for m in meldungen:
+        art = re.sub(r"\d+", "#", re.sub(r"https?://([^/\s]+)\S*", r"\1", m))
+        arten.setdefault(art, []).append(m)
+    raus = []
+    for gleiche in arten.values():
+        raus += gleiche[:je_art]
+        if (rest := len(gleiche) - je_art) > 0:
+            raus.append(f"… und {rest} weitere dieser Art")
+    if len(raus) > hoechstens:
+        raus = [*raus[:hoechstens], f"… und {len(raus) - hoechstens} weitere Zeilen"]
+    return raus
+
+
 def adressen_abgeschalteter(bestand: list[dict], aktiv: set[str]) -> list[str]:
     """Die Seiten im Bestand, die von Quellen stammen, die nicht mehr laufen."""
     return [url for d in bestand
@@ -84,6 +106,9 @@ def befehl_sammeln(args) -> int:
         print("Frischer Lauf: der Seitencache wird übergangen.", flush=True)
 
     funde, ergebnis = sammeln.funde_sammeln(netz, args.since, limit=args.limit)
+    je_quelle: dict[str, list] = {}
+    for f in funde:
+        je_quelle.setdefault(f.quelle, []).append(f)
     namen, bandstatistik, doppelt, kuerzel = lauf.vorbereiten(funde)
     if doppelt:
         print("  Kürzel als eigener Act im Programm, Alias bleibt aus: "
@@ -113,8 +138,10 @@ def befehl_sammeln(args) -> int:
             festivals, [Festival.aus_json(d) for d in bisher], heute, grenze, aktiv)):
         print(f"  {behalten} vergangene Ausgaben aus dem letzten Bestand behalten")
 
-    for widerspruch in pruefung.stimmigkeit(festivals):
-        print(f"  ! Widerspruch in den Daten: {widerspruch}", file=sys.stderr)
+    # Was vorbei ist, kommt teils aus älteren Beständen und wird nicht mehr
+    # besser; gemeldet wird, was noch jemand sucht
+    widersprueche = pruefung.stimmigkeit(
+        [f for f in festivals if pruefung.kommend(f.von, f.bis, heute)])
 
     # Die Schranke steht vor allem, was Spuren hinterlässt: Ein Bestand, der
     # nicht hinausgeht, schreibt weder Preis- noch Neuheitenverlauf fort —
@@ -140,9 +167,14 @@ def befehl_sammeln(args) -> int:
 
     # Nur ein vollständiger Lauf misst sich am letzten — ein Teillauf liefert
     # naturgemäß weniger.
-    warnungen = [] if args.limit else [
+    warnungen = [f"{pruefung.WIDERSPRUCH}: {w}" for w in widersprueche]
+    warnungen += [] if args.limit else [
         *pruefung.ausbeute(ergebnis.funde, len(festivals), ergebnis.mitgebracht,
-                           ergebnis.verfallen, {q.name for q in alle() if q.angehalten}),
+                           ergebnis.verfallen, {q.name for q in alle() if q.angehalten},
+                           zahlen={name: pruefung.kennzahlen(liste)
+                                   for name, liste in je_quelle.items()},
+                           seit=args.since, merken=not zurueck,
+                           annehmen=args.rueckgang_annehmen),
         *pruefung.rueckgriffe(ergebnis)]
     for warnung in warnungen:
         print(f"  ! {warnung}", file=sys.stderr)
@@ -160,6 +192,12 @@ def befehl_sammeln(args) -> int:
         "quellen": ergebnis.funde,
         # … davon in diesem Lauf gelesen …
         "frisch_gelesen": ergebnis.frisch,
+        # … aus so vielen Detailseiten, davon ohne Festival oder nicht lesbar …
+        "seiten": ergebnis.seiten,
+        "ohne_fund": ergebnis.ohne_fund,
+        "parsefehler": ergebnis.parsefehler,
+        # … und so viele, die ihre Übersicht nicht mehr nennt, einzeln gefragt
+        "ungenannt": ergebnis.ungenannt,
         # … und aus früheren Läufen übernommen, mit dem Datum des ältesten
         "uebernommen": ergebnis.uebernommen,
         "aeltester_uebernommen": ergebnis.aeltester,
@@ -185,7 +223,7 @@ def befehl_sammeln(args) -> int:
         "nicht_gefragt": dict(sorted(netz.ausgelassen.items())),
         "robots_verboten": dict(sorted(netz.verboten.items())),
         "verschwunden": len(netz.verschwunden),
-        "meldungen": netz.meldungen[:40],
+        "meldungen": _zusammenfassen(netz.meldungen),
     }
     schreib_json(DATA / "lauf.json", bericht)
     # Immer schreiben, auch leer: Sonst blieb nach einem fehlerfreien Lauf die

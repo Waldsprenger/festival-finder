@@ -1,11 +1,12 @@
 """Die Wächter des Laufs: Selbstprüfung und Einbruchsmeldung."""
 
-from datetime import date
+from datetime import date, timedelta
 
 import pytest
 
-from festivalfinder import cli, pruefung
+from festivalfinder import cli, pruefung, sammeln
 from festivalfinder.kern.festival import Festival
+from festivalfinder.kern.fund import fund
 from festivalfinder.pfade import schreib_json
 from festivalfinder.werkzeug import schnappschuss
 
@@ -70,6 +71,13 @@ class TestGeweseneAusgabe:
     def test_ohne_jahr_im_namen_bleibt_es_offen(self):
         offen = festival(name="Irgendein Fest", von=None, bis=None, jahr="")
         assert pruefung.gewesene_ausgabe(offen, 2026) is False
+
+    @pytest.mark.parametrize("jahr,gewesen", [("2025", True), ("2026", False), ("2027", False)])
+    def test_terminlos_mit_einem_jahrgang_der_quelle(self, jahr, gewesen):
+        """Ein Festival „2026, Termin offen" ist im Januar 2027 keine
+        Ankündigung mehr, auch wenn die Quelle es weiter führt."""
+        f = festival(name="Irgendein Fest", von=None, bis=None, jahr=jahr)
+        assert pruefung.gewesene_ausgabe(f, 2026) is gewesen
 
 
 class TestAusbeute:
@@ -145,6 +153,150 @@ class TestAusbeute:
                                  {"festivalticker": heute}) == []
 
 
+def funde(n: int, monat: str, mit: str = "alles") -> list:
+    """n Funde eines Monats, mit Line-up und Preis oder ohne."""
+    return [fund("wannafest", f"https://w/{monat}/{i}", f"Fest {i}",
+                 von=date.fromisoformat(f"{monat}-05"),
+                 lineup=["Powerwolf"] if mit in ("alles", "lineup") else [],
+                 preis="ab EUR 50,00" if mit in ("alles", "preis") else "")
+            for i in range(n)]
+
+
+class TestKennzahlen:
+    def test_gezaehlt_wird_nach_dem_letzten_tag(self):
+        liste = [*funde(2, "2027-06"), *funde(1, "2027-07", "nichts"),
+                 fund("wannafest", "u", "Silvester", von=date(2026, 12, 30),
+                      bis=date(2027, 1, 1), lineup=["Doro"]),
+                 fund("wannafest", "u", "Nur Jahrgang", jahr="2027"),
+                 fund("wannafest", "u", "Ganz offen")]
+        assert pruefung.kennzahlen(liste) == {
+            "alle": {"": 1, "2027": 1, "2027-01": 1, "2027-06": 2, "2027-07": 1},
+            "lineup": {"2027-01": 1, "2027-06": 2},
+            "preis": {"2027-06": 2}}
+
+
+class TestSchwund:
+    """Was unter jeder Schwelle bleibt, die nur den letzten Lauf kennt."""
+
+    @pytest.fixture(autouse=True)
+    def eigener_stand(self, tmp_path, monkeypatch):
+        monkeypatch.setattr(pruefung, "STAND", tmp_path / "quellen_stand.json")
+
+    @staticmethod
+    def lauf(liste, heute, **weiter):
+        return pruefung.ausbeute({"wannafest": len(liste)}, 900,
+                                 zahlen={"wannafest": pruefung.kennzahlen(liste)},
+                                 heute=heute, seit=heute.year, **weiter)
+
+    def test_ein_langsamer_verlust_faellt_auf(self):
+        """14 % weniger je Woche: jede für sich normal, nach zwölf Wochen sind
+        von tausend Festivals noch 164 da."""
+        n, gemeldet = 1000, []
+        for woche in range(12):
+            gemeldet.append(self.lauf(funde(int(n), "2027-07"),
+                                      date(2027, 1, 4) + timedelta(weeks=woche)))
+            n *= 0.86
+        assert gemeldet[0] == gemeldet[1] == []
+        # 1000 → 739: Das ist mehr als ein Viertel
+        assert gemeldet[2] == ["wannafest: 739 Festivals nach 2027-01, "
+                               "am 2027-01-04 waren es noch 1000"]
+        assert all(gemeldet[2:])
+
+    def test_der_sommer_der_zu_ende_geht_ist_kein_verlust(self):
+        """Eine Quelle, die nur Kommendes führt, hat im Herbst weniger als im
+        Mai. Gezählt wird nur, was nach dem laufenden Monat noch kommt."""
+        jahr = {f"2027-{m:02}": n for m, n in
+                ((5, 90), (6, 200), (7, 300), (8, 300), (9, 100), (10, 60), (11, 50), (12, 45))}
+        for woche in range(26):
+            heute = date(2027, 5, 3) + timedelta(weeks=woche)
+            liste = [f for monat, n in jahr.items() if monat >= heute.isoformat()[:7]
+                     for f in funde(n, monat)]
+            warnungen = self.lauf(liste, heute)
+            assert not [w for w in warnungen if "waren es noch" in w], (heute, warnungen)
+
+    @pytest.mark.parametrize("rest,wort,art", [
+        ("preis", "Line-up", "lineups"), ("lineup", "Preis", "preise")])
+    def test_fehlt_auf_einmal_eine_angabe_faellt_das_auf(self, rest, wort, art):
+        """Die Zahl der Funde bleibt gleich, wenn eine Quelle ihre Preise
+        anders schreibt. Bis Weihnachten 2026 merkte das niemand."""
+        self.lauf(funde(100, "2027-07"), date(2027, 1, 4))
+        (warnung,) = self.lauf(funde(100, "2027-07", rest), date(2027, 1, 11))
+        assert warnung == (f"wannafest: 0 Festivals mit {wort} nach 2027-01, "
+                           f"am 2027-01-04 waren es noch 100")
+        assert pruefung.schluessel(warnung) == f"wannafest:{art}"
+        # … und bleibt stehen, solange sie fehlt
+        assert self.lauf(funde(100, "2027-07", rest), date(2027, 1, 18)) == [
+            warnung.replace("2027-01-11", "2027-01-18")]
+
+    def test_nach_drei_monaten_ist_der_alte_wert_kein_massstab_mehr(self):
+        self.lauf(funde(100, "2027-07"), date(2027, 1, 4))
+        assert self.lauf(funde(100, "2027-07", "preis"), date(2027, 4, 12)) == []
+
+    def test_fehlt_das_festival_steht_der_rest_nicht_auch_noch_da(self):
+        self.lauf(funde(100, "2027-07"), date(2027, 1, 4))
+        self.lauf(funde(85, "2027-07"), date(2027, 1, 11))
+        warnungen = self.lauf(funde(70, "2027-07"), date(2027, 1, 18))
+        assert len(warnungen) == 1 and "70 Festivals nach" in warnungen[0]
+
+    def test_eine_handvoll_ist_zufall(self):
+        self.lauf(funde(30, "2027-07"), date(2027, 1, 4))
+        assert self.lauf(funde(30, "2027-07", "preis"), date(2027, 1, 11)) == []
+
+    def test_eine_angehaltene_quelle_schrumpft_zu_recht(self):
+        """Gefragt wird sie nicht mehr; ihr Stand läuft ab."""
+        wer = {"angehalten": {"wannafest"}}
+        for woche, n in enumerate((100, 85, 70)):
+            assert self.lauf(funde(n, "2027-07"), date(2027, 1, 4) + timedelta(weeks=woche),
+                             **wer) == []
+
+
+class TestMassstab:
+    """Woran sich der nächste Lauf misst — und woran nicht."""
+
+    @pytest.fixture(autouse=True)
+    def eigener_stand(self, tmp_path, monkeypatch):
+        monkeypatch.setattr(pruefung, "STAND", tmp_path / "quellen_stand.json")
+
+    @staticmethod
+    def lauf(liste, seit, **weiter):
+        return pruefung.ausbeute({"wannafest": len(liste)}, 900, seit=seit,
+                                 zahlen={"wannafest": pruefung.kennzahlen(liste)}, **weiter)
+
+    def test_im_neuen_jahrgang_zaehlt_nur_was_in_ihn_gehoert(self):
+        alt, neu = funde(900, "2026-07"), funde(100, "2027-07")
+        self.lauf(alt + neu, 2026, heute=date(2026, 12, 28))
+        assert self.lauf(neu, 2027, heute=date(2027, 1, 4)) == []
+
+    def test_auch_wenn_die_quelle_das_vorjahr_weiter_nennt(self):
+        """Sonst verdeckten 900 vergangene Festivals, dass die kommenden fehlen."""
+        alt, neu = funde(900, "2026-07"), funde(100, "2027-07")
+        self.lauf(alt + neu, 2026, heute=date(2026, 12, 28))
+        assert self.lauf(alt + neu[:30], 2027, heute=date(2027, 1, 4)) == [
+            "wannafest: 30 statt 100 Funde"]
+
+    def test_zahlen_ohne_monate_sind_im_neuen_jahrgang_kein_massstab(self):
+        """So sieht die Datei aus, die der Lauf vom 21. Dezember 2026 schrieb."""
+        schreib_json(pruefung.STAND, {"quellen": {"wannafest": 1000}, "festivals": 900})
+        assert self.lauf(funde(700, "2027-07"), 2026, heute=date(2026, 12, 28)) == [
+            "wannafest: 700 statt 1000 Funde"]
+        schreib_json(pruefung.STAND, {"quellen": {"wannafest": 1000}, "festivals": 900})
+        assert self.lauf(funde(100, "2027-07"), 2027, heute=date(2027, 1, 4)) == []
+
+    def test_was_zurueckgehalten_wurde_zaehlt_nicht(self):
+        self.lauf(funde(100, "2027-07"), 2026, heute=date(2026, 12, 7))
+        vorher = pruefung.STAND.read_bytes()
+        assert self.lauf(funde(50, "2027-07"), 2026, heute=date(2026, 12, 14), merken=False)
+        assert pruefung.STAND.read_bytes() == vorher
+
+    def test_ein_angenommener_rueckgang_ist_der_neue_massstab(self):
+        """Ein Mensch hat nachgesehen: Es sind wirklich weniger geworden. Vorher
+        stand die Warnung trotzdem in jedem weiteren Lauf."""
+        self.lauf(funde(100, "2027-07"), 2026, heute=date(2026, 12, 7))
+        assert self.lauf(funde(50, "2027-07"), 2026, heute=date(2026, 12, 14))
+        assert self.lauf(funde(50, "2027-07"), 2026, heute=date(2026, 12, 16), annehmen=True) == []
+        assert self.lauf(funde(50, "2027-07"), 2026, heute=date(2026, 12, 21)) == []
+
+
 class TestDubletten:
     """Die Prüfung fragt nach dem Namenskern, nicht nach dem Schlüssel.
 
@@ -204,6 +356,17 @@ class TestSchranke:
         neu = [festival(von=None, bis=None, jahr="")] * 50
         assert pruefung.schranke(neu, alt, self.HEUTE)
 
+    def test_verlorene_termine_halten_ihn_zurueck(self):
+        """Verlieren die Leser die Termine, wechseln die Festivals nur von einer
+        Seite auf die andere: Die Summe bleibt gleich, aber auf der Seite stehen
+        Terminlose erst, wenn jemand sie eigens dazuwählt."""
+        alt = bestand(*[("01.06.2027", "02.06.2027")] * 100, *[("", "")] * 300)
+        offen = festival(von=None, bis=None, jahr="")
+        neu = [festival(von=date(2027, 6, 1), bis=date(2027, 6, 2))] * 70 + [offen] * 330
+        assert pruefung.schranke(neu, alt, self.HEUTE).startswith(
+            "Kommende Festivals mit Termin: 70 statt 100 (-30%)")
+        assert pruefung.schranke(neu + neu[:20], alt, self.HEUTE) == ""
+
     def test_was_heute_endet_steht_noch_bevor(self):
         alt = bestand(("10.12.2026", "14.12.2026"))
         assert pruefung.schranke([], alt, self.HEUTE)
@@ -254,14 +417,8 @@ def test_die_adressen_abgeschalteter_quellen():
     assert cli.adressen_abgeschalteter(bestand, {"wannafest"}) == ["https://e/1"]
 
 
-class Ergebnis:
-    """So viel von `sammeln.Ergebnis`, wie `rueckgriffe` liest."""
-
-    def __init__(self, funde, uebernommen, mitgebracht=None, takt=None, aeltester=None,
-                 parsefehler=None):
-        self.funde, self.uebernommen = funde, uebernommen
-        self.mitgebracht, self.takt = mitgebracht or {}, takt or {}
-        self.aeltester, self.parsefehler = aeltester or {}, parsefehler or {}
+def Ergebnis(funde, uebernommen=None, **rest) -> sammeln.Ergebnis:
+    return sammeln.Ergebnis(funde=funde, uebernommen=uebernommen or {}, **rest)
 
 
 class TestRueckgriffe:
@@ -294,6 +451,20 @@ class TestRueckgriffe:
         assert pruefung.rueckgriffe(Ergebnis(
             {"festivalticker": 2000}, {"festivalticker": 2000},
             mitgebracht={"festivalticker": "2026-12-07"})) == []
+
+    def test_eine_uebersicht_die_kaum_noch_etwas_nennt(self):
+        assert pruefung.rueckgriffe(Ergebnis({"wannafest": 1000}, ungenannt={"wannafest": 100})) == []
+        (warnung,) = pruefung.rueckgriffe(
+            Ergebnis({"wannafest": 1000}, ungenannt={"wannafest": 400}))
+        assert "400 bekannte Festivals fehlen in der Übersicht" in warnung
+
+    def test_seiten_an_denen_der_leser_scheitert(self):
+        """Gezählt wurden sie, nur stand die Zahl nirgends, wo sie jemand sah."""
+        def warnungen(n):
+            return pruefung.rueckgriffe(Ergebnis(
+                {"wannafest": 900}, parsefehler={"wannafest": n}, seiten={"wannafest": 1000}))
+        assert warnungen(4) == []
+        assert warnungen(20) == ["wannafest: 20 von 1000 Seiten nicht lesbar"]
 
     def test_ein_planmaessig_ausgelassener_lauf_ist_keine_stoerung(self):
         assert pruefung.rueckgriffe(Ergebnis(
@@ -343,6 +514,16 @@ class TestSchluessel:
         ("festileaks: ließ sich nicht lesen, vermutlich umgebaut - eingesprungen ist "
          "ihr Stand vom 2026-12-28 mit 408 Datensätzen", "festileaks:unlesbar"),
         ("festivalflyer: ruht, gibt aber wieder Daten heraus", "festivalflyer:offen"),
+        ("wannafest: 400 bekannte Festivals fehlen in der Übersicht und wurden einzeln "
+         "gefragt - neue bleiben so unentdeckt", "wannafest:uebersicht"),
+        ("wannafest: 20 von 1000 Seiten nicht lesbar", "wannafest:seiten"),
+        ("wannafest: 739 Festivals nach 2027-01, am 2027-01-04 waren es noch 1000",
+         "wannafest:schwund"),
+        ("wannafest: 9 Festivals mit Termin nach 2027-01, am 2027-01-04 waren es noch 100",
+         "wannafest:termine"),
+        ("Widerspruch in den Daten: 3x Ende vor Anfang", "widerspruch:Ende vor Anfang"),
+        ("Widerspruch in den Daten: 12x Ende vor Anfang", "widerspruch:Ende vor Anfang"),
+        ("Widerspruch in den Daten: 1x Dublette", "widerspruch:Dublette"),
     ])
     def test_je_art_ein_schluessel(self, warnung, schluessel):
         assert pruefung.schluessel(warnung) == schluessel

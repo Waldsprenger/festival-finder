@@ -169,6 +169,24 @@ class TestSchnappschuss:
     def test_ohne_datei_kommt_nichts(self, ordner):
         assert schnappschuss.lesen("festivalticker") == ([], "")
 
+    def test_ein_feld_von_frueher_macht_den_stand_nicht_unlesbar(self, ordner):
+        """Wird ein Feld umbenannt, liegen die Stände noch in der alten Form da."""
+        schnappschuss.schreiben("festivalticker", [satz()])
+        p = schnappschuss.datei("festivalticker")
+        inhalt = json.loads(gzip.decompress(p.read_bytes()).decode("utf-8"))
+        inhalt["records"][0]["veranstalter"] = "gibt es nicht mehr"
+        p.write_bytes(gzip.compress(json.dumps(inhalt).encode("utf-8")))
+        vorrat = schnappschuss.vorrat("festivalticker")
+        assert vorrat.funde == [satz()] and vorrat.fehler == ""
+
+    def test_eine_beschaedigte_datei_heisst_kein_stand(self, ordner):
+        schnappschuss.schreiben("festivalticker", [satz()])
+        p = schnappschuss.datei("festivalticker")
+        p.write_bytes(p.read_bytes()[:-20])
+        vorrat = schnappschuss.vorrat("festivalticker")
+        assert vorrat.funde == [] and vorrat.stand == "" and vorrat.fehler
+        assert schnappschuss.stand_von("festivalticker") == ""
+
     def test_dieselben_funde_ergeben_dieselbe_datei(self, ordner):
         """Sonst stünde sie nach jedem Lauf als neue Fassung in der
         Versionsgeschichte, obwohl kein einziges Festival anders ist."""

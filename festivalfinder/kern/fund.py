@@ -46,6 +46,10 @@ class Fund:
 #: Festivalnamen („Immergut Festival 2026" stand bei 24 Festivals im
 #: Ortsfeld), eine Wikidata-Kennung („Q226941") zum Datenblatt dahinter.
 _KEIN_ORT = re.compile(r"\b(?:19|20)\d\d\b|^Q\d+$")
+#: Ein halbes Emoji: Schneidet eine Quelle ihren Text mitten im Zeichen ab,
+#: steht im Datenblatt nur die erste Hälfte. Als UTF-8 lässt sie sich nicht
+#: schreiben, und daran scheiterte der ganze Lauf, nicht nur dieses Festival.
+_HALBES_ZEICHEN = re.compile("[\ud800-\udfff]")
 
 
 def fund(quelle: str, url: str, name: str, *,
@@ -74,7 +78,10 @@ def fund(quelle: str, url: str, name: str, *,
     * Preis, Besucherzahl und Webseite müssen sein, was sie behaupten; aus der
       Webseite fallen Werbeparameter wie `utm_source=wannafest`.
     * Ein Act steht einmal im Lineup, auch wenn er an zwei Tagen spielt.
+    * Halbe Emojis fallen aus allen Texten heraus.
     """
+    name, stadt, land, ort, plz, preis, webseite, genre, besucher, hinweis = map(
+        _heil, (name, stadt, land, ort, plz, preis, webseite, genre, besucher, hinweis))
     if not von or (bis and bis < von):
         von = bis = None                 # auch ein Ende ohne Anfang ist kein Termin
     if not orte.punkt_plausibel(lat, lon) or not orte.punkt_passt_zum_land(lat, lon, land):
@@ -94,8 +101,15 @@ def fund(quelle: str, url: str, name: str, *,
         preis=geld.ist_preis(preis), webseite=adresse(webseite),
         genre=genre, besucher=text.besucherzahl(besucher),
         hinweis=hinweis, abgesagt=abgesagt,
-        lineup=tuple(dict.fromkeys(lineup or ())),
+        lineup=tuple(dict.fromkeys(filter(None, map(_heil, lineup or ())))),
     )
+
+
+def _heil(t):
+    """Der Text ohne halbe Zeichen; was keine hat, bleibt, wie es ist."""
+    if isinstance(t, str) and _HALBES_ZEICHEN.search(t):
+        return _HALBES_ZEICHEN.sub("", t).strip()
+    return t
 
 
 def adresse(wert: str) -> str:

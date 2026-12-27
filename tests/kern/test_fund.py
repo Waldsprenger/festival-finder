@@ -57,6 +57,19 @@ class TestTrichter:
         f = fund("jambase", "u", "X", lineup=["A", "B", "A"])
         assert f.lineup == ("A", "B")
 
+    def test_ein_halbes_emoji_faellt_heraus(self):
+        """Schneidet eine Quelle mitten im Zeichen ab, lässt sich der Rest nicht
+        schreiben — und daran scheiterte der ganze Lauf, nicht nur ein Festival."""
+        f = fund("wannafest", "u", "Sommerfest \ud83c", stadt="Kiel\udf89", ort="Hafen \ud83d",
+                 hinweis="Programm folgt \ud83d", lineup=["Doro \ud83e", "\ud83c", "Kärbholz 🎸"])
+        assert (f.name, f.stadt, f.ort) == ("Sommerfest", "Kiel", "Hafen")
+        assert f.lineup == ("Doro", "Kärbholz 🎸")
+        for text in (f.name, f.stadt, f.ort, f.hinweis, *f.lineup):
+            text.encode("utf-8")
+
+    def test_ein_ganzes_emoji_bleibt(self):
+        assert fund("wannafest", "u", "Sommerfest 🎉").name == "Sommerfest 🎉"
+
     def test_postleitzahl_aus_dem_ortsfeld(self):
         f = fund("festapp", "u", "X", stadt="104 45 Athen", land="GR")
         assert (f.stadt, f.plz) == ("Athen", "10445")
