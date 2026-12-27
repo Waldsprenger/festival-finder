@@ -1272,7 +1272,7 @@ damit sie nicht in dreizehn Sprachen veralten. Gezählt wird im gewählten
 Zeitraum. Bis Weihnachten 2026 zählten sie den ganzen Bestand: „6.177 ohne
 Preis" stand neben einem Haken, der 2.265 Festivals betraf.
 
-**Schritt 1 — Rahmen setzen.** Der Wohnort lässt sich aus jedem Land angeben —
+**Schritte 1 bis 5 — Rahmen setzen.** Der Wohnort lässt sich aus jedem Land angeben —
 so, wie man ihn dort schreibt: „97209 Veitshöchheim", „Austin, TX", „SW1A 1AA",
 „〒100-0001 東京都千代田区", „Москва" oder eine ganze Adresse wie „1600
 Pennsylvania Ave NW, Washington, DC 20500". Daraus rechnet die Seite jede
@@ -1399,7 +1399,7 @@ mit passender Größe, in derselben Ordnung: Sonst sähe man vor lauter
 eine gibt („Größe: klein, ca. 3.000 Besucher"). In `data.js` ist sie die
 17. Spalte; Daten vom letzten Lauf ohne diese Spalte heißen „keine Angabe".
 
-**Schritt 2 — Bands oder Genre.** Bandsuche mit Kürzelauflösung und Gewichtung
+**Schritte 6 und 7 — Bands und Genre.** Bandsuche mit Kürzelauflösung und Gewichtung
 (×1/×2) oder Genrefilter über die 17 Oberbegriffe.
 Bei einem gemeinsamen Auftritt wie „Cloudy b2b Ki/Ki" (auch „b3b" und mehr)
 findet die Suche das Festival unter dem Auftritt und unter jedem der Namen. Bis
@@ -1435,7 +1435,7 @@ sie spiele nirgends. Beim Festival selbst steht „Kein Lineup bekannt" statt
 „Noch kein Lineup veröffentlicht" und „Bekannte Acts (6)" statt „Komplettes
 Lineup", denn mehr geben die Quellen nicht her.
 
-**Schritt 3 — Treffer.** Sind Bands oder Genres gewählt, steht die
+**Danach — Treffer.** Sind Bands oder Genres gewählt, steht die
 Übereinstimmung in Prozent an der Karte, und die höchste steht vorn. Sonst
 beginnt die Liste mit dem nächstgelegenen Festival, ohne Wohnort mit dem
 frühesten. Umstellen lässt sie sich auf Entfernung, Datum, Preis und „Neueste

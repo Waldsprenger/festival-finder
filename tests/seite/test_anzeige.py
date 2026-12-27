@@ -156,6 +156,46 @@ class TestZahlen:
         assert "wert <= nachEuro(p.bis, p.waehrung) + 0.01" in JS["js/zustand.js"]
 
 
+class TestStehenbleiben:
+    """Nach einem Klick baut liste.js Karten neu. Wo jemand gerade war, darf
+    dabei nicht verloren gehen."""
+
+    def test_ein_langes_lineup_bleibt_an_seiner_stelle(self):
+        """Am Telefon rollt das Lineup in sich. Nach dem Antippen einer Band
+        stand es wieder am Anfang, die Band war bei 556 Acts weit weg."""
+        liste = JS["js/liste.js"]
+        assert re.search(r"\.lineup \.all \{[^}]*overflow-y: auto", STIL), "rollt nicht mehr"
+        gemerkt = liste.index("const gerollt = vorher ? vorher.closest('.all').scrollTop : 0;")
+        neu_gebaut = liste.index("FF.bandUmschalten(b);")
+        zurueck = liste.index("nachher.closest('.all').scrollTop = gerollt;")
+        assert gemerkt < neu_gebaut < zurueck < liste.index("nachher.focus({ preventScroll: true });")
+
+    def test_nach_weitere_anzeigen_geht_es_bei_den_neuen_karten_weiter(self):
+        """Der Knopf verschwindet beim Klick. Wer mit der Tastatur blättert,
+        stand danach wieder am Anfang der Seite."""
+        klick = JS["js/liste.js"].split("t('res.showMore', { rest })")[1].split("li.append(btn);")[0]
+        assert klick.index("const erster = treffer[gezeigt];") < klick.index("nachlegen();")
+        assert "$(erster.eintragId).querySelector('button.merk').focus(" in klick
+
+    def test_die_sortierung_ist_am_telefon_zu_lesen(self):
+        """Neben Beschriftung, Fragezeichen und Kartenknopf blieb der Auswahl
+        auf 360 Pixeln nur der Pfeil. Jetzt steht die Beschriftung darüber."""
+        schmal = [inhalt for auswahl, inhalt in re.findall(r"(?m)^  (\.sort-row \w+) \{([^}]*)\}", STIL)
+                  if auswahl in (".sort-row label", ".sort-row select")]
+        assert any("flex: 1 0 100%" in x for x in schmal)
+        assert any("flex: 1 1 11rem" in x for x in schmal)
+
+
+def test_der_satz_ueber_der_liste_nennt_nur_was_filtert():
+    """„Ja" beim Preis, aber keine Grenze: Es fiel nichts weg, und trotzdem
+    stand da „Gefiltert wird nach Zeitraum und Preis"."""
+    zeilen = JS["js/liste.js"].splitlines()
+    for schluessel, noetig in (("critRadius", ("e.bis !== null", "!e.ohneKoordinate")),
+                               ("critPrice", ("p.bis !== null", "!p.ohnePreis"))):
+        zeile = next(z for z in zeilen if f"filter.{schluessel}" in z)
+        assert all(n in zeile for n in noetig), zeile
+
+
 def test_der_haken_fuer_unbekannte_lineups_bleibt_gemerkt():
     """Beim Merken, beim Auspacken und beim Öffnen einer Suche. Ältere Suchen
     kennen ihn nicht: Für sie gilt „aus", wie damals."""
