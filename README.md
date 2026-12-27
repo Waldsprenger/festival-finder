@@ -48,7 +48,7 @@ nichts voneinander.
 | `festivalfinder/quellen/festivalticker.py` | dichteste Abdeckung für Deutschland; angehalten seit dem 24. Dezember 2026 |
 | `festivalfinder/quellen/festivalsunited.py` | Lineups, Preise, Datenblatt je Seite |
 | `festivalfinder/quellen/festivalalarm.py` | Spielstätte, Besucherzahl, Preise |
-| `festivalfinder/quellen/festivalhopper.py` | deutschsprachig, Lineups als Verweise |
+| `festivalfinder/quellen/festivalhopper.py` | deutschsprachig, mit Lineups |
 | `festivalfinder/quellen/festivalplaner.py` | Deutschland und Nachbarn, mit Preis, Kapazität und Line-up |
 | `festivalfinder/quellen/wannafest.py` | Elektronisches, Benelux |
 | `festivalfinder/quellen/festivalinfo.py` | Niederlande und Belgien, aus der Monatsansicht; ruht bis zur Zustimmung |
@@ -103,14 +103,14 @@ Der Service Worker und die gebündelte Einzelseite lesen genau diese Liste.
 |---|---|
 | `site/index.html` | das Gerüst: sieben Schritte, Ergebnis, Rückmeldung, Fuß |
 | `site/style.css` | Aussehen, inklusive der Regeln fürs Telefon |
-| `site/js/i18n.js` | rund 300 Texte in dreizehn Sprachen |
+| `site/js/i18n.js` | rund 340 Texte in dreizehn Sprachen |
 | `site/js/daten.js` | `window.DATA`, Spaltennamen, abgeleitete Register, Geodaten nachladen |
 | `site/js/text.js` | `fold` nach den Regeln aus `data/faltung.json`; Datum, Land und Preis in der Sprache der Seite |
 | `site/js/sprache.js` | Übersetzen und Umschalten, Zahlen in Hilfetexten |
 | `site/js/zustand.js` | was eingestellt ist, was daraus folgt, wie sortiert wird |
 | `site/js/wohnort.js` | von einer Eingabe aus jedem Land — Postleitzahl, Ort, Adresse — zu einem Punkt auf der Erde |
 | `site/js/karte.js` | die Landkarte auf Canvas: Umrisse, Bereich, Pins, Zoom |
-| `site/js/kette.js` | die sieben Schritte: aufklappen, zusammenklappen, weiterreichen |
+| `site/js/kette.js` | die sieben Schritte: aufklappen, zusammenklappen, weiterreichen, Fokus und Ansagen |
 | `site/js/auswahl.js` | Bandsuche und Genreauswahl |
 | `site/js/liste.js` | Treffer: Satz, Sortierung, Karten |
 | `site/js/wunsch.js` | gemerkte Suchen und was seit dem letzten Besuch dazukam |
@@ -295,9 +295,15 @@ Abschnitts in [quellen/](festivalfinder/quellen/). Sieben Beispiele:
   Tag nennt die Seite den, an dem die Musik ausgeht, und sei es um 0:59 Uhr.
   Die Uhrzeit steht nur im Datenblatt; endet ein Fest vor 10 Uhr, zählt der Tag
   davor. Bis Dezember 2026 dauerten 724 von 1.138 Festivals einen Tag zu lang.
-- **festivalhopper** nennt die Bands als einzelne Verweise. Die echten
-  Bandkarten liegen unter `/bands/karten/`; die kürzeren `/bands/`-Adressen
-  sind Menüpunkte, die sonst als Acts in 683 Lineups standen. Vor jedem Wert
+  Und jede Seite zeigt nur einen Tag, meist den letzten; die übrigen stehen
+  darunter unter „Other days in this event". Wacken 2026 war deshalb eintägig,
+  und 246 Festivals begannen zu spät. Auch das Line-up steht nur im Datenblatt:
+  11.229 Auftritte bei 729 Festivals, die bis dahin niemand las.
+- **festivalhopper** nennt erst die großen Namen einzeln und danach die übrigen
+  mit Kommas. Verlinkt ist nur, wer dort eine eigene Karte hat. Bis Weihnachten
+  2026 zählten allein diese Links, und von rund 15.000 bestätigten Auftritten
+  kamen 8.900 an. Jetzt gilt die ganze Aufzählung, bis zu der Zahl, die davor
+  steht („sind 63 Bands bestätigt"). Vor jedem Wert
   steht ein Bildzeichen („🌍 🇦🇹 Österreich"). Das Muster, das es überspringen
   sollte, fraß bis Dezember 2026 auch das Ö, und alle 38 Festivals in
   Österreich fielen weg.
@@ -911,10 +917,10 @@ der Tag, den die meisten nennen, bei Gleichstand der Rang der Quelle.
 * **Wer kein Ende nennt, stimmt darüber nicht mit ab.** „Ende unbekannt" ist
   etwas anderes als ein eintägiges Fest. Erst wenn niemand eines kennt, zählt
   der eine Tag.
-* **wannafest zählt nur, wenn sonst niemand einen Termin nennt.** Es führt
-  mehrtägige Feste meist mit dem letzten Tag und rechnet ihn bis zum Morgen
-  danach. Bei 144 Festen, für die sich zwei andere Quellen einig sind, stimmte
-  dort der Beginn 33-mal und das Ende 45-mal.
+* **wannafest zählt nur, wenn sonst niemand einen Termin nennt.** Es führt die
+  Tage eines Festes einzeln und nicht immer alle. Bei 88 Festen, für die sich
+  zwei andere Quellen einig sind, stimmte dort der Beginn 70-mal und das Ende
+  79-mal; solange der Leser nur den gezeigten Tag nahm, 34- und 30-mal.
 * **Ein vertipptes Ende fällt auf.** Dauert ein Fest über 31 Tage und nennen zwei
   Quellen oder eine andere Ausgabe höchstens 14, gilt die kürzere Dauer. „Rock im
   Feld" stand mit „20.08. bis 22.12." sonst in jeder Suche des Herbstes.
@@ -1235,7 +1241,9 @@ Prüfwert über den Inhalt, und eine Datei mit Stand im Namen ändert sich nie.
 Der Service Worker hält sie deshalb ohne Rückfrage vor; neu geladen wird erst,
 wenn sich das Verzeichnis wirklich ändert. Die Seite zeichnet die Liste, bevor
 `geo.js` da ist, und holt sie im Leerlauf nach — Karte und Wohnortsuche warten
-darauf, die Liste nicht.
+darauf, die Liste nicht. Ist die Frage nach dem Ort noch offen, rechnet sie dabei
+in kleinen Stücken vor, was die Suche braucht: Auf einem langsamen Handy dauerte
+die erste Suche sonst drei Sekunden.
 
 Der Code liegt in mehreren Teilen: `karte.js` zeichnet die Landkarte und kennt vom
 Rest nur vier Handgriffe (`start`, `zeichnen`, `setzePins`, `zentrieren`), die
@@ -1271,15 +1279,6 @@ billigsten Stufe zur teuersten:
    „Москва", „東京", „القاهرة") und 24.207 Orte der USA, Kanadas und
    Australiens mit ihrem Bundesstaat — es gibt 33 Springfields in den USA, und
    „Springfield, IL" meint keines in Missouri.
-
-Jeder Ort trägt seine Einwohnerzahl, und bei gleichem Namen gewinnt erst die
-genaue Schreibweise, dann die Größe. Ohne das fand „München" ein Dorf in
-Brandenburg und „Mailand" einen Weiler im Allgäu: Die mitgelieferte Liste
-führt Deutschland vollständig, und GeoNames nennt die Städte „Munich" und
-„Milan" — die deutschen Namen sind dort nur Zweitnamen. Die 2.376 Zweitnamen,
-die wie ein Ort der kleinen Liste lauten, liegen deshalb gleich in `geo.js`.
-Und „Åbo" ist Turku, nicht das „Abo" in Osttimor: Wer den Kringel schreibt,
-meint ihn auch.
 3. **Postleitzahlen nachgeladen** (`plz.js`, 2,2 MB übertragen): 117 Länder.
    GeoNames führt 1,08 Millionen Codes, Portugal jede Straße, Singapur jedes
    Haus; für einen Umkreis in Kilometern genügt das Viertel. Jedes Land wird
@@ -1288,15 +1287,51 @@ meint ihn auch.
    319.000 Einträge bleiben. Höchstens zwei Stellen dürfen dabei wegfallen;
    sonst läge Monaco ganz auf dem leeren Präfix, und jede fünfstellige Zahl
    der Welt wäre eine Postleitzahl in Monaco.
-4. **Nominatim** — erst wenn nichts davon passt, mit der ganzen Eingabe.
+4. **OpenStreetMap** (Nominatim), aber nur auf Knopfdruck: Steht der Ort in
+   keinem der drei Verzeichnisse, sagt die Seite das und bietet an, dort zu
+   suchen. Erst der Klick schickt die Eingabe hin. In der Einzelseite ist diese
+   Anfrage gesperrt, dort fehlt der Knopf.
 5. Bleibt auch das ohne Treffer, sagt die Seite das — statt still den falschen
    Ort zu nehmen.
 
-Welches Land gemeint ist, wenn es einen Code mehrfach gibt („2000" ist
-Unterzögersdorf, Sydney, Antwerpen, Kopenhagen-Frederiksberg …): ein genannter
-Ort in der Nähe, ein genanntes Land oder Bundesstaat, sonst die Sprache und
-Region des Browsers — wer mit „en-AU" surft, landet in Sydney —, zuletzt
-DE/AT/CH. Die übrigen Länder nennt die Seite dazu. Bis Oktober 2026 kannte sie
+**Welcher Ort gemeint ist.** Viele Namen gibt es mehrfach, und kaum jemand
+schreibt den ganzen: „Landau" ist meist Landau in der Pfalz, so heißt aber auch
+ein kleiner Ort in Hessen. Dazu führt die mitgelieferte Liste Deutschland
+vollständig, während GeoNames die großen Städte „Munich" und „Milan" nennt:
+„München" ist dort auch ein Dorf in Brandenburg, „Mailand" ein Weiler im
+Allgäu. Bis Dezember 2026 gewann der Ort, der genau so heißt. Von 305
+Kurzformen, mit denen man im Alltag Orte ab 5.000 Einwohnern in DE/AT/CH nennt,
+landeten 166 am falschen Ort, 91 davon ohne jeden Hinweis.
+
+Jetzt bekommt jeder Ort, der passen kann, eine Wertung: seine Einwohnerzahl,
+mal dem Land, mal der Art des Namens, mal der Schreibweise. Das eigene Land
+zählt zehnfach. Ein Zweitname zählt halb, die übliche Kurzform einer Stadt voll
+(„Marburg" für Marburg an der Lahn). Stimmen auch die Akzente, zählt das
+zwanzigfach: „Åbo" ist Turku und nicht das „Abo" in Osttimor. „St." passt auf
+Sankt und auf Saint, und „Hansestadt" oder „Ostseebad" darf fehlen. Falsch sind
+damit noch 5 der 305, und keiner mehr still. Die 2.376 Zweitnamen, die wie ein
+Ort der kleinen Liste lauten, liegen gleich in `geo.js`, damit „Mailand" nichts
+nachlädt.
+
+Ist es knapp, bleibt der Schritt offen: Der wahrscheinlichste Ort gilt schon,
+und darunter stehen bis zu vier andere als Knöpfe, kleine mit einer Stadt in
+der Nähe („Bernau (DE), nahe Freiburg"). Früher stand der Hinweis auf
+gleichnamige Orte in einem Schritt, der im selben Moment zuklappte.
+
+Kommt ein Verzeichnis nicht an, sagt die Seite auch das und lädt es beim
+nächsten Versuch neu. Früher hieß es dann bis zum Neuladen der Seite „nicht
+gefunden", und die Eingabe ging an Nominatim. Jede Suche hat außerdem eine
+Nummer: `orte.js` lädt unterwegs mehrere Sekunden, und wer inzwischen einen
+anderen Ort sucht oder ohne Wohnort weitergeht, bekommt den ersten nicht mehr
+nachträglich gesetzt.
+
+**Welches Land gemeint ist,** wenn es eine Postleitzahl mehrfach gibt („2000"
+ist Unterzögersdorf, Sydney, Antwerpen, Kopenhagen-Frederiksberg …),
+entscheidet ein genannter Ort in der Nähe, ein genanntes Land, ein Bundesstaat
+oder Kanton („9000 SG"), sonst die Sprache und Region des Browsers — wer mit
+„en-AU" surft, landet in Sydney —, zuletzt DE/AT/CH und dann das Land mit den
+meisten Festivals. Die übrigen Länder stehen als Knöpfe darunter. Bis Oktober
+2026 kannte die Seite
 außerhalb Europas fast nur Ortsnamen ab 15.000 Einwohnern: Von 49 Eingaben aus
 aller Welt löste sie 11 selbst auf, und drei landeten falsch — „1600
 Pennsylvania Ave …, Washington" in Wien, „1012 AB Amsterdam" in Lausanne,
@@ -1306,6 +1341,23 @@ Größe und Zeitraum, jeweils mit Schalter „auch ohne Angabe zeigen", und eine
 für abgesagte Festivals. Die Karte ist ein Canvas aus mitgelieferten
 Vektorgrenzen — keine Kartenkacheln, also erfährt kein fremder Server, wo
 jemand sucht.
+
+**Der Zeitraum** zeigt, was in ihn hineinreicht, also auch ein Festival, das
+schon am Tag davor begonnen hat. Beim Tippen lässt die Seite das Feld in Ruhe:
+Nach der ersten Ziffer des Jahres meldet der Browser den 08.08.0002, und bis
+Dezember 2026 machte die Seite daraus sofort einen gültigen Zeitraum. Wer „bis
+08.08.2027" tippte, stand vor einem leeren Feld, und der Beginn war auf den
+August 2025 gesprungen. Gerichtet wird jetzt erst, wenn man das Feld verlässt:
+Aus dem Jahr 27 wird 2027, ein halbes Datum weicht dem vorigen, und liegt das
+Ende vor dem Beginn, rückt der Beginn mit. Was gerichtet wurde, steht darunter.
+
+**Kilometer und Preis** sind Textfelder mit eigenem Zahlenleser: „1.000",
+„1 000" und „1'000" sind tausend, auch „99,90", „1,000.50" und „150 €" versteht
+er. Genau drei Ziffern hinter einem einzelnen Trennzeichen sind Tausender. Das
+Zahlenfeld des Browsers las „1.000" als 1. Was sich nicht lesen lässt, etwa
+„-5", ist keine Grenze, und das steht dann darunter. Ohne Wohnort lässt sich
+die Frage nach der Entfernung nicht mit „Ja" beantworten; bringt eine gemerkte
+Suche eine Grenze mit, steht dabei, dass sie erst mit Wohnort gilt.
 
 **Der Preis** ist der günstigste, den eine Quelle nennt. Die Grenze gibt man in
 der Währung des Wohnorts an; zur Wahl steht jede, für die `data.js` einen Kurs
@@ -1395,6 +1447,22 @@ aufzuklappen dauert auf einem schwachen Telefon eine halbe Minute.
 Am Telefon rollt ein Finger die Seite, auch über der Landkarte; zwei Finger
 vergrößern und verschieben sie. Gewollt war das immer, aber bis Weihnachten 2026
 tat ein Finger dort gar nichts.
+
+**Von Frage zu Frage.** Nach jeder Antwort springt die Seite zur nächsten
+Frage, und der Fokus steht auf deren Überschrift. So nennt ein Vorleseprogramm
+die neue Frage, die Tastatur macht dort weiter, und am Handy klappt keine
+Bildschirmtastatur auf. Wie viele Festivals übrig sind, wird nach einer kurzen
+Pause angesagt, nicht nach jedem Tastendruck. Wer im System weniger Bewegung
+eingestellt hat, sieht kein Gleiten. Passt am Ende nichts, nennt die Seite den
+ersten Schritt, nach dem keins mehr übrig ist, und wie viele es davor noch
+waren; ein Knopf öffnet genau diesen Schritt.
+
+**Ein neuer Tag.** Als App auf dem Handy bleibt die Seite tagelang geladen.
+Kommt sie an einem anderen Tag wieder nach vorn, lädt sie neu: Sonst galt am
+Sonntag noch als kommend, was am Freitag zu Ende ging, und die Daten vom
+letzten Lauf fehlten. Die Antworten gehen dabei im Verlaufseintrag des Tabs mit
+und werden gleich danach dort gelöscht. Wer gerade etwas eintippt oder eine
+Rückmeldung begonnen hat, wird nicht unterbrochen.
 
 **Auf der Karte.** Jeder Name im Lineup ist ein Schalter: Ein Klick nimmt die
 Band in die Suche auf, ein zweiter nimmt sie wieder heraus. Das steht sichtbar
@@ -1490,15 +1558,15 @@ Ortsverzeichnis und
 Postleitzahlen werden auf drei Nachkommastellen gekürzt — 110 Meter genügen für
 einen Wohnort, den ein Umkreisfilter in Kilometern auswertet.
 
-Dazu: dreizehn Sprachen ([js/i18n.js](site/js/i18n.js), 298 Schlüssel), Hilfetexte an
+Dazu: dreizehn Sprachen ([js/i18n.js](site/js/i18n.js), 336 Schlüssel), Hilfetexte an
 jedem Regler, Installation als App mit Offline-Betrieb und Rückmeldung per
 `mailto`. Besuche zählt die Seite nicht. Bis Weihnachten 2026 meldete sie jeden
 Aufruf an GoatCounter; seither fragt sie nur noch einen fremden Server,
 Nominatim, und auch den nur, wenn kein eigenes Verzeichnis den gesuchten Ort
-kennt. Ein Hilfetext steht immer ganz im Bild: Wo unter dem Fragezeichen kein
-Platz ist, steht er darüber, auch neben der Bildschirmtastatur. Ohne JavaScript
-tut kein Knopf etwas; dann sagt die Seite auf Deutsch und Englisch, dass sie es
-braucht.
+kennt und jemand die Suche dort eigens anklickt. Ein Hilfetext steht immer ganz
+im Bild: Wo unter dem Fragezeichen kein Platz ist, steht er darüber, auch neben
+der Bildschirmtastatur. Ohne JavaScript tut kein Knopf etwas; dann sagt die
+Seite auf Deutsch und Englisch, dass sie es braucht.
 
 **Welche Sprachen.** Genau die Landessprachen der zwanzig Länder mit den
 meisten Festivals (Oktober 2026: DE, US, GB, NL, FR, ES, AU, CH, CA, BE, IT,
@@ -2131,6 +2199,7 @@ einmal falsch in den Daten:
 | `tests/ausgabe/test_verorten.py` | vier Ränge auf dem Weg zur Koordinate, das Land als Bedingung, zwei von drei Angaben |
 | `tests/seite/test_sprachdatei.py` | Anführungszeichen, dreizehn Sprachen, Platzhalter, Schlüssel |
 | `tests/seite/test_aufbau.py` | Kette, Felder, Sortierung, Karte, Module, Faltung |
+| `tests/seite/test_eingaben.py` | Ortssuche, Datum, Zahlenfelder: was beim Tippen geschieht, was die Seite dazu sagt und wann sie OpenStreetMap fragt; Ansagen, Gleiten, neuer Tag |
 | `tests/seite/test_merken.py` | Merkliste und gemerkte Suchen: ein zweiter Tab liest nur, Kilometer ab dem neuen Wohnort, Such-Link ohne Browserspeicher, Wohnort im Link, die im Datenschutztext genannten Knöpfe; dazu die Sprachwahl, der Hinweis ohne JavaScript und Hilfetexte, die im Bild bleiben |
 | `tests/seite/test_anzeige.py` | was man sieht: Kontraste, Fußzeile in jeder Sprache, Länder ausgeschrieben, Einzahl und Mehrzahl, Zahlen in Hilfetexten, alle Treffer auf der Landkarte |
 | `tests/seite/test_rechtstexte.py` | Datenschutz, Fußnote und Impressum gegen das, was die Seite wirklich tut: Daten und Quellen, fremde Server und was an sie geht, was auf dem Gerät bleibt, wer sie ausliefert |
@@ -2611,15 +2680,15 @@ Ausfall wird im nächsten Lauf erneut gefragt.
   vergangenen Ausgaben verschwanden, viele davon von festivalsunited für 2027.
   Voreingestellt sind sie ausgeblendet; der Schalter „Festivals ohne Termin
   mitzeigen" holt sie herein.
-- **Kennt nur wannafest ein mehrtägiges Fest, fehlen seine ersten Tage.** Die
-  Quelle nennt meist nur den letzten. Sobald eine zweite einen Termin nennt, gilt
-  deren Angabe.
+- **Kennt nur wannafest ein mehrtägiges Fest, fehlt mitunter ein Tag.** Die
+  Quelle führt die Tage einzeln und nicht immer alle. Sobald eine zweite einen
+  Termin nennt, gilt deren Angabe.
 - **Lineups gibt es für 4.328 Festivals**, überwiegend aus festivalsunited und
-  festivalhopper. Der Bandschritt sagt, von wie vielen der gerade übrigen
-  keines bekannt ist. festivalabroad hat 10.000 Künstlerseiten, die
-  Auftritte nennen könnten — in einer Stichprobe von acht hatte genau eine
-  einen Eintrag. 10.000 Abrufe für schätzungsweise 1.500 Zeilen wären der
-  Quelle gegenüber unverhältnismäßig.
+  festivalhopper, seit Ende Dezember 2026 auch aus wannafest. Der Bandschritt
+  sagt, von wie vielen der gerade übrigen keines bekannt ist. festivalabroad hat
+  10.000 Künstlerseiten, die Auftritte nennen könnten — in einer Stichprobe von
+  acht hatte genau eine einen Eintrag. 10.000 Abrufe für schätzungsweise 1.500
+  Zeilen wären der Quelle gegenüber unverhältnismäßig.
 
 - festivalticker zeigt für vergangene Jahrgänge nur je 40 Einträge; mehr gibt
   die Seite nicht her.

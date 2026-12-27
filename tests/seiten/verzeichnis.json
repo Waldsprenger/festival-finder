@@ -129,7 +129,7 @@
    "stadt": "Nüburgring",
    "land": "DE",
    "preis": 179,
-   "acts": 73,
+   "acts": 74,
    "band": "The Offspring",
    "groesse": 100000,
    "abgesagt": false
@@ -145,7 +145,7 @@
    "stadt": "Dinkelsbühl",
    "land": "DE",
    "preis": 249,
-   "acts": 92,
+   "acts": 104,
    "band": "Eivør",
    "groesse": 32000,
    "abgesagt": false
@@ -307,33 +307,35 @@
  "wannafest_1.html.gz": {
   "quelle": "wannafest",
   "url": "https://wannafest.com/festivals/wacken-open-air",
-  "hinweis": "Ohne „bis“: Die Seite nennt sichtbar nur einen Tag ab 13 Uhr, im Datenblatt endet er nach Mitternacht. Wie der Leser das zählt, steht in test_eigenheiten.py.",
+  "hinweis": "Die Seite zeigt den letzten Tag, die übrigen ab dem 29. Juli stehen unter „Other days in this event“. Das Line-up steht nur im Datenblatt.",
   "erwartet": {
    "name": "Wacken Open Air",
-   "von": "2026-08-01",
+   "von": "2026-07-29",
    "stadt": "Wacken",
    "land": "DE",
    "preis": null,
-   "acts": 0,
-   "band": null,
+   "acts": 161,
+   "band": "5th Avenue",
    "groesse": null,
-   "abgesagt": false
+   "abgesagt": false,
+   "bis": "2026-08-01"
   }
  },
  "wannafest_2.html.gz": {
   "quelle": "wannafest",
   "url": "https://wannafest.com/festivals/down-the-rabbit-hole",
-  "hinweis": "Ohne „bis“: Die Seite nennt sichtbar nur einen Tag ab 13 Uhr, im Datenblatt endet er nach Mitternacht. Wie der Leser das zählt, steht in test_eigenheiten.py.",
+  "hinweis": "Die Seite zeigt den letzten Tag, die übrigen ab dem 3. Juli stehen unter „Other days in this event“. Das Line-up steht nur im Datenblatt. Von 154 Namen ist einer ein Platzhalter („Surprise“).",
   "erwartet": {
    "name": "Down The Rabbit Hole",
-   "von": "2026-07-05",
+   "von": "2026-07-03",
    "stadt": "Ewijk",
    "land": "NL",
    "preis": null,
-   "acts": 0,
-   "band": null,
+   "acts": 153,
+   "band": "Ahadadream",
    "groesse": null,
-   "abgesagt": false
+   "abgesagt": false,
+   "bis": "2026-07-05"
   }
  }
 }

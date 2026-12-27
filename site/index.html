@@ -100,9 +100,22 @@
           <button type="button" id="locate" data-i18n="home.search"
                   data-i18n-title="home.searchTitle">Suchen</button>
         </div>
-        <p class="hint" id="home-status" data-i18n="home.statusStart">Postleitzahl, Ort oder Adresse eingeben und „Suchen“ drücken.</p>
+        <p class="hint" id="home-status" role="status" data-i18n="home.statusStart">Postleitzahl, Ort oder Adresse eingeben und „Suchen“ drücken.</p>
+        <!-- Nur wenn die Eingabe auf mehrere Orte passt. Der wahrscheinlichste gilt da schon. -->
+        <div class="nachfrage" id="ort-wahl" hidden>
+          <p class="hint" id="ort-frage" tabindex="-1"></p>
+          <div class="nachfrage-knoepfe" id="ort-knoepfe"></div>
+        </div>
+        <!-- Nur wenn das eigene Verzeichnis den Ort nicht kennt. Nach draußen geht erst der Klick. -->
+        <div class="nachfrage" id="ort-draussen" hidden>
+          <p class="hint" id="ort-osm" tabindex="-1" data-i18n="home.osm">Im Verzeichnis dieser Seite steht der Ort nicht. Du kannst ihn bei OpenStreetMap suchen lassen. Deine Eingabe geht dann an diesen Dienst.</p>
+          <div class="nachfrage-knoepfe">
+            <button type="button" id="osm-suchen" class="ghost" data-i18n="home.osmSearch">Bei OpenStreetMap suchen</button>
+          </div>
+        </div>
       </div>
       <div class="schritt-fuss">
+        <button type="button" class="weiter" id="ort-weiter" data-weiter="ort" data-i18n="s.next" hidden>Weiter</button>
         <button type="button" id="ort-skip" class="ghost" data-i18n="s1.skip"
                 data-i18n-title="s1.skipTitle">Ohne Wohnort weiter</button>
       </div>
@@ -120,11 +133,11 @@
         hineinreicht, auch wenn es vorher begonnen hat.</p>
       <div class="field">
         <div class="row dates">
-          <input type="date" id="from" data-i18n-aria="date.from" aria-label="Frühester Start">
+          <input type="date" id="from" max="9999-12-31" data-i18n-aria="date.from" aria-label="Erster Tag">
           <span class="bis" data-i18n="date.between">bis</span>
-          <input type="date" id="to" data-i18n-aria="date.to" aria-label="Spätester Start">
+          <input type="date" id="to" max="9999-12-31" data-i18n-aria="date.to" aria-label="Letzter Tag">
         </div>
-        <p class="hint" id="date-hint"></p>
+        <p class="hint" id="date-hint" role="status"></p>
         <label class="check">
           <input type="checkbox" id="date-unknown">
           <span data-i18n="dateUnknown.label">Festivals ohne Termin mitzeigen</span>
@@ -162,11 +175,11 @@
       <div class="wahl-inhalt" id="entfernung-inhalt" hidden>
         <div class="field spanne">
           <label for="km-bis" data-i18n="s.to">bis</label>
-          <input type="number" id="km-bis" min="0" step="10" inputmode="numeric"
+          <input type="text" id="km-bis" inputmode="decimal" autocomplete="off" aria-describedby="km-hint"
                  data-i18n-ph="s3.toPh" placeholder="200">
           <span class="einheit">km</span>
         </div>
-        <p class="hint" id="km-hint"></p>
+        <p class="hint err" id="km-hint" role="status"></p>
         <label class="check">
           <input type="checkbox" id="geo-unknown">
           <span data-i18n="geoUnknown.label">Festivals ohne Ortskoordinaten mitzeigen</span>
@@ -196,11 +209,12 @@
       <div class="wahl-inhalt" id="preis-inhalt" hidden>
         <div class="field spanne">
           <label for="preis-bis" data-i18n="s.to">bis</label>
-          <input type="number" id="preis-bis" min="0" step="5" inputmode="numeric"
-                 data-i18n-ph="s4.toPh" placeholder="150">
+          <input type="text" id="preis-bis" inputmode="decimal" autocomplete="off"
+                 aria-describedby="preis-fehler preis-hint" data-i18n-ph="s4.toPh" placeholder="150">
           <select id="preis-waehrung" data-i18n-title="s4.currencyTitle"
                   data-i18n-aria="s4.currency" aria-label="Währung"></select>
         </div>
+        <p class="hint err" id="preis-fehler" role="status"></p>
         <p class="hint" id="preis-hint"></p>
         <label class="check">
           <input type="checkbox" id="price-unknown" checked>
@@ -361,7 +375,14 @@
       <div class="map-list" id="map-list" hidden></div>
     </figure>
 
-    <p class="stat" id="result-stat" data-i18n="res.none">Kein Festival passt. Geh einen Schritt zurück und lockere ihn.</p>
+    <p class="stat" id="result-stat" data-i18n="res.none">Kein Festival passt.</p>
+    <!-- Ohne Treffer: an welchem Schritt es liegt, und der Weg dorthin -->
+    <div class="nachfrage" id="ohne-treffer" hidden>
+      <p class="hint" id="ohne-treffer-grund"></p>
+      <div class="nachfrage-knoepfe">
+        <button type="button" id="ohne-treffer-knopf" class="ghost"></button>
+      </div>
+    </div>
     <ol class="festivals" id="festival-list"></ol>
 
     <!-- Diese Suche merken. Bleibt auf dem Gerät; der Link trägt sie weiter. -->
@@ -419,9 +440,11 @@
         Text kopieren</button>
       <span class="fb-mail">waldsprenger@gmail.com</span>
     </div>
-    <p class="hint" id="fb-status"></p>
+    <p class="hint" id="fb-status" role="status"></p>
   </section>
 
+  <!-- Wie viele Festivals übrig sind, für Vorleseprogramme. Zu sehen steht es in den Schritten. -->
+  <p class="nur-vorlesen" id="ansage" role="status"></p>
 </main>
 
 <footer class="site-footer">

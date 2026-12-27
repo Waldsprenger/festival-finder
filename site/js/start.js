@@ -10,109 +10,253 @@
   const { $, t, zahl, state } = FF;
   const heute = FF.heute();
 
+  /** Eine Zeile unter einem Feld. Geschrieben wird nur, was sich ändert:
+      Vorleseprogramme sagen jeden neuen Text an, auch wenn es derselbe ist. */
+  function melden(el, klasse, text) {
+    el.className = klasse;
+    if (el.textContent !== text) el.textContent = text;
+  }
+
   /* ---------------- Schritt 1: Ort ----------------
      Was unter dem Ortsfeld steht, wird als Schlüssel samt Werten gemerkt,
      nicht als Text: Ein Sprachwechsel setzt alle Texte der Seite zurück, und
      danach stand hier wieder die Bitte, einen Ort einzugeben — grün, obwohl
      längst einer gewählt war. */
 
-  let ortMeldung = { klasse: 'hint', teile: [['home.statusStart']] };
+  let ortMeldung = { klasse: 'hint', schluessel: 'home.statusStart' };
+
+  /** „Bernau (DE), nahe Freiburg": Der Name allein sagt bei kleinen Orten nicht, wo. */
+  const ortName = ({ label, nahe }) => (nahe ? t('home.near', { ort: label, stadt: nahe }) : label);
 
   function ortStatusZeigen() {
-    const el = $('home-status');
-    el.className = ortMeldung.klasse;
-    el.textContent = ortMeldung.teile.map(([schluessel, werte]) => t(schluessel, werte)).join('');
+    const { klasse, schluessel, ort, code, andere, draussen } = ortMeldung;
+    melden($('home-status'), klasse, t(schluessel, { ort: ort ? ortName(ort) : '', code }));
+    $('ort-wahl').hidden = !andere;
+    $('ort-weiter').hidden = !andere;
+    if (andere) {
+      $('ort-frage').textContent = t(andere.length ? 'home.choose' : 'home.unsure');
+      $('ort-knoepfe').replaceChildren(...andere.map((o) => {
+        const knopf = document.createElement('button');
+        knopf.type = 'button';
+        knopf.className = 'ghost';
+        knopf.textContent = ortName(o);
+        knopf.addEventListener('click', () => {
+          $('home').value = o.label;
+          ortNehmen(o);
+        });
+        return knopf;
+      }));
+    }
+    $('ort-draussen').hidden = !draussen;
   }
 
-  function ortStatus(klasse, ...teile) {
-    ortMeldung = { klasse, teile };
+  function ortStatus(klasse, schluessel, mehr) {
+    ortMeldung = { klasse, schluessel, ...mehr };
     ortStatusZeigen();
   }
 
-  /** Ohne Wohnort misst keine Entfernung — das steht beim Umkreis, sobald
-      dort eine Grenze steht. */
-  function kmHinweis() {
-    const el = $('km-hint');
-    el.className = 'hint';
-    el.textContent = state.home || state.entfernung.bis === null ? '' : t('s3.needHome');
+  /* Jede Suche hat eine Nummer. Eine neue Eingabe, „Ohne Wohnort weiter" und
+     eine geöffnete gemerkte Suche ziehen die nächste, und was unter einer
+     alten Nummer ankommt, zählt nicht mehr. Das Verzeichnis kleiner Orte ist
+     groß und lädt unterwegs mehrere Sekunden: Wer inzwischen „Hamburg"
+     suchte, rechnete danach ab dem ersten Ort. */
+  let suchNr = 0;
+
+  /** Keine Suche läuft mehr, keine Frage ist offen: Da steht, was gilt. */
+  function ortRuht() {
+    suchNr++;
+    if (state.home) ortStatus('hint ok', 'home.statusActive', { ort: state.home });
+    else ortStatus('hint', 'home.statusStart');
   }
 
-  async function ortSetzen() {
-    const eingabe = $('home').value;
-    if (!eingabe.trim()) {
-      ortStatus('hint err', ['home.statusStart']);
+  /** Die Eingabe suchen: mit `FF.wohnortSuchen` hier auf dem Gerät oder, wenn
+      jemand das eigens anklickt, mit `FF.wohnortDraussen` bei OpenStreetMap. */
+  async function ortSuchen(suchen) {
+    const nr = ++suchNr;
+    const eingabe = $('home').value.trim();
+    if (!eingabe) {
+      ortStatus('hint err', 'home.statusStart');
       return;
     }
-    ortStatus('hint', ['home.statusSearching']);
+    ortStatus('hint', 'home.statusSearching');
+    const treffer = await suchen(eingabe);
+    if (nr !== suchNr) return;
 
-    const treffer = await FF.wohnortSuchen(eingabe);
-    if (!treffer || treffer.notFound) {
-      state.home = null;
-      ortStatus('hint err', treffer && treffer.notFound
-        ? ['home.statusPlzUnknown', { code: treffer.notFound }]
-        : ['home.statusNotFound']);
-      kmHinweis();
-      FF.zeichnen();
+    if (treffer && treffer.label) {
+      ortNehmen(treffer);
       return;
     }
-
-    state.home = treffer;
-    const teile = [['home.statusActive', { ort: treffer.label }]];
-    if (treffer.ambiguous) {
-      teile.push(['home.ambiguousPlz', {
-        laender: treffer.ambiguous.join(', '),
-        beispiel: `${eingabe.trim().split(/\s+/)[0]} ${treffer.ambiguous[0]}`,
-      }]);
+    state.home = null;
+    if (!treffer) ortStatus('hint err', 'home.osmNone');
+    else if (treffer.ladefehler) ortStatus('hint err', 'home.loadError');
+    else {
+      ortStatus('hint err', treffer.notFound ? 'home.statusPlzUnknown' : 'home.statusNotFound',
+                { code: treffer.notFound, draussen: treffer.draussen });
     }
-    if (treffer.ambiguousName) teile.push(['home.ambiguousName', { n: treffer.ambiguousName }]);
-    ortStatus('hint ok', ...teile);
-    kmHinweis();
+    FF.zeichnen();
+    if (ortMeldung.draussen) $('ort-osm').focus();
+  }
+
+  /** Ein Ort gilt ab jetzt. Ist er nicht sicher, bleibt der Schritt offen und
+      zeigt, was noch gemeint sein kann. Früher stand das als Satz da und war
+      im selben Moment zugeklappt. Der Fokus geht zur Frage, das schließt am
+      Handy die Tastatur, die sonst darüber läge. */
+  function ortNehmen({ lat, lon, land, label, nahe, offen, andere }) {
+    state.home = { lat, lon, land, label };
+    ortStatus('hint ok', 'home.statusActive', { ort: { label, nahe }, andere: offen ? andere : null });
 
     // Die Währung folgt dem Wohnort, solange niemand selbst gewählt hat.
     if (!state.preis.gewaehlt) {
-      state.preis.waehrung = FF.waehrungFuerLand(treffer.land);
+      state.preis.waehrung = FF.waehrungFuerLand(land);
       $('preis-waehrung').value = state.preis.waehrung;
       preisHinweis();
     }
     KARTE.zentrieren();
-    FF.beantworten('ort');
-  }
-
-  /* ---------------- Schritt 2: Zeitraum ---------------- */
-
-  /** Erklärt, warum ein Datum zurückgezogen wurde, und warnt vor
-      Zeiträumen in der Vergangenheit. */
-  function datumsHinweis(zuFrueh) {
-    const el = $('date-hint');
-    const z = state.zeit;
-    const vergangen = (z.von && z.von < heute) || (z.bis && z.bis < heute);
-    if (zuFrueh) {
-      el.className = 'hint err';
-      el.textContent = t('date.tooEarly', { datum: FF.datum(z.minDate) });
-    } else if (vergangen) {
-      el.className = 'hint warn';
-      el.textContent = t('date.past');
-    } else {
-      el.className = 'hint';
-      el.textContent = '';
+    if (!offen) {
+      FF.beantworten('ort');
+      return;
     }
+    FF.zeichnen();
+    $('ort-frage').focus();
   }
+
+  /* ---------------- Schritt 2: Zeitraum ----------------
+     Beim Tippen meldet der Browser jede Zwischenstufe, nach der ersten Ziffer
+     des Jahres also den 08.08.0002. Das ist noch keine Eingabe. Wer hier schon
+     etwas ins Feld zurückschreibt, nimmt dem Tippenden das Datum weg: Aus „bis
+     08.08.2027" wurde ein leeres Feld, und der Beginn stand auf dem Anfang des
+     Bestands. Gerichtet wird deshalb erst, wenn jemand das Feld verlässt. */
+
+  //: Was dabei gerichtet wurde: [Schlüssel, Werte]
+  let zeitMeldung = [];
+
+  /** Erklärt, was gerichtet wurde, und warnt vor Zeiträumen in der
+      Vergangenheit. Ohne Beginn zählt alles, was der Bestand noch führt. */
+  function datumsHinweis() {
+    const z = state.zeit;
+    const saetze = zeitMeldung.map(([schluessel, werte]) => t(schluessel, werte));
+    if (!z.von || z.von < heute || (z.bis && z.bis < heute)) saetze.push(t('date.past'));
+    melden($('date-hint'), zeitMeldung.length ? 'hint err' : saetze.length ? 'hint warn' : 'hint',
+           saetze.join(' '));
+  }
+
+  /** Die Felder begrenzen einander, damit der Kalender keinen leeren Zeitraum
+      anbietet. Eine gemerkte Suche kann vor dem Anfang des Bestands liegen:
+      Dann bleibt der Anfang die Untergrenze, sonst böte er keinen Tag mehr an. */
+  function zeitGrenzen() {
+    const z = state.zeit;
+    const hoechstens = z.bis && !(z.minDate && z.bis < z.minDate) ? z.bis : '9999-12-31';
+    const mindestens = (z.von && !(z.minDate && z.von < z.minDate) ? z.von : z.minDate) || '';
+    if ($('from').max !== hoechstens) $('from').max = hoechstens;
+    if ($('to').min !== mindestens) $('to').min = mindestens;
+  }
+
+  function zeitZeigen() {
+    zeitGrenzen();
+    datumsHinweis();
+    FF.zeichnen();
+  }
+
+  /** Halb ausgefüllt, oder das Jahr steht erst zum Teil da. */
+  const unfertig = (el) => el.validity.badInput || (!!el.value && el.value < '1900');
+
+  function zeitRichten(el, name) {
+    const z = state.zeit;
+    const vorher = z[name];
+    let tag = el.value;
+    zeitMeldung = [];
+    // „08.08.27": Das Jahr 27 meint niemand
+    if (/^00\d\d-/.test(tag)) tag = '20' + tag.slice(2);
+    if (el.validity.badInput || (tag && tag < '1900')) {
+      tag = vorher;
+      zeitMeldung.push(['date.unfinished']);
+    }
+    if (tag && z.minDate && tag < z.minDate) {
+      tag = z.minDate;
+      zeitMeldung.push(['date.tooEarly', { datum: FF.datum(tag) }]);
+    }
+    if (tag && (name === 'von' ? z.bis && z.bis < tag : z.von > tag)) {
+      z.von = z.bis = tag;
+      zeitMeldung.push(['date.moved', { datum: FF.datum(tag) }]);
+    }
+    z[name] = tag;
+    // Hat alles gestimmt, bleibt die Seite, wie sie ist: Neu gezeichnet, wäre
+    // der Knopf weg, auf den jemand vom Feld aus gerade klickt.
+    if (!zeitMeldung.length && tag === vorher) return;
+    $('from').value = z.von;
+    $('to').value = z.bis;
+    zeitZeigen();
+  }
+
+  function datumsfeld(el, name) {
+    let geaendert = false;
+    el.addEventListener('change', () => {
+      geaendert = true;
+      if (unfertig(el)) return;
+      state.zeit[name] = el.value;
+      zeitMeldung = [];
+      zeitZeigen();
+    });
+    el.addEventListener('blur', () => {
+      // Wer nur kurz in ein anderes Fenster wechselt, tippt danach weiter
+      if (document.activeElement === el) return;
+      if (geaendert || el.validity.badInput) zeitRichten(el, name);
+      geaendert = false;
+    });
+  }
+
+  /* ---------------- Zahlenfelder ----------------
+     Tausend schreibt man „1.000", „1 000" oder „1'000". Ein Feld vom Typ
+     „number" las daraus 1 oder gar nichts, und „-5" hob die Grenze auf, ohne
+     dass es jemand erfuhr. */
+
+  /** Eine getippte Zahl; null, wenn nichts dasteht, NaN, wenn es keine Zahl ab
+      0 ist. Genau drei Ziffern hinter einem Trennzeichen sind Tausender,
+      sonst sind es Nachkommastellen: „1.000" ist tausend, „99,90" nicht. */
+  function zahlLesen(roh, einheiten) {
+    let s = roh.trim();
+    if (!s) return null;
+    for (const e of einheiten) {
+      const klein = s.toLowerCase();
+      if (klein.endsWith(e.toLowerCase())) s = s.slice(0, -e.length);
+      else if (klein.startsWith(e.toLowerCase())) s = s.slice(e.length);
+    }
+    // „150,-". Leerzeichen und Apostroph trennen immer Tausender.
+    s = s.trim().replace(/[.,][-–]+$/, '').replace(/[\s'’]+(?=\d|$)/g, '');
+    const gruppen = s.match(/^([1-9]\d{0,2}([.,])\d{3}(?:\2\d{3})*)(?:(?!\2)[.,](\d*))?$/);
+    if (gruppen) return Number(gruppen[1].replace(/[.,]/g, '') + '.' + (gruppen[3] || '0'));
+    return /^\d*[.,]?\d*$/.test(s) && /\d/.test(s) ? Number(s.replace(',', '.')) : NaN;
+  }
+
+  /** Die Grenze aus einem Feld. Was sich nicht lesen lässt, ist keine, und das
+      steht dann darunter. */
+  function grenzeLesen(el, meldung, einheiten) {
+    const wert = zahlLesen(el.value, einheiten);
+    const lesbar = !Number.isNaN(wert);
+    el.setAttribute('aria-invalid', String(!lesbar));
+    melden(meldung, 'hint err', lesbar ? '' : t('s.notNumber', { beispiel: zahl(1500) }));
+    return lesbar ? wert : null;
+  }
+
+  const kmLesen = () => grenzeLesen($('km-bis'), $('km-hint'), ['km']);
+  const preisLesen = () => {
+    const { waehrung } = state.preis;
+    return grenzeLesen($('preis-bis'), $('preis-fehler'),
+                       [waehrung, FF.WAEHRUNG_ZEICHEN[waehrung]].filter(Boolean));
+  };
+
+  /** Eine Grenze, wie man sie in ein Feld tippt: ohne Tausenderpunkt. */
+  const alsEingabe = (n) => (n === null ? '' : n.toLocaleString(FF.sprache(),
+    { useGrouping: false, maximumFractionDigits: 2 }));
 
   /* ---------------- Schritt 4: Preis ---------------- */
 
   /** Was die Grenzen in Euro bedeuten — bei fremder Währung nicht offensichtlich. */
   function preisHinweis() {
-    const el = $('preis-hint');
     const p = state.preis;
-    if (p.waehrung === 'EUR' || p.bis === null) {
-      el.className = 'hint';
-      el.textContent = '';
-      return;
-    }
-    el.className = 'hint';
-    el.textContent = t('s4.inEuro', {
-      bis: FF.nachEuro(p.bis).toLocaleString(FF.sprache(),
-                                             { maximumFractionDigits: 0 }) + ' €' });
+    melden($('preis-hint'), 'hint', p.waehrung === 'EUR' || p.bis === null ? ''
+      : t('s4.inEuro', { bis: FF.nachEuro(p.bis).toLocaleString(FF.sprache(),
+                                                                { maximumFractionDigits: 0 }) + ' €' }));
   }
 
   /* ---------------- Felder nach dem Zustand ----------------
@@ -129,22 +273,18 @@
     const haken = (el, an) => { el.checked = !!an; };
 
     feld($('home'), state.home ? state.home.label : '');
-    if (state.home) ortStatus('hint ok', ['home.statusActive', { ort: state.home.label }]);
-    else ortStatus('hint', ['home.statusStart']);
+    ortRuht();
     // Die Datumsfelder zeigen, was jetzt gilt, auch wenn der Beginn auf heute
-    // gerückt ist — und begrenzen einander wie nach einer Eingabe. Nur dass
-    // eine gemerkte Suche vor dem Anfang des Bestands liegen kann: Dann bleibt
-    // der Anfang die Untergrenze, sonst böte ein Kalender keinen Tag mehr an.
-    const z = state.zeit;
-    feld($('from'), z.von);
-    feld($('to'), z.bis);
-    $('from').max = z.bis && !(z.minDate && z.bis < z.minDate) ? z.bis : '';
-    $('to').min = (z.von && !(z.minDate && z.von < z.minDate) ? z.von : z.minDate) || '';
+    // gerückt ist — und begrenzen einander wie nach einer Eingabe.
+    feld($('from'), state.zeit.von);
+    feld($('to'), state.zeit.bis);
+    zeitMeldung = [];
+    zeitGrenzen();
     haken($('date-unknown'), state.zeit.ohneTermin);
     haken($('show-cancelled'), state.zeit.abgesagte);
-    feld($('km-bis'), state.entfernung.bis);
+    feld($('km-bis'), alsEingabe(state.entfernung.bis));
     haken($('geo-unknown'), state.entfernung.ohneKoordinate);
-    feld($('preis-bis'), state.preis.bis);
+    feld($('preis-bis'), alsEingabe(state.preis.bis));
     feld($('preis-waehrung'), state.preis.waehrung);
     haken($('price-unknown'), state.preis.ohnePreis);
     for (const box of document.querySelectorAll('#groessen input')) {
@@ -161,9 +301,10 @@
         btn.setAttribute('aria-pressed', String((btn.dataset.wert === 'ja') === an));
       }
     }
-    kmHinweis();
+    kmLesen();
+    preisLesen();
     preisHinweis();
-    datumsHinweis(false);
+    datumsHinweis();
     // Die Bandtreffer auch: Ihre Zahlen gelten dem Zeitraum, und ihre Knöpfe
     // zeigen, wer schon gewählt ist. Das Neuzeichnen danach übersieht den
     // neuen Zeitraum, weil die Genres hier schon neu gezählt haben.
@@ -215,7 +356,7 @@
       aufPinKlick: (eintragId) => {
         const eintrag = FF.eintragZeigen(eintragId);
         if (!eintrag) return;
-        eintrag.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        eintrag.scrollIntoView({ block: 'center' });
         eintrag.classList.add('flash');
         setTimeout(() => eintrag.classList.remove('flash'), 1600);
       },
@@ -249,12 +390,54 @@
     }) : '';
   }
 
-  /** Zahl aus einem Feld; leer heißt „keine Grenze". */
-  function feldZahl(el) {
-    const roh = el.value.trim();
-    if (!roh) return null;
-    const wert = Number(roh);
-    return Number.isFinite(wert) && wert >= 0 ? wert : null;
+  /* ---------------- Ein neuer Tag ----------------
+     Als App auf dem Handy bleibt die Seite tagelang geladen, und „heute" steht
+     seit dem Laden fest: Am Sonntag galt noch als kommend, was am Freitag zu
+     Ende ging, und die Daten vom letzten Lauf fehlten. Kommt jemand an einem
+     anderen Tag zurück, lädt die Seite deshalb neu. Die Antworten reisen im
+     Verlaufseintrag dieses Tabs mit und werden nach dem Laden dort gelöscht;
+     gespeichert wird nichts. */
+
+  const textfelder = () => [$('home'), $('band-search'), $('merk-name')];
+
+  function neuerTag() {
+    if (document.visibilityState !== 'visible' || FF.heute() === heute) return;
+    // In einem fremden Rahmen ist das Neuladen nicht unsere Sache. Und ohne
+    // Netz und ohne Offline-Kopie käme danach nur eine leere Seite.
+    if (window.top !== window) return;
+    if (!navigator.onLine && !(navigator.serviceWorker && navigator.serviceWorker.controller)) return;
+    // Wer gerade schreibt, wird nicht unterbrochen.
+    if ($('fb-text').value.trim() || $('fb-kontakt').value.trim()) return;
+    if (unfertig($('from')) || unfertig($('to'))) return;
+    if (textfelder().some((el) => el === document.activeElement && el.value.trim())) return;
+
+    history.replaceState({ uebergabe: {
+      filter: FF.wunsch.einpacken(),
+      von: state.zeit.von === heute ? null : state.zeit.von,
+      antwort: state.antwort, offen: state.offen, karte: state.karte,
+      sortierung: state.sortierung, gewaehlt: state.preis.gewaehlt,
+      texte: textfelder().map((el) => el.value),
+    } }, '');
+    location.reload();
+  }
+
+  /** Nach dem Neuladen geht es dort weiter, wo man war. Nur „ab heute" meint
+      jetzt den neuen Tag. */
+  function uebergabeAnnehmen() {
+    const { uebergabe } = history.state || {};
+    if (!uebergabe) return;
+    history.replaceState(null, '');
+    try {
+      const { filter, von, antwort, offen, karte, sortierung, gewaehlt, texte } = uebergabe;
+      FF.wunsch.anwenden({ filter });
+      if (von !== null) state.zeit.von = von;
+      state.preis.gewaehlt = gewaehlt;
+      Object.assign(state, { antwort, offen, sortierung });
+      formularZeigen();
+      textfelder().forEach((el, i) => { el.value = texte[i]; });
+      FF.bandtrefferZeichnen();
+      if (karte) karteUmschalten(true);
+    } catch (_) { /* von einer älteren Fassung der Seite: dann eben von vorn */ }
   }
 
   /* ---------------- Verdrahtung ---------------- */
@@ -280,45 +463,24 @@
     wahl.value = state.preis.waehrung;
 
     // --- Schritt 1: Ort
-    $('locate').addEventListener('click', ortSetzen);
-    $('home').addEventListener('keydown', (e) => { if (e.key === 'Enter') ortSetzen(); });
+    $('locate').addEventListener('click', () => ortSuchen(FF.wohnortSuchen));
+    $('home').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') ortSuchen(FF.wohnortSuchen);
+    });
+    $('home').addEventListener('input', ortRuht);
+    $('home').addEventListener('focus', () => FF.wohnortVorbereiten());
+    $('osm-suchen').addEventListener('click', () => ortSuchen(FF.wohnortDraussen));
     $('ort-skip').addEventListener('click', () => {
+      suchNr++;
       state.home = null;
-      ortStatus('hint', ['s1.sumNone']);
-      kmHinweis();
+      $('home').value = '';
+      ortStatus('hint', 's1.sumNone');
       FF.beantworten('ort');
     });
 
-    // --- Schritt 2: Zeitraum. Die Felder begrenzen sich gegenseitig, damit
-    //     kein leerer Zeitraum entstehen kann.
-    const klemme = (wert) => (state.zeit.minDate && wert && wert < state.zeit.minDate)
-      ? state.zeit.minDate : wert;
-
-    $('from').addEventListener('change', (e) => {
-      const eingabe = e.target.value;
-      e.target.value = klemme(eingabe);
-      state.zeit.von = e.target.value;
-      $('to').min = state.zeit.von || state.zeit.minDate || '';
-      if (state.zeit.bis && state.zeit.von && state.zeit.bis < state.zeit.von) {
-        state.zeit.bis = state.zeit.von;
-        $('to').value = state.zeit.bis;
-      }
-      datumsHinweis(eingabe && eingabe !== e.target.value);
-      FF.zeichnen();
-    });
-
-    $('to').addEventListener('change', (e) => {
-      const eingabe = e.target.value;
-      e.target.value = klemme(eingabe);
-      state.zeit.bis = e.target.value;
-      $('from').max = state.zeit.bis || '';
-      if (state.zeit.von && state.zeit.bis && state.zeit.von > state.zeit.bis) {
-        state.zeit.von = state.zeit.bis;
-        $('from').value = state.zeit.von;
-      }
-      datumsHinweis(eingabe && eingabe !== e.target.value);
-      FF.zeichnen();
-    });
+    // --- Schritt 2: Zeitraum
+    datumsfeld($('from'), 'von');
+    datumsfeld($('to'), 'bis');
 
     $('date-unknown').addEventListener('change', (e) => {
       state.zeit.ohneTermin = e.target.checked; FF.zeichnen();
@@ -338,28 +500,25 @@
     }
 
     // --- Schritt 3: Entfernung
-    const kmLesen = () => {
-      state.entfernung.bis = feldZahl($('km-bis'));
-      kmHinweis();
+    $('km-bis').addEventListener('input', () => {
+      state.entfernung.bis = kmLesen();
       FF.zeichnen();
-    };
-    $('km-bis').addEventListener('input', kmLesen);
+    });
     $('geo-unknown').addEventListener('change', (e) => {
       state.entfernung.ohneKoordinate = e.target.checked; FF.zeichnen();
     });
 
     // --- Schritt 4: Preis
-    const preisLesen = () => {
-      state.preis.bis = feldZahl($('preis-bis'));
+    const preisSetzen = () => {
+      state.preis.bis = preisLesen();
       preisHinweis();
       FF.zeichnen();
     };
-    $('preis-bis').addEventListener('input', preisLesen);
+    $('preis-bis').addEventListener('input', preisSetzen);
     $('preis-waehrung').addEventListener('change', (e) => {
       state.preis.waehrung = e.target.value;
       state.preis.gewaehlt = true;      // ab jetzt nicht mehr vom Ort überschreiben
-      preisHinweis();
-      FF.zeichnen();
+      preisSetzen();
     });
     $('price-unknown').addEventListener('change', (e) => {
       state.preis.ohnePreis = e.target.checked; FF.zeichnen();
@@ -406,21 +565,22 @@
     // --- Sprache: alles neu zeichnen, was Text aus dem Skript enthält
     FF.auswahlBauen(() => {
       ortStatusZeigen();
-      kmHinweis();
+      kmLesen();
+      preisLesen();
       preisHinweis();
       FF.bandtrefferZeichnen();
       FF.bandauswahlZeichnen();
       FF.genresZeichnen();
       karteUmschalten(state.karte);
       datenstandZeigen();
-      datumsHinweis(false);
+      datumsHinweis();
       FF.zeichnen();
       FF.wunsch.zeichnen();
       FF.merkliste.zeichnen();
     });
 
     datenstandZeigen();
-    datumsHinweis(false);
+    datumsHinweis();
     FF.oberflaeche.hilfe();
     FF.oberflaeche.pwa();
     FF.oberflaeche.rueckmeldung(t, datenstand);
@@ -430,12 +590,16 @@
     FF.genresZeichnen();
     // Vor der ersten Liste, damit die Sterne gleich stimmen
     FF.merkliste.start();
+    uebergabeAnnehmen();
+    document.addEventListener('visibilitychange', neuerTag);
     FF.zeichnen();
     FF.wunsch.start();
 
     // Die Geodaten im Leerlauf vorladen: Bis jemand „Suchen" drückt oder die
     // Karte öffnet, sind sie meist da — und der erste Bildaufbau wartet nicht.
-    (window.requestIdleCallback || ((f) => setTimeout(f, 300)))(() => FF.geo());
+    // Steht die Frage nach dem Ort noch an, rechnet auch die Suche schon vor.
+    (window.requestIdleCallback || ((f) => setTimeout(f, 300)))(
+      () => (state.antwort.ort ? FF.geo() : FF.wohnortVorbereiten()));
   }
 
   document.addEventListener('DOMContentLoaded', init);

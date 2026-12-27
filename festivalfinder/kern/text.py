@@ -223,11 +223,13 @@ _DATUM_VORNE = re.compile(r"^\d{1,2}\.\s?\d{1,2}\.\d{2,4}\b")
 # Reste aus Beschreibungs- und Preisfeldern. Die Beschriftungen brauchen ihren
 # Doppelpunkt: zwischen „Kategorie:" und dem Leerzeichen danach liegt keine
 # Wortgrenze, „\bKategorie:\b" traf deshalb nie.
-_FELDREST = re.compile(r"\b(?:VVK|AK|Camping|Rahmenprogramm|"
-                       r"zum kompletten Programm)\b"
-                       r"|\b(?:Kategorie|Preis|Besucher|Stil|Location)\s*:", re.I)
+# Und „AK" ist nur vor einem Preis die Abendkasse: AK Ausserkontrolle, Ak'chamel
+# und der DJ AK treten auf.
+_FELDREST = re.compile(r"\b(?:VVK|Camping|Rahmenprogramm|"
+                       r"zum kompletten Programm)\b|\bAK\s*:?\s*(?:ab\s*)?[\d€]"
+                       r"|\b(?:Kategorie|Preis|Besucher|Stil|Location)\s*:|\[(?:\.\.\.|…)\]", re.I)
 _SATZWORT = re.compile(r"\b(?:ist|sind|wird|werden|findet|treffen|startet|sorgen|"
-                       r"bestätigt|außerdem)\b", re.I)
+                       r"bestätigt|außerdem|line-?up)\b", re.I)
 _BUCHSTABE = re.compile(r"[^\W_]")
 
 #: Was der Zeitplan ins Lineup trägt: „Freitag", „Samstag – 01.08.2026",

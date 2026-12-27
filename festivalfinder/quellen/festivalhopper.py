@@ -2,6 +2,8 @@
 
 import re
 
+from bs4 import BeautifulSoup, Tag
+
 from ..kern import zeit
 from ..kern.fund import Fund, fund
 from ..kern.geld import KOSTENLOS
@@ -42,11 +44,44 @@ ABSAGE = re.compile(r"\babgesagt\b", re.I)
 
 LEER = re.compile(r"(?i)^(unbekannt|keine angabe|-)$")
 
+#: „Für das Rock am Ring 2027 sind 26 Bands bestätigt:", „… ist eine Band bestätigt:"
+BESTAETIGT = re.compile(r"\b(\d+|eine) Bands? bestätigt\b")
+
+
+def acts(s: BeautifulSoup) -> list[str]:
+    """Das Line-up: erst die großen Namen, danach mit Kommas alle übrigen.
+
+    Verlinkt ist nur, wer bei festivalhopper eine eigene Karte hat. Bis
+    Dezember 2026 zählten allein diese Links: Von 15.079 bestätigten Auftritten
+    kamen 8.950 an, und 575 von 632 Line-ups waren lückenhaft. Auf die Namen
+    folgen „weitere Bands in Vorbereitung..." und Hinweise der Seite; wo das
+    Line-up aufhört, sagt die Zahl davor.
+    """
+    for absatz in s.find_all("p"):
+        if not (m := BESTAETIGT.search(clean(absatz.get_text(" ")))):
+            continue
+        namen, dabei = [], False
+        for teil in absatz.descendants:
+            if isinstance(teil, Tag):
+                if dabei and teil.name == "a":
+                    namen.append(clean(teil.get_text(" ")))
+            elif not teil.find_parent("a"):
+                text = clean(str(teil))
+                if not dabei:
+                    dabei = "bestätigt" in text
+                    text = text.partition("bestätigt")[2].lstrip(": ")
+                namen += filter(None, map(clean, text.split(",")))
+        return namen[:int(m[1]) if m[1].isdigit() else 1]
+    # Ohne diesen Satz bleiben die Bandkarten. Sie liegen unter /bands/karten/;
+    # kürzere /bands/-Adressen sind Menüpunkte
+    return [clean(a.get_text()) for a in s.find_all("a", href=True)
+            if "/bands/karten/" in a["href"]]
+
 
 class FestivalHopper(Quelle):
     name = "festivalhopper"
     startseite = FH
-    zweck = "deutschsprachig, Lineups als Verweise"
+    zweck = "deutschsprachig, mit Lineups"
 
     def adressen(self, netz: Abrufer, seit: int) -> list[str]:
         if not (xml := netz.fetch(f"{FH}/sitemap-festivals.xml")):
@@ -115,8 +150,5 @@ class FestivalHopper(Quelle):
                                      r"twitter|ticket"),
             genre=werte.get("genre", ""), besucher=werte.get("besucher", ""),
             hinweis="" if von else "Termin noch nicht veröffentlicht",
-            # Bandkarten liegen unter /bands/karten/; kürzere /bands/-Adressen
-            # sind Menüpunkte
-            lineup=[clean(a.get_text()) for a in s.find_all("a", href=True)
-                    if "/bands/karten/" in a["href"] and valid_band(a.get_text())],
+            lineup=[a for a in acts(s) if valid_band(a)],
         )

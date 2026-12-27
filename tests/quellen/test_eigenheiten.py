@@ -928,12 +928,12 @@ class TestWannafest:
         assert self.name_aus(titel, netz) == name
 
     @staticmethod
-    def lesen(netz, tage: str, **blatt: str):
+    def lesen(netz, tage: str, unten: str = "", **blatt):
         daten = json.dumps({"@graph": [{"@type": "Festival", **blatt}]})
         return LESER["wannafest"].lesen(netz, "https://wannafest.com/festivals/x", (
             f"<html><head><title>X Festival - WannaFest</title></head><body>"
             f'<script type="application/ld+json">{daten}</script>Date {tage} '
-            f"Location Göttingen, Germany Kiessee Place Type Outdoor</body></html>"))
+            f"Location Göttingen, Germany Kiessee Place Type Outdoor {unten}</body></html>"))
 
     @pytest.mark.parametrize("tage, ende, bis", [
         # Von 16 Uhr bis kurz vor eins: ein Tag, nicht zwei
@@ -947,6 +947,35 @@ class TestWannafest:
         """Bis Dezember 2026 dauerten 724 von 1.138 Festivals einen Tag zu lang."""
         f = self.lesen(netz, tage, endDate=ende)
         assert (f.bis or f.von) == date(*bis)
+
+    @pytest.mark.parametrize("weitere, von, bis", [
+        # Wacken 2026: Die Seite zeigt den letzten Tag, die ersten drei stehen darunter
+        ("July 29, 2026 · 17:30 Wacken View July 30, 2026 · 16:30 Wacken View "
+         "July 31, 2026 · 14:00 Wacken View", (2026, 7, 29), (2026, 8, 1)),
+        # Manche zeigt den ersten
+        ("August 2, 2026 · 12:00 Den Haag View August 3, 2026 · 12:00 Den Haag View",
+         (2026, 8, 1), (2026, 8, 3)),
+        # Ein Tag fehlt in der Aufzählung, und die Reihenfolge ist egal
+        ("July 31, 2026 · 12:00 Clisson View July 29, 2026 · 12:00 Clisson View",
+         (2026, 7, 29), (2026, 8, 1)),
+        # Vier Wochen früher ist ein anderes Fest, vier Tage früher auch
+        ("July 4, 2026 · 12:00 Hamme View", (2026, 8, 1), (2026, 8, 1)),
+        ("July 28, 2026 · 12:00 Hamme View", (2026, 8, 1), (2026, 8, 1)),
+    ])
+    def test_die_uebrigen_tage_stehen_weiter_unten(self, netz, weitere, von, bis):
+        """Bis Dezember 2026 war Wacken bei wannafest eintägig."""
+        f = self.lesen(netz, "August 1, 2026 · 13:00 to August 2, 2026 · 03:59",
+                       endDate="2026-08-02T03:59:59+02:00",
+                       unten=f"Other days in this event {weitere} Line-up")
+        assert (f.von, f.bis or f.von) == (date(*von), date(*bis))
+
+    def test_das_lineup_steht_im_datenblatt(self, netz):
+        """Bis Dezember 2026 las es niemand, bei 730 Festivals."""
+        f = self.lesen(netz, "June 27, 2026", performer=[
+            {"@type": "Person", "name": "Amelie Lens"}, {"@type": "Person", "name": "tba"},
+            {"@type": "Person", "name": "¥ØU$UK€ ¥UK1MAT$U"}])
+        assert f.lineup == ("Amelie Lens", "¥ØU$UK€ ¥UK1MAT$U")
+        assert self.lesen(netz, "June 27, 2026").lineup == ()
 
     def test_abgesagt(self, netz):
         tage = "June 27, 2026"
@@ -1000,6 +1029,29 @@ class TestFestivalhopper:
 
     def lesen(self, netz, **mehr):
         return LESER["festivalhopper"].lesen(netz, self.URL, hopper_seite(**mehr))
+
+    @pytest.mark.parametrize("satz, dahinter, namen", [
+        # Groß die Zugpferde, dann mit Kommas die übrigen. Verlinkt ist nur, wer
+        # eine Karte hat
+        ("sind <b>5 Bands</b> bestätigt",
+         "<br/> <strong>{Atreyu}</strong><strong>{Tyler, The Creator}</strong><br/> <br/> "
+         "{Edguy}, Adovany, Bill Dítě<br/> weitere Bands in Vorbereitung... <br/><br/>"
+         'Fehlen Bands? Dann <a href="/x">Bands melden</a>!',
+         ("Atreyu", "Tyler, The Creator", "Edguy", "Adovany", "Bill Dítě")),
+        ("ist <b>eine Band</b> bestätigt",
+         "<br/> {Wizo} <br/>weitere Bands in Vorbereitung...", ("Wizo",)),
+        # Was keine Band ist, zählt mit und fällt danach heraus
+        ("sind <b>3 Bands</b> bestätigt", "<br/> Adovany, uvm., {Edguy} <br/> weitere Bands",
+         ("Adovany", "Edguy")),
+        # Der Satz fehlt: Es bleiben die Karten, nicht das Menü
+        ("treten auf", "<br/> {Atreyu}, Adovany", ("Atreyu",)),
+    ])
+    def test_auch_bands_ohne_eigene_karte(self, netz, satz, dahinter, namen):
+        """Bis Dezember 2026 fehlten 6.129 von 15.079 bestätigten Auftritten."""
+        karten = re.sub(r"\{(.*?)\}", r'<a href="/bands/karten/x.php">\1</a>', dahinter)
+        f = self.lesen(netz, kasten='<ul><li><a href="/bands/a-z/">Bands A-Z</a></li></ul>'
+                                    f"<p>Für das <b>Southside 2027</b> {satz}:{karten}</p>")
+        assert f.lineup == namen
 
     def test_oesterreich_beginnt_mit_einem_umlaut(self, netz):
         """Das Muster, das Bildzeichen überspringen sollte, fraß auch das Ö. Aus

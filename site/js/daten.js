@@ -100,8 +100,10 @@ window.FF = window.FF || {};
      Einmal angefordert, von allen geteilt. Als <script> statt fetch(), damit
      es auch per Doppelklick (file://) geht — dort kennt ein Dateipfad keinen
      Abfrageteil, deshalb notfalls ein zweiter Versuch ohne Kennung. Kommt gar
-     nichts, gibt es null: Die Wohnortsuche fragt dann weiter draußen, die
-     Karte zeichnet ohne Umrisse. */
+     nichts, gibt es null: Die Karte zeichnet dann ohne Umrisse, die
+     Wohnortsuche sagt, dass ihr Verzeichnis fehlt. Gemerkt wird der
+     Fehlschlag nicht, der nächste Aufruf lädt neu — ein kurzer Aussetzer
+     beim Vorladen legte sonst die Suche bis zum Neuladen der Seite lahm. */
   let geoVersprechen = null;
 
   function geo() {
@@ -118,6 +120,9 @@ window.FF = window.FF || {};
       };
       const ohne = () => laden('geo.js', () => fertig(null));
       if (stand) laden(`geo.js?v=${stand}`, ohne); else ohne();
+    }).then((inhalt) => {
+      if (!inhalt) geoVersprechen = null;
+      return inhalt;
     });
     return geoVersprechen;
   }

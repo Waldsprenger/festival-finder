@@ -28,9 +28,9 @@ NAHER_TERMIN = 14
 OFFENES_ENDE = timedelta(days=2)
 
 #: Quellen, deren Termin nur zählt, wenn sonst niemand einen nennt. wannafest
-#: führt mehrtägige Feste meist mit dem letzten Tag und rechnet ihn bis zum
-#: Morgen danach: Bei 144 Festen, für die sich zwei andere Quellen einig sind,
-#: stimmte dort der Beginn 33-mal und das Ende 45-mal.
+#: führt die Tage eines Festes einzeln und nicht immer alle: Bei 88 Festen, für
+#: die sich zwei andere Quellen einig sind, stimmte dort der Beginn 70-mal und
+#: das Ende 79-mal.
 UNSCHARF = frozenset({"wannafest"})
 
 #: Länger als dies dauert kaum ein Fest …

@@ -423,7 +423,7 @@
         hinweiseZeichnen();
         anwenden(l);
         FF.zeichnen();
-        $('s-ergebnis').scrollIntoView({ behavior: 'smooth', block: 'start' });
+        FF.hin($('s-ergebnis'));
       }),
       ...teilen.knoepfe,
       knopf('lists.delete', () => {
@@ -561,11 +561,12 @@
     };
     FF.zeichnen();
     zeichnen();
-    $('s-ergebnis').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    FF.hin($('s-ergebnis'));
   }
 
   Object.assign(FF, {
-    wunsch: { start, zeichnen, nachziehen, alle, merken, loeschen, gesehen, anwenden,
+    wunsch: { start, zeichnen, nachziehen, alle, merken, loeschen, gesehen, einpacken,
+              anwenden,
               alsLink, ausLink, treffer, tagNr, verfuegbar, NEU, HOECHSTENS },
   });
 })();

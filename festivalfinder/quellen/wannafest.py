@@ -13,7 +13,7 @@ from ..kern.fund import Fund, fund
 from ..kern.orte import ist_land, land_code
 from ..kern.text import KNOPFBESCHRIFTUNG, clean
 from ..netz import Abrufer, json_ld_events, sitemap_adressen, sitemap_staende, soup
-from .basis import Quelle, erster_link, ohne_jahr
+from .basis import Quelle, acts_aus_datenblatt, erster_link, ohne_jahr
 
 WF = "https://wannafest.com"
 
@@ -28,6 +28,12 @@ _ORT = re.compile(r"Location\s+([^,]{2,40}),\s*(.*?)\s*(?:Place Type|Website|Pas
 _TITEL_HINTEN = re.compile(r"\s+–\s+\d{1,2}\b[^|]*?\b(?:19|20)\d{2}(?:,[^|–]*)?$")
 #: Endet ein Festival vor dieser Stunde, gehört die Nacht zum Tag davor
 NACHT_BIS = 10
+#: „Other days in this event July 29, 2026 · 17:30 Wacken View July 30, 2026 · …"
+_WEITERE_TAGE = re.compile(r"Other days in this event"
+                           r"((?: \w+ \d{1,2}, \d{4} · \d\d:\d\d .{0,60}?\bView\b)+)")
+#: So weit liegen zwei genannte Tage eines Festivals höchstens auseinander.
+#: Mancher Tag fehlt in der Aufzählung: Hellfest nennt den 18., 20. und 21. Juni.
+ABSTAND_DER_TAGE = timedelta(days=3)
 
 
 def land_und_ort(rest: str) -> tuple[str, str]:
@@ -51,6 +57,29 @@ def letzter_tag(von: date | None, bis: date | None, blatt: dict) -> date | None:
     if von and bis and bis > von and uhr and int(uhr[1]) < NACHT_BIS:
         return bis - timedelta(days=1)
     return bis
+
+
+def alle_tage(von: date | None, bis: date | None,
+              flach: str) -> tuple[date | None, date | None]:
+    """Der ganze Zeitraum. Jede Seite zeigt nur einen Tag, meist den letzten.
+
+    Die übrigen stehen weiter unten. Bis Dezember 2026 zählte allein der
+    gezeigte, und Wacken 2026 war eintägig: 297 von 1.138 Festivals fehlten so
+    ihre ersten Tage. Liegt ein Tag weiter weg, ist er eine andere Ausgabe:
+    „MIP Festival" nennt den 13. Juni neben dem 10. und 11. Juli.
+    """
+    if not (von and (m := _WEITERE_TAGE.search(flach))):
+        return von, bis
+    tage = sorted(filter(None, (zeit.aus_englisch(t) for t in
+                                re.findall(r"(\w+ \d{1,2}, \d{4}) ·", m[1]))))
+    anfang, ende = von, bis or von
+    for tag in reversed(tage):
+        if anfang - ABSTAND_DER_TAGE <= tag < anfang:
+            anfang = tag
+    for tag in tage:
+        if ende < tag <= ende + ABSTAND_DER_TAGE:
+            ende = tag
+    return anfang, (bis if (anfang, ende) == (von, bis or von) else ende)
 
 
 class WannaFest(Quelle):
@@ -94,10 +123,12 @@ class WannaFest(Quelle):
         brauchbar = len(spielstaette) <= 60 and not KNOPFBESCHRIFTUNG.match(spielstaette)
         blatt = next(iter(json_ld_events(html)), {})
         von, bis = (zeit.aus_englisch(t) for t in (dm.groups() if dm else ("", "")))
+        von, bis = alle_tage(von, letzter_tag(von, bis, blatt), flach)
         return fund(
-            self.name, url, name, von=von, bis=letzter_tag(von, bis, blatt),
+            self.name, url, name, von=von, bis=bis,
             abgesagt="cancelled" in str(blatt.get("eventStatus", "")).lower(),
             stadt=clean(lm.group(1)) if lm else "", land=land,
             ort=spielstaette if brauchbar else "",
             webseite=erster_link(s, text="official"),
+            lineup=acts_aus_datenblatt(blatt),
         )
