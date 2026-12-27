@@ -1,8 +1,9 @@
 /* Bands suchen und wählen, Genres anklicken.
 
-   Die Bandsuche läuft über 86.000 Namen und muss beim Tippen mithalten;
-   deshalb die vorgefalteten Namen aus daten.js und ein Abbruch nach 400
-   Treffern am Wortanfang. */
+   Die Bandsuche läuft bei jedem Buchstaben über alle Namen, gut 50.000. Das
+   dauert nur wenige Millisekunden. Teuer ist das Falten davor (siehe text.js):
+   am Rechner 0,2 Sekunden, auf einem schwachen Telefon rund eine. Deshalb
+   geschieht es nicht beim Start, sondern wenn die Bandfrage an der Reihe ist. */
 
 (() => {
   'use strict';
@@ -10,7 +11,31 @@
 
   const { $, t, zahl, state, D, BANDS, GENRES, bandFreq, genreFreq, fold } = FF;
 
-  const bandsGefaltet = BANDS.map(fold);
+  //: So viele Bandtreffer stehen höchstens in der Liste
+  const HOECHSTENS = 80;
+
+  const gefaltet = [];            // die gefalteten Namen, von vorn aufgefüllt
+
+  function falten(bis = BANDS.length) {
+    while (gefaltet.length < bis) gefaltet.push(fold(BANDS[gefaltet.length]));
+  }
+
+  /** Faltet im Hintergrund, in Stücken von 40 Millisekunden: So lange merkt
+      niemand, dass die Seite beschäftigt ist, und bis die ersten Buchstaben
+      getippt sind, ist es meist fertig. */
+  let faltet = false;
+  function vorfalten() {
+    if (faltet) return;
+    faltet = true;
+    const stueck = () => {
+      const ende = performance.now() + 40;
+      while (gefaltet.length < BANDS.length && performance.now() < ende) {
+        falten(Math.min(gefaltet.length + 100, BANDS.length));
+      }
+      if (gefaltet.length < BANDS.length) setTimeout(stueck);
+    };
+    setTimeout(stueck);
+  }
 
   /* Kürzel und Zweitschreibweisen: In den Daten steht der ausgeschriebene
      Name, gesucht wird aber auch nach der Abkürzung. „TBS" führt deshalb zu
@@ -36,10 +61,10 @@
                        'Bring Me The Horizon', 'Pendulum', 'Skrillex'];
 
   const beispiele = (() => {
-    const vorhanden = new Map(BANDS.map((n, i) => [bandsGefaltet[i], n]));
     // Die verbindliche Schreibweise aus den Daten, nicht die von oben:
     // dort steht „Bring Me the Horizon", klein geschrieben.
-    const da = VORSCHLAEGE.map((n) => vorhanden.get(fold(n))).filter(Boolean);
+    const gesucht = new Set(VORSCHLAEGE.map((n) => n.toLowerCase()));
+    const da = BANDS.filter((n) => gesucht.has(n.toLowerCase()));
     for (let i = da.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
       [da[i], da[j]] = [da[j], da[i]];
@@ -56,54 +81,44 @@
 
   /* ---------------- Bandsuche ---------------- */
 
+  /** Alle Bands zu einem Suchtext. Vorn steht, wer genau so heißt, dann wer so
+      anfängt, dann wer ein Wort mit diesem Anfang im Namen hat, dann der Rest;
+      innerhalb davon, wer auf den meisten Festivals spielt.
+
+      Nach Festivals allein geordnet, waren kurze Namen nicht zu wählen:
+      „The The" stand hinter 739 anderen, gezeigt werden 80. */
   function treffer(term) {
-    const anfang = [], enthalten = [];
-    for (let i = 0; i < bandsGefaltet.length; i++) {
-      const pos = bandsGefaltet[i].indexOf(term);
-      if (pos === 0) anfang.push(i);
-      else if (pos > 0) enthalten.push(i);
-      if (anfang.length > 400) break;
-    }
-    // Kürzel zählen wie ein Namenstreffer, doppelte fallen weg
-    for (const [gefaltet, , i] of ALIAS) {
-      const pos = gefaltet.indexOf(term);
-      if (pos < 0) continue;
-      if (!anfang.includes(i) && !enthalten.includes(i)) {
-        (pos === 0 ? anfang : enthalten).push(i);
-      }
-    }
-    const alle = anfang.concat(enthalten);
-    const ordnung = FF.sammler();
-    alle.sort((a, b) => bandFreq[b] - bandFreq[a] || ordnung.compare(BANDS[a], BANDS[b]));
-    return alle;
+    falten();
+    const KEINER = 4;
+    const rang = new Uint8Array(BANDS.length).fill(KEINER);
+    const pruefen = (name, i) => {
+      const r = name === term ? 0
+        // Ein Buchstabe steckt fast überall — er findet nur, wer so heißt
+        : term.length < 2 || !name.includes(term) ? KEINER
+        : name.startsWith(term) ? 1
+        : name.includes(' ' + term) ? 2 : 3;
+      if (r < rang[i]) rang[i] = r;
+    };
+    gefaltet.forEach(pruefen);
+    for (const [kurz, , i] of ALIAS) pruefen(kurz, i);     // Kürzel zählen wie der Name
+
+    const alle = [];
+    rang.forEach((r, i) => { if (r < KEINER) alle.push(i); });
+    return alle.sort((a, b) => rang[a] - rang[b] || bandFreq[b] - bandFreq[a]
+                               || (gefaltet[a] < gefaltet[b] ? -1 : 1));
   }
 
   function bandtrefferZeichnen() {
     platzhalterSetzen();          // auch nach einem Sprachwechsel
     FF.zaehlen();                 // Zahlen für den gewählten Zeitraum
     const term = fold($('band-search').value.trim());
-    const liste = $('band-results');
-    const hinweis = $('band-hint');
-    liste.innerHTML = '';
-
-    if (term.length < 2) {
-      hinweis.textContent = t('bands.hintMin', { n: zahl(BANDS.length) });
-      return;
-    }
-
-    const alle = treffer(term);
-    const zeigen = alle.slice(0, 80);
-    hinweis.textContent = alle.length
-      ? t('bands.hintHits', {
-          n: alle.length,
-          rest: alle.length > zeigen.length
-            ? t('bands.hintShown', { m: zeigen.length }) : '',
-        })
+    const alle = term ? treffer(term) : [];
+    $('band-hint').textContent = alle.length ? t('bands.hintHits', { n: zahl(alle.length) })
+      : term.length < 2 ? t('bands.hintMin', { n: zahl(BANDS.length) })
       : t('bands.hintNone');
-
-    const frag = document.createDocumentFragment();
-    for (const i of zeigen) frag.append(bandZeile(i));
-    liste.append(frag);
+    $('band-results').replaceChildren(...alle.slice(0, HOECHSTENS).map(bandZeile));
+    $('band-more').textContent = alle.length > HOECHSTENS
+      ? t('bands.more', { m: HOECHSTENS, n: zahl(alle.length) }) : '';
   }
 
   function bandZeile(i) {
@@ -118,8 +133,9 @@
     }
     const anzahl = document.createElement('span');
     anzahl.className = 'cnt';
-    anzahl.textContent = bandFreq[i] === 1
-      ? t('bands.festival1') : t('bands.festivals', { n: bandFreq[i] });
+    anzahl.textContent = !bandFreq[i] ? t('bands.festival0')
+      : bandFreq[i] === 1 ? t('bands.festival1')
+      : t('bands.festivals', { n: bandFreq[i] });
 
     const btn = document.createElement('button');
     const gewaehlt = state.bands.auswahl.has(i);
@@ -159,7 +175,22 @@
     else FF.wahlSetzen('bands', true);     // zeichnet ebenfalls neu
   }
 
+  /** Wie viele der bis hier übrigen Festivals kein bekanntes Lineup haben.
+      Von drei Vierteln ist keines bekannt: Findet sich eine Band nicht, heißt
+      das nicht, dass sie nirgends spielt. */
+  function lineupZahl(n, gesamt) {
+    if (state.bands.an || state.offen === 'bands') vorfalten();
+    $('lineup-hint').textContent = n
+      ? t('lineupUnknown.count', { n: zahl(n), gesamt: zahl(gesamt) }) : '';
+  }
+
+  $('lineup-unknown').addEventListener('change', (e) => {
+    state.bands.ohneLineup = e.target.checked;
+    FF.zeichnen();
+  });
+
   function bandauswahlZeichnen() {
+    $('lineup-unknown').checked = !!state.bands.ohneLineup;
     const liste = $('chosen-list');
     liste.innerHTML = '';
     $('chosen-count').textContent = state.bands.auswahl.size;
@@ -250,6 +281,6 @@
       : t('genre.chosen', { n: state.genre.auswahl.size });
   }
 
-  Object.assign(FF, { bandtrefferZeichnen, bandauswahlZeichnen, bandUmschalten,
+  Object.assign(FF, { bandtrefferZeichnen, bandauswahlZeichnen, bandUmschalten, lineupZahl,
                       genresZeichnen, genreName, aliasVonBand, beispiele });
 })();

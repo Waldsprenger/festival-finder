@@ -4,7 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Festival Finder — Lineup-Abgleich weltweit</title>
-<meta name="description" content="Finde Festivals Schritt für Schritt: Wohnort, Zeitraum, Entfernung, Preis, Größe, Bands, Genre.">
+<meta name="description" data-i18n-content="html.description"
+      content="Finde Festivals Schritt für Schritt: Wohnort, Zeitraum, Entfernung, Preis, Größe, Bands, Genre.">
 <link rel="stylesheet" href="fonts.css">
 <link rel="stylesheet" href="style.css">
 
@@ -184,8 +185,8 @@
       <button type="button" class="help" aria-label="Hilfe" data-i18n-aria="help.aria" data-i18n-title="s4.help">?</button>
     </h2>
     <div class="koerper">
-      <p class="lead" data-i18n="s4.lead">Der günstigste Einstiegspreis. Zwei von drei Festivals nennen gar
-        keinen — die fallen heraus, sofern du sie nicht mitzeigen lässt.</p>
+      <p class="lead" data-i18n="s4.lead">Der günstigste Einstiegspreis. Festivals ohne Preisangabe
+        stehen am Ende der Liste, sofern du sie nicht ausblendest.</p>
       <div class="wahl" role="group" data-i18n-aria="s.choiceGroup" aria-label="Ja oder Nein">
         <button type="button" class="ja" data-wahl="preis" data-wert="ja"
                 aria-pressed="false" data-i18n="s.yes">Ja</button>
@@ -254,8 +255,8 @@
       <button type="button" class="help" aria-label="Hilfe" data-i18n-aria="help.aria" data-i18n-title="s5.help">?</button>
     </h2>
     <div class="koerper">
-      <p class="lead" data-i18n-html="bands.lead">Suchen, anklicken, auswählen. Ein zweiter Klick auf <b>×2</b> gewichtet
-        eine Band doppelt — sie zählt dann doppelt so stark für die Übereinstimmung.</p>
+      <p class="lead" data-i18n-html="bands.lead">Suchen, anklicken, auswählen. Tippe auf <b>×1</b>, dann zählt
+        eine Band doppelt (<b>×2</b>) für die Übereinstimmung.</p>
       <div class="wahl" role="group" data-i18n-aria="s.choiceGroup" aria-label="Ja oder Nein">
         <button type="button" class="ja" data-wahl="bands" data-wert="ja"
                 aria-pressed="false" data-i18n="s.yes">Ja</button>
@@ -273,6 +274,7 @@
         </div>
 
         <ul class="results" id="band-results"></ul>
+        <p class="hint" id="band-more"></p>
 
         <div class="chosen">
           <div class="chosen-head">
@@ -282,6 +284,13 @@
           </div>
           <ul class="chips" id="chosen-list"></ul>
         </div>
+
+        <p class="hint" id="lineup-hint"></p>
+        <label class="check">
+          <input type="checkbox" id="lineup-unknown">
+          <span data-i18n="lineupUnknown.label">Festivals ohne bekanntes Lineup mitzeigen</span>
+          <button type="button" class="help" aria-label="Hilfe" data-i18n-aria="help.aria" data-i18n-title="lineupUnknown.help">?</button>
+        </label>
       </div>
       <div class="schritt-fuss">
         <p class="rest" data-rest="bands"></p>
@@ -347,7 +356,9 @@
         <button type="button" id="zoom-reset" class="ghost small" data-i18n="map.reset"
                 data-i18n-title="map.resetTitle">Ansicht zurücksetzen</button>
       </div>
-      <figcaption id="map-caption" data-i18n="map.captionNoHome">Wohnort eingeben, um den Suchradius zu sehen.</figcaption>
+      <figcaption id="map-caption"></figcaption>
+      <!-- Mehrere Festivals an einem Punkt: hier zur Wahl -->
+      <div class="map-list" id="map-list" hidden></div>
     </figure>
 
     <p class="stat" id="result-stat" data-i18n="res.none">Kein Festival passt. Geh einen Schritt zurück und lockere ihn.</p>
@@ -432,7 +443,7 @@
          data-i18n="footer.changelog" data-i18n-title="footer.changelogTitle">Änderungen</a>
     </nav>
     <p class="src" id="legal-note" hidden data-i18n="legal.germanOnly"></p>
-    <p class="src">Festival- und Lineup-Daten zusammengetragen von
+    <p class="src"><span data-i18n="footer.data">Festival- und Lineup-Daten zusammengetragen von:</span>
       <a href="https://www.festivalticker.de" target="_blank" rel="noopener">festivalticker.de</a>,
       <a href="https://www.festivalsunited.com" target="_blank" rel="noopener">festivalsunited.com</a>,
       <a href="https://www.festival-alarm.com" target="_blank" rel="noopener">festival-alarm.com</a>,
@@ -441,14 +452,17 @@
       <a href="https://wannafest.com" target="_blank" rel="noopener">wannafest.com</a>,
       <a href="https://www.festivalfinder.eu" target="_blank" rel="noopener">festivalfinder.eu</a>,
       <a href="https://festileaks.com" target="_blank" rel="noopener">festileaks.com</a>,
-      <a href="https://www.festivalabroad.com" target="_blank" rel="noopener">festivalabroad.com</a> und
+      <a href="https://www.festivalabroad.com" target="_blank" rel="noopener">festivalabroad.com</a>,
       <a href="https://www.festivism.com" target="_blank" rel="noopener">festivism.com</a>.
-      Ortskoordinaten aus <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>
-      (ODbL), Orts- und Postleitzahlenverzeichnis von
+      <span data-i18n="footer.coords">Orte, Postleitzahlen und Koordinaten aus</span>
       <a href="https://www.geonames.org" target="_blank" rel="noopener">GeoNames</a> (CC BY 4.0),
-      Landesgrenzen von <a href="https://www.naturalearthdata.com" target="_blank" rel="noopener">Natural Earth</a>
-      (gemeinfrei). Alle Angaben ohne Gewähr — Termine, Preise und Lineups ändern sich; verbindlich ist
-      immer die offizielle Festivalseite.</p>
+      <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>
+      <span data-i18n="footer.coordsRest">(© OpenStreetMap-Mitwirkende, ODbL) und vereinzelt aus den genannten Verzeichnissen.</span>
+      <span data-i18n="footer.borders">Landesgrenzen von</span>
+      <a href="https://www.naturalearthdata.com" target="_blank" rel="noopener">Natural Earth</a>
+      <span data-i18n="footer.free">(gemeinfrei).</span></p>
+    <p class="src" data-i18n="footer.disclaimer">Alle Angaben ohne Gewähr. Termine, Preise und Lineups ändern sich;
+      verbindlich ist immer die offizielle Festivalseite.</p>
     <p class="src" id="build-info"></p>
     <p class="src" id="quellen-stand" hidden></p>
   </div>

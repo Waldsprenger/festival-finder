@@ -158,14 +158,14 @@ def test_die_seite_steht_auf_deutsch_wie_die_tabelle():
         return None if de is None or "{" in de else glatt(de)
 
     abweichend = []
-    for m in re.finditer(r'<(\w+)[^>]*?\sdata-i18n="([\w.]+)"[^>]*>(.*?)</\1>',
+    for m in re.finditer(r'<(\w+)[^>]*?\sdata-i18n(?:-html)?="([\w.]+)"[^>]*>(.*?)</\1>',
                          SEITE, re.S):
         soll = deutsch(m.group(2))
         if soll is not None and glatt(m.group(3)) not in ("", soll):
             abweichend.append(f"{m.group(2)}: {glatt(m.group(3))!r}")
     for tag in re.findall(r"<[^>]+>", SEITE):
         for art, attr in (("title", "title"), ("aria", "aria-label"),
-                          ("ph", "placeholder")):
+                          ("ph", "placeholder"), ("content", "content")):
             k = re.search(rf'data-i18n-{art}="([\w.]+)"', tag)
             v = re.search(rf'\s{attr}="([^"]*)"', tag)
             soll = deutsch(k.group(1)) if k and v else None

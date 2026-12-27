@@ -94,7 +94,7 @@ def test_kein_versprechen_von_nur_dach():
 
 
 #: Wo die Seite ihre Quellen nennt: Datei und womit der Absatz beginnt
-NENNUNGEN = [("index.html", '<p class="src">Festival- und Lineup-Daten'),
+NENNUNGEN = [("index.html", '<p class="src"><span data-i18n="footer.data">'),
              ("impressum.html", "<h2>Datenquellen und Urheberrecht</h2>")]
 
 
