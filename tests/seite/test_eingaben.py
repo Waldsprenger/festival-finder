@@ -68,6 +68,14 @@ class TestOrtssuche:
                    for z in inhalt.splitlines() if "wohnortDraussen" in z]
         assert len(stellen) == 1 and "$('osm-suchen').addEventListener('click'" in stellen[0], stellen
 
+    def test_inseln_heissen_nach_ihrem_groessten_ort(self):
+        """Das Verzeichnis kennt Westerland, aber nicht Sylt. Wer „Sylt" eingab,
+        bekam ohne Nachfrage ein Dorf in Bangladesch, 7.364 km entfernt."""
+        tafel = re.search(r"const AUCH_GENANNT = \{(.*?)\n  \};", JS["wohnort.js"], re.S).group(1)
+        for ort, insel in (("Westerland", "Sylt"), ("'Bergen auf Rügen'", "Rügen"),
+                           ("'Wyk auf Föhr'", "Föhr"), ("Palma", "Mallorca")):
+            assert f"{ort}: '{insel}" in tafel, insel
+
     def test_ein_verspaetetes_ergebnis_zaehlt_nicht(self):
         """Das große Verzeichnis lädt sekundenlang. Wer inzwischen „Hamburg"
         suchte, rechnete danach ab dem Ort davor."""
