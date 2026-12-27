@@ -6,9 +6,10 @@ ist das Modul `bund.lauf`. Weiter unten bekam eine lokale Variable denselben
 Namen, und damit galt `lauf` für die ganze Funktion als lokal: Der Aufruf oben
 warf einen `UnboundLocalError`, und zwar erst nach achtzig Minuten Sammeln.
 
-Kein Test hat das gemerkt, weil `befehl_sammeln` keinen hat — die Funktion
-holt alle Verzeichnisse ab, das lässt sich nicht sinnvoll nachstellen. Ein
-Blick auf den Quelltext hätte gereicht: pyflakes meldet genau diesen Fall.
+Kein Test hat das gemerkt, weil `befehl_sammeln` damals keinen hatte. Heute
+läuft sie einmal mit nachgestelltem Netz (`tests/test_sperrliste.py`), aber nicht
+durch jeden Zweig. Ein Blick auf den Quelltext hätte gereicht: pyflakes meldet
+genau diesen Fall.
 """
 
 import subprocess
