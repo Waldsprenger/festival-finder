@@ -34,6 +34,18 @@ def text(schluessel):
     return re.search(rf"'{re.escape(schluessel)}': \{{\s*de: '([^']*)'", JS["i18n.js"]).group(1)
 
 
+class TestZurueck:
+    def test_der_browser_fuellt_keine_filter_zurueck(self):
+        """Kommt jemand mit „Zurück" wieder und lädt der Browser die Seite dabei
+        neu, setzt er die alten Eingaben in die Felder, ohne es zu melden. Da
+        stand „bis 30.09.2027", gesucht wurde ohne Ende."""
+        kette = SEITE[SEITE.index('data-schritt="zeit"'):SEITE.index('id="merken"')]
+        felder = re.findall(r"<(?:input|select)[^>]*>", kette) + [feld("lang")]
+        assert len(felder) == 18
+        ohne = [f for f in felder if 'autocomplete="off"' not in f]
+        assert not ohne, f"füllt der Browser selbst wieder aus: {ohne}"
+
+
 class TestOrtssuche:
     def test_openstreetmap_erst_auf_knopfdruck(self):
         """Die Eingabe geht dabei an einen fremden Dienst. Früher fragte die
