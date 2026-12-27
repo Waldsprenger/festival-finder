@@ -301,6 +301,13 @@ class TestFestivalinfo:
         (f,) = self.lesen(StillerAbrufer(fi_monate({monatsseite(2026, 12): html})))
         assert f.preis == "ab EUR 13,75"
 
+    def test_der_guenstigste_in_euro(self):
+        """24 Pfund sind mehr als 25 Euro, nicht weniger."""
+        html = fi_datenblatt("X", offers=[{"price": "24", "priceCurrency": "GBP"},
+                                          {"price": "25", "priceCurrency": "EUR"}])
+        (f,) = self.lesen(StillerAbrufer(fi_monate({monatsseite(2026, 12): html})))
+        assert f.preis == "ab EUR 25,00"
+
     def test_abgesagt(self):
         html = fi_datenblatt("X", eventStatus="https://schema.org/EventCancelled")
         (f,) = self.lesen(StillerAbrufer(fi_monate({monatsseite(2026, 12): html})))

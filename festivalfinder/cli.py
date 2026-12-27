@@ -28,8 +28,8 @@ from datetime import date, datetime
 from pathlib import Path
 from urllib.parse import urlparse
 
-from . import ausgabe, pruefung, sammeln
-from .bund import lauf
+from . import ausgabe, pruefung, sammeln, sperrliste
+from .bund import lauf, webseiten
 from .kern.festival import Festival, aus_bestand
 from .netz import AUFHEBEN_TAGE, Abrufer, haus
 from .pfade import BASE, CACHE, DATA, lies_json, schreib_json, schreib_text
@@ -148,6 +148,10 @@ def befehl_sammeln(args) -> int:
     if (behalten := lauf.vergangene_behalten(
             festivals, [Festival.aus_json(d) for d in bisher], heute, grenze, aktiv)):
         print(f"  {behalten} vergangene Ausgaben aus dem letzten Bestand behalten")
+    if (ersetzt := webseiten.waehlen(festivals, funde)):
+        print(f"  {ersetzt} offizielle Adressen mit altem Jahr durch bessere ersetzt")
+    # Sonst brächte jeder Montagslauf zurück, was jemand herausgenommen hat
+    festivals = sperrliste.lesen().anwenden(festivals)
 
     # Was vorbei ist, kommt teils aus älteren Beständen und wird nicht mehr
     # besser; gemeldet wird, was noch jemand sucht
@@ -165,7 +169,7 @@ def befehl_sammeln(args) -> int:
     if zurueck:
         print(f"  ! Zurückgehalten: {zurueck}", file=sys.stderr)
     else:
-        preise = preisverlauf.verfolgen(festivals)
+        preise = preisverlauf.verfolgen(festivals, funde=funde)
         neues = neuheiten.verfolgen(festivals)
         ausgabe.dateien.bestand(festivals)
         schreib_json(DATENSTAND, {
@@ -335,7 +339,8 @@ def _festivals_lesen():
     Was nur Quellen kannten, die ruhen oder entfernt sind, bleibt draußen, und
     Verweise auf sie fallen weg. Das greift, bis der nächste Lauf den Bestand
     ohne sie neu zusammenführt: Ein Push baut aus dem Bestand des letzten
-    Laufs, und der stammt womöglich von vor dem Abschalten.
+    Laufs, und der stammt womöglich von vor dem Abschalten. Ebenso wirkt so eine
+    Sperre (sperrliste.py) gleich nach dem Eintragen.
     """
     aktiv = {q.name for q in alle() if not q.ruht}
     festivals = []
@@ -344,13 +349,31 @@ def _festivals_lesen():
             continue
         f.quellen = {q: u for q, u in f.quellen.items() if q in aktiv}
         festivals.append(f)
-    return festivals
+    webseiten.waehlen(festivals)
+    return sperrliste.lesen().anwenden(festivals)
+
+
+def _melden(warnung: str) -> None:
+    """Was beim Bauen auffällt und jemand erfahren soll.
+
+    Es steht als Fehler am Lauf, denn nach einem Push gibt es kein Issue. Hat
+    dieser Lauf gesammelt, kommt es auch in seinen Bericht, und daraus wird eines
+    (werkzeug/meldung.py). Nach einem Push liegt dort noch der vom Montag.
+    """
+    print(f"::error::{warnung}", flush=True)
+    if (lies_json(SCHRITTE, {}) or {}).get("Festivaldaten") == "ok":
+        bericht = lies_json(DATA / "lauf.json", {}) or {}
+        warnungen = bericht.get("warnungen") or []
+        if warnung not in warnungen:
+            schreib_json(DATA / "lauf.json", {**bericht, "warnungen": [*warnungen, warnung]})
 
 
 def befehl_bauen(args) -> int:
     if not (festivals := _festivals_lesen()):
         print("data/festivals.json ist leer - erst sammeln.", file=sys.stderr)
         return 1
+    for fehler in sperrliste.lesen().fehler:
+        _melden(fehler)
 
     ausgabe.dateien.tabellen(festivals)
     z = ausgabe.uebersicht.bauen(festivals)
@@ -360,9 +383,17 @@ def befehl_bauen(args) -> int:
     print(f"data.js   ({z['data_js_mb']:.1f} MB)  geo.js ({z['geo_js_mb']:.1f} MB, "
           f"Stand {z['versionen']['geo']})  zum Nachladen: orte.js ({z['orte_js_mb']:.1f} MB), "
           f"plz.js ({z['plz_js_mb']:.1f} MB, {z['plz_laender']} Länder)")
+    if z["ausgelassen"]:
+        _melden(f"data.js: Wegen fehlerhafter Angaben nicht auf der Seite: "
+                f"{len(z['ausgelassen'])} von {len(festivals)} Festivals, zuerst "
+                f"{'; '.join(z['ausgelassen'][:5])}")
     print(f"  Koordinaten aus Postleitzahl: {z['aus_plz']}, aus dem Geo-Cache: "
           f"{z['aus_cache']}, aus dem Ortsverzeichnis: {z['aus_ortsverzeichnis']}, "
-          f"aus der Quellseite: {z['aus_quelle']}")
+          f"aus der Quellseite: {z['aus_quelle']} (davon {z['berichtigt']}, weil die "
+          f"anderen Angaben weit danebenlagen)")
+    if z["ausserhalb"]:
+        print(f"  ! {len(z['ausserhalb'])} Punkte liegen nicht in ihrem Land: "
+              f"{', '.join(z['ausserhalb'][:10])}", file=sys.stderr)
     if z["cache_verworfen"]:
         print(f"  ! {z['cache_verworfen']} Geo-Cache-Eintraege lagen im falschen "
               f"Land und blieben unbenutzt", file=sys.stderr)

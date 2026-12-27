@@ -1,7 +1,7 @@
 """Zu jedem Festival eine Koordinate — in vier Rängen.
 
 1. **Postleitzahl**: trifft den Zustellbereich und ist damit am genauesten. Die
-   große Tabelle deckt 36 Länder ab; ohne sie bleibt es bei DE/AT/CH.
+   große Tabelle deckt 121 Länder ab; ohne sie bleibt es bei DE/AT/CH.
 2. **Ortsname im Geo-Cache** (Nominatim), sofern schon einmal gefragt — und
    sofern die Adresse des Treffers nicht ein anderes Land nennt als gesucht.
 3. **Ortsname im mitgebauten Ortsverzeichnis** — für alles, was der Cache noch
@@ -10,15 +10,39 @@
    seines Landes liegt: Bei 37 Einträgen lag er im falschen Land, Lugano
    landete in Buenos Aires, Basel in Berlin.
 
+Das Land ist Bedingung: Nennt die Quelle eines, zählen nur Postleitzahlen und
+Orte dieses Landes. Ohne diese Regel standen 93 Festivals im falschen, die
+Leverkusener Jazztage in Südkorea und Rolling Loud Melbourne in England.
+
+Und zwei von drei Angaben schlagen eine: Liegt der Punkt der Quellseite bei
+einem Ort des genannten Namens und der gewählte weit daneben, gilt der Punkt
+der Quellseite (siehe `_quelle_hat_recht`).
+
 Warum der Cache vor dem Ortsverzeichnis steht: Bei mehrdeutigen Namen wählen
 beide verschieden — „Bernau" gibt es dreimal in Deutschland. Keiner hat
 nachweislich recht, deshalb bleibt es bei der Antwort, die schon in den Daten
 steht, statt bestehende Koordinaten ohne Grund zu verschieben.
 """
 
+import math
+from collections import Counter, defaultdict
+
 from ..kern.festival import Festival
-from ..kern.orte import GEHOERT_ZU, land_code
+from ..kern.orte import GEHOERT_ZU, entfernung, land_code
 from ..kern.text import fold
+
+#: Zwei von drei, in Kilometern: So weit muss der gewählte Punkt neben dem der
+#: Quellseite liegen und so nah dieser an einem gleichnamigen Ort.
+WEIT_DANEBEN = 40
+NAH_AM_ORT = 25
+#: Gegen eine Postleitzahl strenger: Das Wudzdog Open Air spielt in Dornstadt
+#: bei Auhausen, die Quellseite zeigt elf Kilometer neben das größere Dornstadt
+#: bei Ulm. Wo die Postleitzahl wirklich irrte, waren es keine sieben.
+NAH_TROTZ_PLZ = 10
+
+#: Wo GeoNames nur den vorderen Teil der Postleitzahl führt („PO30 2DN" als
+#: „PO30", „5991 XC" als „5991"), und wie viele Zeichen hinten fehlen.
+PLZ_REST = {"GB": 3, "IE": 4, "CA": 3, "NL": 2}
 
 
 def laender_rahmen(orte: list) -> dict[str, tuple[float, float, float, float]]:
@@ -70,22 +94,35 @@ class Verorter:
     """Findet zu jedem Festival eine Koordinate und zählt mit, woher sie kam."""
 
     def __init__(self, festivals: list[Festival], geo: dict, verortung: dict,
-                 gazetteer: list, plz: list):
-        self.aus_plz = self.aus_ort = self.aus_quelle = self.gefunden = 0
-
+                 gazetteer: list, plz: list, staatorte: list = ()):
+        #: Woher die Punkte kamen: „plz", „cache", „ort" oder „quelle"
+        self.herkunft: Counter[str] = Counter()
+        #: So oft setzte sich die Quellseite gegen die ersten drei Ränge durch
+        self.berichtigt = 0
         #: Cache-Einträge, deren Adresse ein anderes Land nannte
         self.verworfen = 0
+        #: Festivals, deren Punkt nicht in ihrem Land liegt. Gemeldet, nicht
+        #: verworfen: Im Outback steht auch ein richtiger Punkt weitab.
+        self.ausserhalb: list[str] = []
 
         self._plz_tabellen(verortung.get("plz") or
                            [[c, la, lo, cc] for c, _o, la, lo, cc in plz])
         self._geo_tabellen(geo)
 
         # Ortsverzeichnis: gefaltete Namen, weil GeoNames „Zürich" schreibt und
-        # die Quellen mal „Zurich", mal „Zuerich".
+        # die Quellen mal „Zurich", mal „Zuerich". Es führt je Name und Land nur
+        # den größten Ort; `staatorte` bringt für die USA, Kanada und Australien
+        # die übrigen, denn dort gibt es die meisten Namen mehrmals.
         orte = verortung.get("orte") or gazetteer
-        self.nach_ort: dict[tuple[str, str], tuple] = {}
+        self.nach_ort: dict[tuple[str, str], list[tuple]] = defaultdict(list)
+        self.kacheln: dict[str, set[tuple[int, int]]] = defaultdict(set)
         for name, lat, lon, cc in orte:
-            self.nach_ort.setdefault((fold(name), cc), (lat, lon))
+            self.nach_ort[fold(name), cc].append((lat, lon))
+            # Réunion zählt für RE und für Frankreich
+            for land in (cc, GEHOERT_ZU.get(cc, cc)):
+                self.kacheln[land].add((math.floor(lat), math.floor(lon)))
+        for name, lat, lon, cc, *_ in staatorte:
+            self.nach_ort[fold(name), cc].append((lat, lon))
 
         self.rahmen = laender_rahmen(orte)
         self.verdaechtig = platzhalter(festivals)
@@ -111,7 +148,9 @@ class Verorter:
         """Der Geo-Cache liegt unter der ursprünglichen Landesschreibweise.
 
         „Wacken|Deutschland" — die Festivals tragen inzwischen das Kürzel. Ein
-        normalisierter Index erspart das erneute Geokodieren.
+        normalisierter Index erspart das erneute Geokodieren. Alte Einträge
+        ganz ohne Land („Melbourne|") zählen für das Land ihrer Adresse und für
+        kein anderes: Dieses Melbourne liegt in Derbyshire.
 
         Geprüft wird er wie jede andere Herkunft auch — nur nicht am
         Landesrahmen: Der entsteht aus Ortsnamen und reicht nicht bis Réunion,
@@ -121,60 +160,106 @@ class Verorter:
         Herkünfte ganz ohne Prüfung — und trug Buenos Aires nach Spanien,
         Jakarta nach Berlin und Hongkong nach Paris.
         """
-        self.cache_mit_land: dict[tuple[str, str], dict] = {}
-        self.cache_ohne_land: dict[str, tuple[dict, str]] = {}
+        self.cache_mit_land: dict[tuple[str, str], tuple] = {}
+        self.cache_ohne_land: dict[str, tuple[tuple, str]] = {}
+        nach_adresse: dict[tuple[str, str], tuple] = {}
         for schluessel, wert in geo.items():
             if not wert or wert.get("lat") is None:
                 continue
             ort, _, land = schluessel.partition("|")
-            code = land_code(land)
+            ort, code = ort.strip().casefold(), land_code(land)
+            punkt = (wert["lat"], wert["lon"])
             if code and _widerspruch(code, wert.get("display")):
                 self.verworfen += 1
                 continue
-            self.cache_mit_land.setdefault((ort.strip().casefold(), code), wert)
-            # Fehlt in der Quelle die Landesangabe, liefert sie der Geokodierer
-            # als letztes Glied seiner Adresse mit („..., Deutschland").
-            if not code:
+            if code:
+                self.cache_mit_land.setdefault((ort, code), punkt)
+            else:
+                # Fehlt in der Quelle die Landesangabe, liefert sie der
+                # Geokodierer als letztes Glied seiner Adresse mit
+                # („..., Deutschland").
                 code = land_code((wert.get("display") or "").rsplit(",", 1)[-1])
-            self.cache_ohne_land.setdefault(ort.strip().casefold(), (wert, code))
+                nach_adresse.setdefault((ort, code), punkt)
+            self.cache_ohne_land.setdefault(ort, (punkt, code))
+        # Die Antwort auf die Frage mit Land geht vor
+        self.cache_mit_land = nach_adresse | self.cache_mit_land
 
     def __call__(self, f: Festival) -> tuple[float | None, float | None, str]:
         """Koordinate und (gegebenenfalls ergänztes) Land eines Festivals."""
-        stadt, land = f.stadt.strip(), f.land.strip()
-        code = (f.plz or "").strip().replace(" ", "")
+        stadt, code = f.stadt.strip(), (f.plz or "").replace(" ", "")
+        herkunft, punkt, land = self._nachschlagen(stadt, f.land.strip(), code)
 
-        treffer = self.nach_plz.get((code, land)) if code else None
-        if treffer is None and code and code in self.nur_plz:
-            # Land unbekannt oder abweichend notiert: eindeutige PLZ genügt
-            lat, lon, cc = self.nur_plz[code]
-            treffer, land = (lat, lon), land or cc
-        if treffer:
-            self.aus_plz += 1
-            self.gefunden += 1
-            return treffer[0], treffer[1], land
+        if (quelle := self.quellkoordinate(f, land)):
+            if not punkt:
+                herkunft, punkt = "quelle", quelle
+            elif self._quelle_hat_recht(quelle, punkt, herkunft, stadt, land, code):
+                herkunft, punkt = "quelle", quelle
+                self.berichtigt += 1
+        if not punkt:
+            return None, None, land
 
-        # Zuerst der genaue Treffer aus Ort und Land; fehlt die Landesangabe,
-        # zählt der Ortstreffer samt nachgetragenem Kürzel.
-        g = self.cache_mit_land.get((stadt.casefold(), land)) if land else None
-        if g is None and stadt:
-            if (gefunden := self.cache_ohne_land.get(stadt.casefold())):
-                g, ergaenzt = gefunden
-                land = land or ergaenzt
-        if g and g.get("lat") is not None:
-            self.gefunden += 1
-            return g["lat"], g["lon"], land
+        self.herkunft[herkunft] += 1
+        if not self.im_land(*punkt, land):
+            self.ausserhalb.append(f"{f.name} ({stadt or '?'}, {land})")
+        return *punkt, land
 
-        treffer = self.nach_ort.get((fold(stadt), land)) if stadt and land else None
-        if treffer:
-            self.aus_ort += 1
-            self.gefunden += 1
-            return treffer[0], treffer[1], land
+    def _nachschlagen(self, stadt: str, land: str, code: str):
+        """Die ersten drei Ränge: Herkunft, Punkt und Land.
 
-        lat, lon = self.quellkoordinate(f, land)
-        if lat is not None:
-            self.aus_quelle += 1
-            self.gefunden += 1
-        return lat, lon, land
+        Ohne Landesangabe genügt eine Postleitzahl, die es nur in einem Land
+        gibt, oder der Ort, den der Geokodierer beim bloßen Namen nannte;
+        beide bringen ihr Land mit.
+        """
+        if code:
+            if (punkt := self.nach_plz.get((code, land))):
+                return "plz", punkt, land
+            if not land and code in self.nur_plz:
+                lat, lon, land = self.nur_plz[code]
+                return "plz", (lat, lon), land
+        if not stadt:
+            return "", None, land
+        if not land and stadt.casefold() in self.cache_ohne_land:
+            punkt, land = self.cache_ohne_land[stadt.casefold()]
+            return "cache", punkt, land
+        if (punkt := self.cache_mit_land.get((stadt.casefold(), land))):
+            return "cache", punkt, land
+        if (punkte := self.nach_ort.get((fold(stadt), land))):
+            return "ort", punkte[0], land
+        return "", None, land
+
+    def _quelle_hat_recht(self, quelle: tuple, punkt: tuple, herkunft: str,
+                          stadt: str, land: str, code: str) -> bool:
+        """Zwei von drei: Quellseite und Ortsname gegen den gewählten Punkt.
+
+        Die Postleitzahl ist mitunter die des Veranstalterbüros (Mallorca Live
+        stand auf Ibiza), und einen Ortsnamen gibt es im selben Land oft
+        mehrmals: Das Dublin Irish Festival ist in Ohio, das größte Dublin der
+        USA in Kalifornien. Die Quellseite allein zählt nicht: Bei der Festung
+        Königstein zeigt sie in den Taunus, und die Postleitzahl hat recht.
+
+        Statt des Namens zeugt auch der vordere Teil der Postleitzahl: Das Isle
+        of Wight Festival steht mit „Newport, PO30 2DN" da, und das größte
+        Newport liegt in Wales.
+        """
+        if entfernung(*quelle, *punkt) <= WEIT_DANEBEN:
+            return False
+        nah = NAH_TROTZ_PLZ if herkunft == "plz" else NAH_AM_ORT
+        # Den Geo-Cache nur fragen, wenn das Verzeichnis den Namen nicht kennt:
+        # Auch er nahm bei „Königstein" den Taunus.
+        zeugen = (list(self.nach_ort.get((fold(stadt), land), ()))
+                  or [self.cache_mit_land.get((stadt.casefold(), land))])
+        if land in PLZ_REST:
+            zeugen.append(self.nach_plz.get((code[:-PLZ_REST[land]], land)))
+        return any(z and entfernung(*quelle, *z) <= nah for z in zeugen)
+
+    def im_land(self, lat: float, lon: float, land: str) -> bool:
+        """Kennt das Verzeichnis im Umkreis von ein, zwei Grad einen Ort dieses
+        Landes? Feiner als der Rahmen, der bei den USA von Hawaii bis Maine
+        reicht und halb Kanada und Mexiko einschließt."""
+        kacheln = self.kacheln.get(land)
+        return not kacheln or any(
+            (math.floor(lat) + i, math.floor(lon) + j) in kacheln
+            for i in (-1, 0, 1) for j in (-1, 0, 1))
 
     def im_rahmen(self, lat: float, lon: float, land: str) -> bool:
         """Liegt der Punkt im groben Umriss seines Landes?
@@ -186,17 +271,10 @@ class Verorter:
         r = self.rahmen.get(land)
         return not r or (r[0] - 1 <= lat <= r[1] + 1 and r[2] - 1 <= lon <= r[3] + 1)
 
-    def quellkoordinate(self, f: Festival, land: str):
+    def quellkoordinate(self, f: Festival, land: str) -> tuple[float, float] | None:
         """Koordinate der Quellseite, sofern sie zum Land passt."""
-        lat, lon = f.lat, f.lon
-        if lat is None or lon is None:
-            return None, None
-        if (round(lat, 4), round(lon, 4)) in self.verdaechtig:
-            return None, None
-        if not self.im_rahmen(lat, lon, land):
-            return None, None
-        return lat, lon
-
-    @property
-    def aus_cache(self) -> int:
-        return self.gefunden - self.aus_plz - self.aus_ort - self.aus_quelle
+        if f.lat is None or f.lon is None:
+            return None
+        if (round(f.lat, 4), round(f.lon, 4)) in self.verdaechtig:
+            return None
+        return (f.lat, f.lon) if self.im_rahmen(f.lat, f.lon, land) else None

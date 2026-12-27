@@ -32,7 +32,9 @@ WEICHER_TRENNER = "\xad"
 
 #: Steuerzeichen, die in keinem Text vorkommen — wohl aber, wenn eine Seite in
 #: Windows-1252 als ISO-8859-1 gelesen wurde: „Nata\x9aa" statt „Nataša".
-_STEUERZEICHEN = re.compile("[\x80-\x9f]")
+#: Dazu halbe Emojis, wie sie das Kürzen eines Textes im Datenblatt hinterlässt:
+#: Steht irgendwo eines, lässt sich die ganze Datei nicht mehr schreiben.
+_STEUERZEICHEN = re.compile("[\x80-\x9f\ud800-\udfff]")
 _LEERRAUM = re.compile(r"\s+")
 
 
@@ -40,7 +42,7 @@ def _windows_1252(treffer: re.Match) -> str:
     """Das Zeichen, das ein Browser an dieser Stelle zeigt."""
     try:
         return treffer.group().encode("latin-1").decode("cp1252")
-    except UnicodeDecodeError:
+    except UnicodeError:
         return ""                        # fünf Stellen sind auch dort unbelegt
 
 
@@ -275,6 +277,17 @@ def _ist_bandname(n: str) -> bool:
     return not (len(n.split()) >= 6 and _SATZWORT.search(n))
 
 
+#: Ein gemeinsamer Auftritt: „Cloudy b2b Ki/Ki", zu dritt „b3b". Nur diese
+#: Schreibweise ist eindeutig, „vs", „x" und „&" stehen auch in Bandnamen.
+_GEMEINSAM = re.compile(r"\s+b[2-9]b\s+", re.I)
+
+
+def einzelne(name: str) -> list[str]:
+    """Wer hinter einem gemeinsamen Auftritt steckt; leer, wenn es keiner ist."""
+    teile = _GEMEINSAM.split(name)
+    return [t for t in teile if valid_band(t)] if len(teile) > 1 else []
+
+
 def canonical_band(varianten: list[str]) -> str:
     """Die häufigste, bei Gleichstand die längste und sauberste Schreibweise.
 
@@ -328,13 +341,16 @@ KNOPFBESCHRIFTUNG = re.compile(
 #: Reihenfolge zählt: „1012 AB Amsterdam" muss als niederländischer Code
 #: gelesen werden, bevor „1012" allein passt.
 PLZ_VORN = re.compile(
-    r"^(?:[A-Z]{1,2}-)?("                        # „CA-92201 Indio", „D-97209"
+    r"^(?:[A-Z]{1,2}-|[A-Z]{1,2}(?=\d{4}))?("    # „CA-92201 Indio", „NL5991 Baarlo"
     r"\d{4}\s?[A-Z]{2}(?=\s)"                    # NL: „1012 AB Amsterdam"
     r"|\d{4}-\d{3}"                              # PT: „6060-133 Idanha-a-Nova"
     r"|\d{2}-\d{3}"                              # PL: „80-873 Gdansk"
     r"|[A-Z]{1,2}\d{1,2}[A-Z]?(?:\s\d[A-Z]{2})?" # GB: „BN2 Brighton", „M17 1AB …"
     r"|\d{3,5}(?:\s?\d{2})?"                     # „97209 …", „104 45 Athen"
     r")\s+(?=[^\W\d_])")
+
+#: Das ß liegt auf der deutschen Tastatur neben der Null: „49ß74 Osnabrück"
+_SZ_ALS_NULL = re.compile(r"(?<=\d)ß(?=\d)")
 
 
 def plz_und_stadt(stadt: str, plz: str) -> tuple[str, str]:
@@ -343,11 +359,12 @@ def plz_und_stadt(stadt: str, plz: str) -> tuple[str, str]:
     Sonst heißt der Ort „BN2 Brighton" oder „80-873 Gdansk", und weder das
     Ortsverzeichnis noch Nominatim finden ihn.
     """
-    ort = clean(stadt)
+    ort = _SZ_ALS_NULL.sub("0", clean(stadt))
+    plz = _SZ_ALS_NULL.sub("0", clean(plz))
     treffer = PLZ_VORN.match(ort)
     if not treffer:
-        return ort, clean(plz)
-    return ort[treffer.end():].strip(), clean(plz) or treffer[1].replace(" ", "")
+        return ort, plz
+    return ort[treffer.end():].strip(), plz or treffer[1].replace(" ", "")
 
 
 def genres_vereinen(*werte: str) -> str:

@@ -13,8 +13,8 @@ Umbau muss den Bestand der Vorwoche weiter lesen können.
 from dataclasses import dataclass, field
 from datetime import date
 
-from . import zeit
-from .fund import Fund
+from . import geld, zeit
+from .fund import Fund, fund
 from .text import city_key, festival_key
 
 
@@ -122,16 +122,26 @@ class Festival:
     @classmethod
     def aus_json(cls, d: dict) -> "Festival":
         """Zurück aus der ausgelieferten Form: für die Bauschritte und für die
-        vergangenen Ausgaben, die der nächste Lauf aus dem Bestand übernimmt."""
-        f = cls(
-            name=d["name"], jahr=d["year"],
+        vergangenen Ausgaben, die der nächste Lauf aus dem Bestand übernimmt.
+
+        Auch das geht durch den Trichter (`fund`): Ein Push baut aus dem Bestand
+        des letzten Laufs, und der ist womöglich älter als eine Regel, die jetzt
+        gilt. Ebenso geht ein Startpreis, der keiner ist.
+        """
+        quellen = dict(d["sources"])
+        preis = "" if geld.aus_bahnwerbung(d["price"], quellen) else d["price"]
+        f = cls.aus_fund(fund(
+            "", "", d["name"], jahr=d["year"],
             von=zeit.aus_deutsch(d["date_from"]), bis=zeit.aus_deutsch(d["date_to"]),
             stadt=d["city"], land=d["country"], ort=d["venue"], plz=d["plz"],
-            lat=d["lat"], lon=d["lon"], preis=d["price"], webseite=d["website"],
+            lat=d["lat"], lon=d["lon"], preis=preis, webseite=d["website"],
             genre=d["genre"], besucher=d["visitors"], hinweis=d["note"],
-            abgesagt=d["cancelled"], quellen=dict(d["sources"]),
-            preis_start=d["price_start"], preis_start_seit=d["price_start_seit"])
+            abgesagt=d["cancelled"]), rang=99)
+        f.quellen = quellen
         f.bands = {b: b for b in d["lineup"]}
+        start = d["price_start"]
+        if geld.hat_sich_geaendert(start, f.preis) and not geld.aus_bahnwerbung(start):
+            f.preis_start, f.preis_start_seit = start, d["price_start_seit"]
         return f
 
 

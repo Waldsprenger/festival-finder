@@ -40,8 +40,8 @@ import zlib
 from dataclasses import asdict, dataclass, field, fields
 from datetime import date, datetime
 
-from ..kern import zeit
-from ..kern.fund import Fund
+from ..kern import geld, zeit
+from ..kern.fund import Fund, fund
 from ..pfade import DATA, schreib_bytes
 
 #: Quellen, die der Serverlauf nicht erreichen kann und die deshalb ein Lauf
@@ -92,12 +92,16 @@ def _als_zeile(f: Fund) -> dict:
 
 
 def _aus_zeile(d: dict) -> Fund:
-    """Ein Datensatz von damals. Felder, die es im `Fund` nicht mehr gibt,
-    fallen weg: Sonst wäre nach dem Umbenennen eines Feldes jeder Stand unlesbar."""
-    return Fund(**{**{k: v for k, v in d.items() if k in _FELDER},
+    """Durch denselben Trichter wie eine frisch gelesene Seite: Ein Datensatz
+    trägt bis zu acht Wochen, und was heute gilt, gilt auch für ihn. Felder, die
+    es im `Fund` nicht mehr gibt, fallen weg: Sonst wäre nach dem Umbenennen
+    eines Feldes jeder Stand unlesbar."""
+    d = {k: v for k, v in d.items() if k in _FELDER}
+    if geld.aus_bahnwerbung(d.get("preis", ""), (d.get("quelle"),)):
+        d["preis"] = ""
+    return fund(**{**d,
                    "von": zeit.aus_iso(d.get("von")),
-                   "bis": zeit.aus_iso(d.get("bis")),
-                   "lineup": tuple(d.get("lineup") or ())})
+                   "bis": zeit.aus_iso(d.get("bis"))})
 
 
 def _inhalt(quelle: str) -> dict:

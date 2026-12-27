@@ -93,9 +93,48 @@ class TestTrichter:
         """festivalplaner nennt als offizielle Seite mitunter nur „https://"."""
         assert fund("festivalplaner", "u", "X", webseite=roh).webseite == ""
 
-    def test_eine_echte_adresse_bleibt(self):
-        f = fund("festivalplaner", "u", "X", webseite="https://www.hurricane.de")
-        assert f.webseite == "https://www.hurricane.de"
+    @pytest.mark.parametrize("echt", [
+        "https://www.hurricane.de",
+        "https://www.ticketmaster.dk/feature/copenhell/?camefrom=copenhelldk&language=en-us",
+        "https://shop.example/de?tickets&farbe=blau%20wei%C3%9F&leer=",
+        # Woher der Besuch kam, ist nicht, wohin er soll (Bunnycow)
+        "https://shop.eventix.io/36/tickets?shop_code=x&original_referer=https%3A%2F%2Fwww.bunnycow.de%2F",
+        "https://x.de/?u=ordner&url=/tickets",
+    ])
+    def test_eine_echte_adresse_bleibt(self, echt):
+        """Zeichen für Zeichen, auch was hinter dem Fragezeichen steht."""
+        assert fund("festivalplaner", "u", "X", webseite=echt).webseite == echt
+
+    @pytest.mark.parametrize("roh,sauber", [
+        ("https://www.muveszetekvolgye.hu/?gad_source=1&gad_campaignid=2&gbraid=0A&gclid=Cj",
+         "https://www.muveszetekvolgye.hu/"),
+        ("https://www.eventim-light.com/de/a/62/e/63?lang=de&fbclid=IwAR0ua2v97",
+         "https://www.eventim-light.com/de/a/62/e/63?lang=de"),
+        ("https://www.instagram.com/backsidefestival?igsh=MTlnYjRhajM0ZHZoNg==",
+         "https://www.instagram.com/backsidefestival"),
+        ("https://x.de/tickets?utm_source=wannafest&id=5&UTM_Medium=web#kasse",
+         "https://x.de/tickets?id=5#kasse"),
+        ("https://x.de/?mc_cid=1&mc_eid=2&msclkid=3", "https://x.de/"),
+    ])
+    def test_klickkennungen_fallen_weg(self, roh, sauber):
+        """Sonst reichte die Seite die Kennung eines Fremden an jeden Besucher
+        weiter: Die Quellen haben den Verweis aus ihrem eigenen Browser kopiert."""
+        assert fund("wannafest", "u", "X", webseite=roh).webseite == sauber
+
+    @pytest.mark.parametrize("roh,ziel", [
+        # Griztronics At The Gorge, über das Partnernetz von Ticketmaster
+        ("https://ticketmaster.evyy.net/c/13/26/42?u=https%3A%2F%2Fwww.ticketmaster.com%2Fgriz%2F26",
+         "https://www.ticketmaster.com/griz/26"),
+        # Open Classics Festival in Beskids
+        ("https://l.facebook.com/l.php?u=https%3A%2F%2Fkarolrathausfoundation.org%2Fbeskids%2F"
+         "%3Ffbclid%3DAb&h=AT1V8", "https://karolrathausfoundation.org/beskids/"),
+        ("https://www.google.com/url?q=https://x.de/&sa=D", "https://x.de/"),
+    ])
+    def test_statt_einer_umleitung_ihr_ziel(self, roh, ziel):
+        assert fund("festivalsunited", "u", "X", webseite=roh).webseite == ziel
+
+    def test_eine_kaputte_adresse_kostet_nicht_den_fund(self):
+        assert fund("festivalplaner", "u", "X", webseite="https://[www.x.de").webseite == ""
 
 
 class TestEingefroren:
@@ -145,3 +184,42 @@ class TestFestival:
         fest = Festival(name="X")
         with pytest.raises(AttributeError):
             fest.stdat = "Kiel"
+
+
+class TestGespeicherterBestand:
+    """Ein Push baut die Seite aus dem Bestand des letzten Laufs. Eine neue
+    Regel soll dort sofort gelten, nicht erst nach dem nächsten Montag."""
+
+    @staticmethod
+    def zurueck(**anders) -> Festival:
+        d = Festival(name="X", jahr="2027", von=date(2027, 6, 1), stadt="Kiel", land="DE",
+                     quellen={"festivalsunited": "https://fu/x"}).als_json()
+        assert set(anders) <= set(d)
+        return Festival.aus_json({**d, **anders})
+
+    def test_er_geht_durch_den_trichter(self):
+        f = self.zurueck(website="https://x.de/?utm_source=wannafest", lat=0, lon=0,
+                         city="24103 Kiel")
+        assert (f.webseite, f.lat, f.stadt, f.plz) == ("https://x.de/", None, "Kiel", "24103")
+
+    def test_die_bahnwerbung_ist_kein_preis(self):
+        """89 Festivals kosteten „ab 12,90 Eur": Auf festivalsunited wirbt die
+        Bahn mit „schon ab 12,90 Euro"."""
+        assert self.zurueck(price="ab 12,90 Eur").preis == ""
+
+    def test_eine_andere_quelle_darf_12_90_kosten(self):
+        assert self.zurueck(price="ab 12,90 Eur",
+                            sources={"festivalhopper": "https://fh/x"}).preis == "ab 12,90 Eur"
+        assert self.zurueck(price="VVK 12,90 - 19,90 €").preis == "VVK 12,90 - 19,90 €"
+
+    @pytest.mark.parametrize("start,preis,bleibt", [
+        ("VVK 89 €", "VVK 129 €", True),
+        ("VVK ab 39,40 € - Tickets kaufen", "VVK 39,40 €", False),
+        ("ab 12,90 Eur", "ab EUR 99,00", False),        # Mahlstrom Open Air
+        ("ab EUR ,00", "VVK 80 CHF", False),
+        ("", "VVK 80 CHF", False),
+    ])
+    def test_ein_startpreis_nur_bei_anderem_betrag(self, start, preis, bleibt):
+        f = self.zurueck(price=preis, price_start=start, price_start_seit="2026-09-01")
+        assert (f.preis_start, f.preis_start_seit) == ((start, "2026-09-01") if bleibt
+                                                       else ("", ""))

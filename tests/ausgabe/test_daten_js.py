@@ -2,11 +2,13 @@
 
 Die Webseite liest jede Zeile über feste Spaltennummern und jede Band über
 ihren Index. Stimmt daran etwas nicht, bleibt die Seite leer — und zwar still.
-Deshalb bricht der Bau lieber ab: Dann behält die Veröffentlichung den letzten
-guten Stand.
+Deshalb geht eine fehlerhafte Zeile nicht hinaus. Sind es viele, bricht der Bau
+ab: Dann behält die Veröffentlichung den letzten guten Stand.
 """
 
 import json
+import re
+from datetime import date
 
 import pytest
 
@@ -15,6 +17,7 @@ from festivalfinder.ausgabe.daten_js import (als_javascript, datenrahmen,
                                              frueheste_monatsgrenze, pruefe,
                                              schreiben_wenn_neu)
 from festivalfinder.kern.festival import Festival
+from festivalfinder.kern.text import band_key
 from festivalfinder.werkzeug import neuheiten
 
 
@@ -22,12 +25,12 @@ def zeile(**rest):
     grund = dict(name="Testival", von="2026-06-01", bis="2026-06-02", stadt="Kiel",
                  land="DE", ort="", eur=45.0, preis="45 €", web="", lat=54.3,
                  lon=10.1, lineup=[0], hinweis="", abgesagt=0, genres=[0],
-                 preis_start="", besucher=None)
+                 preis_start="", besucher=None, einzeln=[])
     grund.update(rest)
     return [grund["name"], grund["von"], grund["bis"], grund["stadt"], grund["land"],
             grund["ort"], grund["eur"], grund["preis"], grund["web"], grund["lat"],
             grund["lon"], grund["lineup"], grund["hinweis"], grund["abgesagt"],
-            grund["genres"], grund["preis_start"], grund["besucher"]]
+            grund["genres"], grund["preis_start"], grund["besucher"], grund["einzeln"]]
 
 
 BANDS = ["Powerwolf"]
@@ -36,26 +39,29 @@ GENRES = ["rock"]
 
 class TestPruefung:
     def test_saubere_zeile_geht_durch(self):
-        pruefe([zeile()], BANDS, GENRES)
+        pruefe(zeile(), BANDS, GENRES)
 
     @pytest.mark.parametrize("kaputt,text", [
         ({"name": ""}, "ohne Namen"),
         ({"lineup": [7]}, "Bandnummer"),
+        ({"einzeln": [7]}, "Bandnummer"),
         ({"genres": [3]}, "Genrenummer"),
         ({"lon": None}, "Koordinatenhälfte"),
         ({"eur": 99999.0}, "unplausibel"),
         ({"besucher": 3}, "Besucher sind unplausibel"),
+        ({"lat": float("nan")}, "not JSON compliant"),
+        ({"preis": "45 \ud83c"}, "surrogates not allowed"),    # halbes Emoji
     ])
-    def test_fehler_brechen_ab(self, kaputt, text):
+    def test_fehler_fallen_auf(self, kaputt, text):
         with pytest.raises(ValueError, match=text):
-            pruefe([zeile(**kaputt)], BANDS, GENRES)
+            pruefe(zeile(**kaputt), BANDS, GENRES)
 
     def test_falsche_spaltenzahl(self):
-        with pytest.raises(ValueError, match="17 Spalten"):
-            pruefe([zeile()[:12]], BANDS, GENRES)
+        with pytest.raises(ValueError, match="18 Spalten"):
+            pruefe(zeile()[:12], BANDS, GENRES)
 
     def test_mit_besucherzahl_geht_durch(self):
-        pruefe([zeile(besucher=85000)], BANDS, GENRES)
+        pruefe(zeile(besucher=85000), BANDS, GENRES)
 
 
 class TestBesucher:
@@ -73,40 +79,144 @@ class TestBesucher:
         assert daten_js.besucher(Festival(name="Testival", besucher=roh)) == wert
 
 
-class TestAlsJavascript:
-    def rueckwaerts(self, inhalt):
-        """Wie der Browser: erst die JS-Zeichenkette, dann das JSON."""
-        roh = inhalt[inhalt.index("('") + 2: inhalt.rindex("')")]
-        js = (roh.replace("\\/", "/").replace("\\'", "'")
-                 .replace("\\u2028", "\u2028").replace("\\u2029", "\u2029")
-                 .replace("\\\\", "\\"))
-        return json.loads(js)
+def rueckwaerts(inhalt):
+    """Wie der Browser: erst die JS-Zeichenkette, dann das JSON.
 
+    `json.loads` läse auch NaN; der Browser nicht."""
+    def zeichen(m):
+        art, rest = m.group(1)[0], m.group(1)[1:]
+        return chr(int(rest, 16)) if art in "xu" else art
+
+    roh = inhalt[inhalt.index("('") + 2: inhalt.rindex("')")]
+    js = re.sub(r"\\(x[0-9a-f]{2}|u[0-9a-f]{4}|.)", zeichen, roh)
+    return json.loads(js, parse_constant=lambda wort: pytest.fail(f"{wort} in data.js"))
+
+
+class TestAlsJavascript:
     def test_gewoehnliche_daten(self):
         daten = {"bands": ["Powerwolf", "AC/DC"], "n": 5, "leer": None}
-        assert self.rueckwaerts(als_javascript("DATA", daten)) == daten
+        assert rueckwaerts(als_javascript("DATA", daten)) == daten
+
+    def test_eine_zahl_die_keine_ist(self):
+        """Lieber keine Datei als eine, die kein Browser liest."""
+        with pytest.raises(ValueError):
+            als_javascript("DATA", {"lat": float("nan")})
 
     def test_apostroph_und_anfuehrungszeichen(self):
         daten = {"bands": ["Manfred Mann's Earth Band", 'Zeichen: "Rock"']}
-        assert self.rueckwaerts(als_javascript("DATA", daten)) == daten
+        assert rueckwaerts(als_javascript("DATA", daten)) == daten
 
     def test_rueckstrich_bleibt_erhalten(self):
         daten = {"name": "AC\\DC", "pfad": "C:\\Temp"}
-        assert self.rueckwaerts(als_javascript("DATA", daten)) == daten
+        assert rueckwaerts(als_javascript("DATA", daten)) == daten
 
     def test_script_ende_wird_entschaerft(self):
         """In der gebündelten Einzelseite steht alles in einem <script>."""
         text = als_javascript("DATA", {"name": "</script><b>"})
         assert "</script>" not in text
-        assert self.rueckwaerts(text) == {"name": "</script><b>"}
+        assert rueckwaerts(text) == {"name": "</script><b>"}
+
+    def test_kein_kleiner_zeichen_bleibt_stehen(self):
+        """Nach „<!--<script" beendet auch </script> den Block nicht mehr, und
+        die Einzelseite bliebe leer."""
+        daten = {"name": "Rock <!--<script> am See"}
+        text = als_javascript("DATA", daten)
+        assert "<" not in text
+        assert rueckwaerts(text) == daten
 
     def test_zeilentrenner(self):
         """In JSON erlaubt, in einer JS-Zeichenkette nicht."""
         daten = {"name": "vor\u2028nach"}
-        assert self.rueckwaerts(als_javascript("DATA", daten)) == daten
+        assert rueckwaerts(als_javascript("DATA", daten)) == daten
 
     def test_der_name_steht_vorn(self):
         assert als_javascript("ORTE_WELT", {}).startswith("window.ORTE_WELT = JSON.parse('")
+
+
+@pytest.fixture
+def eigene_ordner(tmp_path, monkeypatch):
+    """Ein ganzer Bau, der weder die echten Daten liest noch die echte Seite schreibt."""
+    for name in ("DATA", "SITE"):
+        monkeypatch.setattr(daten_js, name, tmp_path)
+    monkeypatch.setattr(neuheiten, "DATEI", tmp_path / "bestand_verlauf.json")
+    return tmp_path
+
+
+class TestGemeinsameAuftritte:
+    """„Cloudy b2b Ki/Ki" galt als eine Band: Wer Ki/Ki wählte, sah die Time Warp nicht."""
+
+    def fest(self, name, *bands):
+        return Festival(name=name, jahr="2027", stadt="Mannheim", land="DE", quellen={"q": "u"},
+                        von=date(2027, 4, 3), bis=date(2027, 4, 3),
+                        bands={band_key(b): b for b in bands})
+
+    def gebaut(self, ordner, *feste):
+        daten_js.bauen(list(feste))
+        d = rueckwaerts((ordner / "data.js").read_text(encoding="utf-8"))
+        namen = lambda nummern: [d["bands"][b] for b in nummern]   # noqa: E731
+        return d, {z[0]: (sorted(namen(z[daten_js.LINEUP])), sorted(namen(z[daten_js.EINZELN])))
+                   for z in d["festivals"]}
+
+    def test_wer_dabei_ist_wird_gefunden_und_gezaehlt_wird_der_auftritt(self, eigene_ordner):
+        _, zeilen = self.gebaut(
+            eigene_ordner,
+            self.fest("Time Warp", "Cloudy b2b Ki/Ki", "Sven Väth", "Alarico B3B Chlär b3b Yanamaste"),
+            # Allein heißt er so: Unter diesem Namen steht er in der Bandliste
+            self.fest("Awakenings", "KI/KI"))
+        assert zeilen["Time Warp"] == (
+            ["Alarico B3B Chlär b3b Yanamaste", "Cloudy b2b Ki/Ki", "Sven Väth"],
+            ["Alarico", "Chlär", "Cloudy", "KI/KI", "Yanamaste"])
+        assert zeilen["Awakenings"] == (["KI/KI"], [])
+
+    def test_wer_auch_allein_spielt_steht_nicht_doppelt_da(self, eigene_ordner):
+        _, zeilen = self.gebaut(eigene_ordner, self.fest("Time Warp", "Cloudy b2b Ki/Ki", "Cloudy"))
+        assert zeilen["Time Warp"] == (["Cloudy", "Cloudy b2b Ki/Ki"], ["Ki/Ki"])
+
+    def test_andere_verbindungen_stehen_auch_in_bandnamen(self, eigene_ordner):
+        bands = ["Abor & Tynna", "D-Sturb vs. Mish", "Eraserhead x Xiu Xiu"]
+        _, zeilen = self.gebaut(eigene_ordner, self.fest("Testival", *bands))
+        assert zeilen["Testival"] == (sorted(bands), [])
+
+    def test_neu_ist_auch_wer_mit_dem_auftritt_dazukam(self, eigene_ordner):
+        """Sonst erführe von der Time Warp nicht, wer Ki/Ki in einer Suche gemerkt hat."""
+        neuheiten.verfolgen([self.fest("Time Warp", "Cloudy")], heute="2026-12-14")
+        jetzt = self.fest("Time Warp", "Cloudy", "Cloudy b2b Ki/Ki")
+        neuheiten.verfolgen([jetzt], heute="2026-12-21")
+        d, _ = self.gebaut(eigene_ordner, jetzt)
+        assert sorted((d["bands"][b], tag) for _, b, tag in d["neu"]["bands"]) == [
+            ("Cloudy b2b Ki/Ki", 7), ("Ki/Ki", 7)]
+
+
+class TestEineZeileKostetNurSichSelbst:
+    """Eine einzige Zahl, die keine ist, machte die ganze data.js unlesbar."""
+
+    def bestand(self, anzahl):
+        return [Festival(name=f"Fest {n}", jahr="2027", stadt="Kiel", land="DE",
+                         von=date(2027, 7, 1), bis=date(2027, 7, 3), quellen={"q": "u"},
+                         lat=54.3, lon=10.1, bands={"ghost": "Ghost"}) for n in range(anzahl)]
+
+    def test_das_eine_fehlt_und_die_uebrigen_bleiben(self, eigene_ordner):
+        feste = self.bestand(200)
+        neuheiten.verfolgen(feste[:-1], heute="2026-12-21")
+        neuheiten.verfolgen(feste, heute="2026-12-28")
+        feste[3].lat = float("nan")
+        feste[5].name = ""
+        z = daten_js.bauen(feste)
+        d = rueckwaerts((eigene_ordner / "data.js").read_text(encoding="utf-8"))
+        assert [f[0] for f in d["festivals"]] == [f"Fest {n}" for n in range(200)
+                                                  if n not in (3, 5)]
+        assert len(z["ausgelassen"]) == 2 and z["ausgelassen"][0].startswith("'Fest 3': ")
+        # „Neu" zeigt auf die Zeile, auf der das Fest jetzt steht
+        assert d["neu"]["feste"] == [[197, 7]]
+        assert d["festivals"][197][0] == "Fest 199"
+
+    def test_viele_fehler_sind_keiner_der_daten(self, eigene_ordner):
+        feste = self.bestand(200)
+        for f in feste[:3]:
+            f.name = ""
+        with pytest.raises(ValueError, match="3 von 200 Festivals"):
+            daten_js.bauen(feste)
+        assert not (eigene_ordner / "data.js").exists(), "die alte Datei bliebe stehen"
 
 
 class TestGeodaten:
@@ -186,7 +296,7 @@ class TestNeuigkeiten:
         alt, neu = Festival(name="Altfest", jahr="2026", stadt="Kiel"),             Festival(name="Neufest", jahr="2026", stadt="Kiel")
         self.aufzeichnen([("2026-08-24", [alt]), ("2026-08-27", [alt, neu])])
 
-        d = daten_js.neuigkeiten([alt, neu], {})
+        d = daten_js.neuigkeiten([alt, neu], {}, {})
         assert d["beginn"] == "2026-08-24"
         assert d["feste"] == [[1, 3]], "Zeile 1, drei Tage nach dem Beginn"
         assert d["bands"] == []
@@ -199,7 +309,7 @@ class TestNeuigkeiten:
                           ("2026-08-25", [wacken("Ghost", "Powerwolf")])])
 
         d = daten_js.neuigkeiten([wacken("Ghost", "Powerwolf")],
-                                 {"Ghost": 0, "Powerwolf": 7})
+                                 {"Ghost": 0, "Powerwolf": 7}, {})
         assert d["feste"] == [], "das Festival selbst ist nicht neu"
         assert d["bands"] == [[0, 7, 1]], "Zeile 0, Band 7, einen Tag nach dem Beginn"
 
@@ -208,7 +318,7 @@ class TestNeuigkeiten:
         f = Festival(name="Testival", jahr="2026", stadt="Kiel",
                      bands={"ghost": "Ghost"})
         self.aufzeichnen([("2026-08-24", [f]), ("2026-08-25", [f])])
-        d = daten_js.neuigkeiten([f], {"Ghost": 0})
+        d = daten_js.neuigkeiten([f], {"Ghost": 0}, {})
         assert (d["feste"], d["bands"]) == ([], [])
 
     def test_eine_band_ohne_nummer_faellt_weg(self):
@@ -219,8 +329,8 @@ class TestNeuigkeiten:
                             bands={b.lower(): b for b in bands})
         self.aufzeichnen([("2026-08-24", [f("Ghost")]),
                           ("2026-08-25", [f("Ghost", "Powerwolf")])])
-        assert daten_js.neuigkeiten([f("Ghost")], {"Ghost": 0})["bands"] == []
+        assert daten_js.neuigkeiten([f("Ghost")], {"Ghost": 0}, {})["bands"] == []
 
     def test_ohne_aufzeichnung_bleibt_es_leer(self):
-        d = daten_js.neuigkeiten([], {})
+        d = daten_js.neuigkeiten([], {}, {})
         assert d == {"beginn": "", "feste": [], "bands": []}

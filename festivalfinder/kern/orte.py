@@ -10,6 +10,7 @@ nennt. Ohne sie stand Lollapalooza Berlin in Chicago und das LongLake Festival
 Lugano in Buenos Aires.
 """
 
+import math
 import re
 from functools import lru_cache
 
@@ -167,8 +168,12 @@ ZUSCHLAG = 2.0
 
 def punkt_plausibel(lat: float | None, lon: float | None) -> bool:
     """Ein Punkt auf der Erde — und nicht der Nullpunkt, der in Datenblättern
-    für „kein Wert eingetragen" steht."""
-    if lat is None or lon is None or abs(lat) > 90 or abs(lon) > 180:
+    für „kein Wert eingetragen" steht.
+
+    Gefragt wird, ob er im Rahmen liegt, nicht, ob er ihn verlässt: „NaN" ist
+    weder größer noch kleiner als 90 und kam sonst durch.
+    """
+    if lat is None or lon is None or not (abs(lat) <= 90 and abs(lon) <= 180):
         return False
     return not (abs(lat) < 0.01 and abs(lon) < 0.01)
 
@@ -189,9 +194,22 @@ def punkt_passt_zum_land(lat: float | None, lon: float | None, country: str) -> 
             and lon0 - ZUSCHLAG <= lon <= lon1 + ZUSCHLAG)
 
 
+def entfernung(a_lat: float, a_lon: float, b_lat: float, b_lon: float) -> float:
+    """Luftlinie in Kilometern."""
+    p1, p2 = math.radians(a_lat), math.radians(b_lat)
+    h = (math.sin((p2 - p1) / 2) ** 2
+         + math.cos(p1) * math.cos(p2) * math.sin(math.radians(b_lon - a_lon) / 2) ** 2)
+    return 12742 * math.asin(min(1.0, math.sqrt(h)))
+
+
 def zahl_oder_nichts(wert) -> float | None:
-    """Koordinaten stehen mal als Zahl, mal als Zeichenkette im Datenblatt."""
+    """Koordinaten stehen mal als Zahl, mal als Zeichenkette im Datenblatt.
+
+    `float` liest auch „NaN" und „Infinity" als Zahl. So etwas in der
+    data.js, und der Browser liest die ganze Datei nicht mehr.
+    """
     try:
-        return float(wert)
-    except (TypeError, ValueError):
+        zahl = float(wert)
+    except (TypeError, ValueError, OverflowError):
         return None
+    return zahl if math.isfinite(zahl) else None

@@ -226,9 +226,9 @@
     gezaehltFuer = fuer;
     bandFreq.fill(0);
     genreFreq.fill(0);
-    for (const r of F) {
+    for (const [i, r] of F.entries()) {
       if (!PRUEFUNG.zeit(state, r)) continue;
-      for (const b of r[SPALTE.LINEUP]) bandFreq[b]++;
+      for (const b of sets[i]) bandFreq[b]++;
       for (const g of (r[SPALTE.GENRES] || [])) genreFreq[g]++;
     }
     return true;

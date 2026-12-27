@@ -28,7 +28,7 @@ from ..kern.festival import Festival
 from ..kern.genres import OBERBEGRIFFE, oberbegriffe
 from ..kern.geld import KURSE, WAEHRUNG_LAND, in_euro
 from ..kern.orte import FEINRAHMEN, ISO_CODES
-from ..kern.text import REGELN
+from ..kern.text import REGELN, band_key, einzelne
 from ..pfade import DATA, SITE, lies_json, schreib_text
 from ..quellen import BAUPLAN
 from ..werkzeug import neuheiten
@@ -36,8 +36,11 @@ from .verorten import Verorter
 
 #: Spalten einer Festivalzeile — dieselbe Reihenfolge steht in site/js/daten.js
 NAME, VON, BIS, ORT, LAND, VENUE, EURO, PREIS_TEXT, WEB, LAT, LON, \
-    LINEUP, HINWEIS, ABGESAGT, GENRES, PREIS_START, BESUCHER = range(17)
-SPALTEN = 17
+    LINEUP, HINWEIS, ABGESAGT, GENRES, PREIS_START, BESUCHER, EINZELN = range(18)
+SPALTEN = 18
+#: Eine fehlerhafte Zeile bleibt weg. Ist es mehr als jede hundertste, liegt es
+#: nicht an den Daten, und der Bau bricht ab: Dann bleibt die Seite, wie sie ist.
+HOECHSTENS_FEHLERHAFT = 0.01
 
 
 def datenrahmen(zeilen: list) -> list[float]:
@@ -93,28 +96,29 @@ def frueheste_monatsgrenze(zeilen: list) -> str:
     return min(termine)[:8] + "01" if termine else ""
 
 
-def pruefe(zeilen: list, bands: list, genres: list) -> None:
-    """Die Zahlenreihen prüfen, bevor sie ausgeliefert werden.
+def pruefe(z: list, bands: list, genres: list) -> None:
+    """Eine Festivalzeile prüfen, bevor sie ausgeliefert wird.
 
     Die Seite liest jede Zeile über feste Spaltennummern und jede Band über
-    ihren Index. Stimmt daran etwas nicht, bleibt die Seite still leer — also
-    lieber hier abbrechen: Dann behält die Veröffentlichung den letzten Stand.
+    ihren Index. Stimmt daran etwas nicht, bleibt sie still leer. Ebenso bei
+    einem NaN: Python schreibt es, `JSON.parse` kennt es nicht, und mit der
+    einen Zahl wäre die ganze Datei verloren.
     """
-    for nr, z in enumerate(zeilen):
-        if len(z) != SPALTEN:
-            raise ValueError(f"Zeile {nr} hat {len(z)} statt {SPALTEN} Spalten")
-        if not isinstance(z[NAME], str) or not z[NAME]:
-            raise ValueError(f"Zeile {nr} ohne Namen")
-        if any(not 0 <= b < len(bands) for b in z[LINEUP]):
-            raise ValueError(f"{z[NAME]}: Bandnummer außerhalb der Liste")
-        if any(not 0 <= g < len(genres) for g in z[GENRES]):
-            raise ValueError(f"{z[NAME]}: Genrenummer außerhalb der Liste")
-        if (z[LAT] is None) != (z[LON] is None):
-            raise ValueError(f"{z[NAME]}: nur eine Koordinatenhälfte")
-        if z[EURO] is not None and not 0 <= z[EURO] <= 5000:
-            raise ValueError(f"{z[NAME]}: Preis {z[EURO]} ist unplausibel")
-        if z[BESUCHER] is not None and not 10 <= z[BESUCHER] <= 5_000_000:
-            raise ValueError(f"{z[NAME]}: {z[BESUCHER]} Besucher sind unplausibel")
+    if len(z) != SPALTEN:
+        raise ValueError(f"{len(z)} statt {SPALTEN} Spalten")
+    if not isinstance(z[NAME], str) or not z[NAME]:
+        raise ValueError("ohne Namen")
+    if any(not 0 <= b < len(bands) for b in (*z[LINEUP], *z[EINZELN])):
+        raise ValueError("Bandnummer außerhalb der Liste")
+    if any(not 0 <= g < len(genres) for g in z[GENRES]):
+        raise ValueError("Genrenummer außerhalb der Liste")
+    if (z[LAT] is None) != (z[LON] is None):
+        raise ValueError("nur eine Koordinatenhälfte")
+    if z[EURO] is not None and not 0 <= z[EURO] <= 5000:
+        raise ValueError(f"Preis {z[EURO]} ist unplausibel")
+    if z[BESUCHER] is not None and not 10 <= z[BESUCHER] <= 5_000_000:
+        raise ValueError(f"{z[BESUCHER]} Besucher sind unplausibel")
+    json.dumps(z, ensure_ascii=False, allow_nan=False).encode("utf-8")
 
 
 def als_javascript(name: str, payload: dict) -> str:
@@ -124,11 +128,13 @@ def als_javascript(name: str, payload: dict) -> str:
     Objektliteral (64 statt 137 ms für 6 MB). Die Zeichenkette steht in
     einfachen Anführungszeichen, damit die doppelten des JSON bleiben dürfen.
     """
-    text = json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
+    text = json.dumps(payload, ensure_ascii=False, allow_nan=False,
+                      separators=(",", ":"))
     text = (text.replace("\\", "\\\\").replace("'", "\\'")
-                # In der Einzelseite steht das Ganze in einem <script>; ein
-                # „</" im Text würde es beenden.
-                .replace("</", "<\\/")
+                # In der Einzelseite steht das Ganze in einem <script>. Ein
+                # „</script" im Text würde es beenden, und nach „<!--<script"
+                # endete es gar nicht mehr.
+                .replace("<", "\\x3c")
                 # Zeilentrenner sind in JSON erlaubt, in JS-Zeichenketten nicht
                 .replace("\u2028", "\\u2028").replace("\u2029", "\\u2029"))
     return f"window.{name} = JSON.parse('{text}');\n"
@@ -145,13 +151,28 @@ def schreiben_wenn_neu(name: str, inhalt: str) -> str:
     return kennung
 
 
-def neuigkeiten(festivals: list[Festival], band_nr: dict[str, int]) -> dict:
+def gemeinsame_auftritte(festivals: list[Festival]) -> dict[str, list[str]]:
+    """„Cloudy b2b Ki/Ki" → Cloudy, Ki/Ki: wer dahintersteckt, je Auftritt.
+
+    Ohne das gilt das Paar als eigene Band: Wer Ki/Ki suchte, bekam die Time Warp
+    nicht. Geschrieben wird jeder so, wie er allein im Bestand steht.
+    """
+    schreibweise = {band_key(b): b for f in festivals for b in f.lineup}
+    return {b: [schreibweise.setdefault(band_key(n), n) for n in namen]
+            for f in festivals for b in f.lineup if (namen := einzelne(b))}
+
+
+def neuigkeiten(festivals: list[Festival], band_nr: dict[str, int],
+                paare: dict[str, list[str]]) -> dict:
     """Seit wann wir was kennen — als Teil von `data.js`, nicht als eigene Datei.
 
     Die Angaben zeigen mit Zeilen- und Bandnummern in `data.js` hinein, die
     jeder Bau neu vergibt; zwei getrennte Dateien könnten aus zwei Läufen
     stammen. Nur, was es heute noch gibt. Die Daten sind Tagesnummern ab
     `beginn`: aus „2027-03-14" wird eine dreistellige Zahl.
+
+    Mit einem gemeinsamen Auftritt kam auch jeder dazu, der daran teilnimmt —
+    außer er stand schon da, allein oder in einem anderen.
     """
     zustand = neuheiten.lesen()
     if not (beginn := zustand["beginn"]):
@@ -164,6 +185,11 @@ def neuigkeiten(festivals: list[Festival], band_nr: dict[str, int]) -> dict:
         seit, dazu = neuheiten.zugaenge(zustand, f.kennung)
         if seit:
             feste.append([n, nr(seit)])
+        schon = {x for b in f.lineup if b not in dazu for x in (b, *paare.get(b, ()))}
+        for paar, datum in list(dazu.items()):
+            for name in paare.get(paar, ()):
+                if name not in schon:
+                    dazu[name] = min(datum, dazu.get(name, datum))
         for name, datum in sorted(dazu.items()):
             if (b := band_nr.get(name)) is not None:
                 bands.append([n, b, nr(datum)])
@@ -205,20 +231,37 @@ def bauen(festivals: list[Festival]) -> dict:
             bands.append(name)
         return band_ix[name]
 
-    verorten = Verorter(festivals, geo, verortung, gazetteer, plz)
-    zeilen = []
+    verorten = Verorter(festivals, geo, verortung, gazetteer, plz,
+                        wohnort.get("staatorte_gross", []) + wohnort.get("staatorte", []))
+    paare = gemeinsame_auftritte(festivals)
+    zeilen: list[list] = []
+    gebaut: list[Festival] = []          # zu jeder Zeile ihr Festival
+    ausgelassen: list[str] = []
     for f in festivals:
-        lat, lon, land = verorten(f)
-        zeilen.append([
-            f.name, zeit.iso(f.von), zeit.iso(f.bis), f.stadt.strip(), land, f.ort,
-            in_euro(f.preis), f.preis, f.webseite, lat, lon,
-            sorted(band_nr(b) for b in f.lineup),
-            f.hinweis, 1 if f.abgesagt else 0,
-            [genre_ix[k] for k in oberbegriffe(f.genre)],
-            f.preis_start,
-            besucher(f),
-        ])
-    pruefe(zeilen, bands, genre_keys)
+        try:
+            lat, lon, land = verorten(f)
+            zeile = [
+                f.name, zeit.iso(f.von), zeit.iso(f.bis), f.stadt.strip(), land, f.ort,
+                in_euro(f.preis), f.preis, f.webseite, lat, lon,
+                sorted(band_nr(b) for b in f.lineup),
+                f.hinweis, 1 if f.abgesagt else 0,
+                [genre_ix[k] for k in oberbegriffe(f.genre)],
+                f.preis_start,
+                besucher(f),
+                # Wer nur in einem gemeinsamen Auftritt steht. In einer eigenen
+                # Spalte, denn auf der Karte zählt der Auftritt, und zwar einmal
+                sorted({band_nr(n) for b in f.lineup for n in paare.get(b, ())
+                        if n not in f.lineup}),
+            ]
+            pruefe(zeile, bands, genre_keys)
+        except Exception as exc:
+            ausgelassen.append(f"{f.name!r}: {exc}")
+            continue
+        zeilen.append(zeile)
+        gebaut.append(f)
+    if len(ausgelassen) > HOECHSTENS_FEHLERHAFT * len(festivals):
+        raise ValueError(f"{len(ausgelassen)} von {len(festivals)} Festivals sind "
+                         f"fehlerhaft, zuerst {ausgelassen[0]}")
 
     # Geodaten: Wohnortsuche und Karte. Die veröffentlichte Fassung darf keine
     # fremden Dienste aufrufen, deshalb liegen sie bei.
@@ -276,11 +319,11 @@ def bauen(festivals: list[Festival]) -> dict:
         "dataBox": datenrahmen(zeilen),
         "minDate": frueheste_monatsgrenze(zeilen),
         # Preisgrenzen in der eigenen Währung; verglichen wird in Euro
-        "kurse": {w: k for w, k in sorted(KURSE.items()) if w != "€"},
+        "kurse": dict(sorted(KURSE.items())),
         "waehrungLand": dict(sorted(WAEHRUNG_LAND.items())),
         # Die Faltungsregeln der Namenssuche, dieselben wie im Sammler
         "faltung": REGELN,
-        "neu": neuigkeiten(festivals, band_ix),
+        "neu": neuigkeiten(gebaut, band_ix, paare),
         # Welcher Stand der Geodaten zu diesen Daten gehört
         "versionen": {"geo": schreiben_wenn_neu("geo.js", geo_js),
                       "orte": schreiben_wenn_neu("orte.js", orte_js),
@@ -289,13 +332,15 @@ def bauen(festivals: list[Festival]) -> dict:
     schreib_text(SITE / "data.js", als_javascript("DATA", payload))
 
     return {
-        "festivals": len(zeilen),
+        "festivals": len(zeilen), "ausgelassen": ausgelassen,
         "neue_festivals": len(payload["neu"]["feste"]),
         "neue_bands": len(payload["neu"]["bands"]),
-        "mit_koordinaten": verorten.gefunden,
-        "aus_plz": verorten.aus_plz, "aus_cache": verorten.aus_cache,
-        "aus_ortsverzeichnis": verorten.aus_ort, "aus_quelle": verorten.aus_quelle,
-        "cache_verworfen": verorten.verworfen,
+        "mit_koordinaten": verorten.herkunft.total(),
+        "aus_plz": verorten.herkunft["plz"], "aus_cache": verorten.herkunft["cache"],
+        "aus_ortsverzeichnis": verorten.herkunft["ort"],
+        "aus_quelle": verorten.herkunft["quelle"],
+        "berichtigt": verorten.berichtigt,
+        "cache_verworfen": verorten.verworfen, "ausserhalb": verorten.ausserhalb,
         "mit_preis": sum(1 for z in zeilen if z[EURO] is not None),
         "mit_genre": sum(1 for z in zeilen if z[GENRES]),
         "mit_besucherzahl": sum(1 for z in zeilen if z[BESUCHER] is not None),

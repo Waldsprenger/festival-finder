@@ -65,6 +65,7 @@ nichts voneinander.
 | `festivalfinder/bund/regeln.py` | wann zwei Einträge dasselbe Fest meinen |
 | `festivalfinder/bund/stufen.py` | die acht Stufen |
 | `festivalfinder/bund/lauf.py` | Reihenfolge festlegen, Stufen ausführen |
+| `festivalfinder/bund/webseiten.py` | eine bessere offizielle Adresse, wenn die erste ein altes Jahr nennt |
 | **`ausgabe/`** | **was der Lauf hinterlässt** |
 | `festivalfinder/ausgabe/dateien.py` | `data/festivals.json` und drei CSV-Tabellen |
 | `festivalfinder/ausgabe/verorten.py` | vier Ränge auf dem Weg zur Koordinate |
@@ -88,6 +89,7 @@ nichts voneinander.
 | **oben** | |
 | `festivalfinder/sammeln.py` | der Sammellauf über alle Quellen |
 | `festivalfinder/pruefung.py` | Stimmigkeit, Einbruch gegenüber dem letzten Lauf, Schranke vor dem Veröffentlichen |
+| `festivalfinder/sperrliste.py` | was laut `data/gesperrt.json` nicht mehr auf der Seite erscheinen soll |
 | `festivalfinder/cli.py` | ein Einstiegspunkt für alles |
 | `festivalfinder/__main__.py` | macht `python -m festivalfinder` möglich |
 
@@ -841,6 +843,15 @@ Beim Verbinden füllt jede Quelle die Lücken der anderen, Genres werden
 gesammelt statt ersetzt, eine Absage aus einer Quelle genügt, und der Zeitraum
 spannt vom frühesten Beginn bis zum spätesten Ende.
 
+**Die offizielle Adresse** kommt von der Quelle, die im Rang vorn steht. Nennt sie
+ein früheres Jahr als das des Festivals („wurzelfestival2022.reservix.de"), gilt
+die einer anderen Quelle oder die einer anderen Ausgabe desselben Fests, sofern
+eine bessere darunter ist. Aus jeder Adresse fallen Kennungen, an denen
+Werbenetze einen Klick wiedererkennen (`fbclid`, `gclid`, `utm_…`), und von einer
+Umleitung bleibt nur das Ziel: Der Link der *Griztronics* führte über ein
+Partnernetz zu Ticketmaster, obwohl die Seite ohne Werbung läuft. Welche
+Kennungen und welche Umleitungen, steht in `festivalfinder/kern/fund.py`.
+
 **Was kein Land ist, fliegt raus** — „Bayern" und „Region Hannover" stehen
 manchmal im Länderfeld. Die Prüfung fragt nicht mehr nach dem Erdteil, sondern
 ob hinter der Angabe ein Staat steht: `data/laender.json` führt alle 252 mit
@@ -974,6 +985,12 @@ Ein einzelnes elektronisches Wort kippt dabei nichts: Das StuStaCulum nennt
 achtzehn Stile, siebzehn davon mit Band und eines „Deep House" — dort bleibt
 der Hardcore der Punk.
 
+**„Warehouse" ist kein House.** festivalabroad hängt an jedes Fest auch einen
+Veranstaltungsstil, oft „Underground/Warehouse". Bis Dezember 2026 las das
+Stichwort „house" darin Tanzmusik: Rund 140 kommende Rock-, Punk- und Folkfeste
+standen unter „Elektro, Techno & Dance", darunter das Rockharz und das Rebellion
+Festival.
+
 ## Koordinaten und Preise
 
 Das Ortsverzeichnis ist zweimal fein aufgelöst, weil die beiden Zwecke
@@ -998,6 +1015,18 @@ Verortet wird in vier Rängen:
    37 Einträgen sitzt er im falschen Land: Lugano in Buenos Aires, Basel in
    Berlin, Andorra in Mexiko.
 
+**Zwei von drei Angaben schlagen eine.** Die Postleitzahl ist mitunter die des
+Veranstalterbüros: Mallorca Live stand auf Ibiza. Und viele Ortsnamen gibt es im
+selben Land mehrmals: Das Dublin Irish Festival ist in Ohio, das größte Dublin
+der USA in Kalifornien. Liegt der gewählte Punkt mehr als 40 Kilometer neben dem
+der Quellseite und dieser höchstens 25 neben einem Ort des genannten Namens,
+gilt deshalb die Quellseite. Gegen eine Postleitzahl müssen es zehn Kilometer
+sein, sonst wäre das Wudzdog Open Air aus Dornstadt bei Auhausen nach Ulm
+gerutscht, wo das größere Dornstadt liegt. Im Dezember 2026 rückte das 104
+Festivals zurecht, darunter Jazzfest Gronau, Rock for People, Electric Picnic
+und Isle of Wight. Die Quellseite allein genügt nicht: Bei der Festung
+Königstein zeigt sie in den Taunus.
+
 **Das Land ist Bedingung, nicht Wunsch.** Beim Geokodieren stand es einmal nur
 im ersten von vier Versuchen; scheiterte der, suchte der zweite weltweit — und
 Nominatim antwortete willig. Buenos Aires lag danach in Spanien, Mumbai in
@@ -1008,6 +1037,17 @@ Cache wird beim Bauen noch einmal danach durchgesehen. Nicht am Landesrahmen —
 der entsteht aus Ortsnamen und reicht nicht bis Réunion, Puerto Rico oder
 Spitzbergen; und ein Gebiet, dessen Anschrift auf den Mutterstaat lautet
 (Hongkong → China, Saint-Martin → Frankreich), widerspricht ihm nicht.
+
+Beim Bauen gab es bis Dezember 2026 trotzdem einen Umweg ins Ausland: Fand sich
+eine Postleitzahl nicht im genannten Land, nahm der Lauf dieselbe aus einem
+anderen, und ein alter Cache-Eintrag ohne Land kam vor dem Ortsverzeichnis dran.
+93 Festivals standen so im falschen Land: die Leverkusener Jazztage in Südkorea,
+Rolling Loud Melbourne in England, das Camping Battleground Festival wegen eines
+Zahlendrehers in der Postleitzahl in Mexiko. Nennt die Quelle ein Land, zählt
+jetzt nur noch, was dort liegt; lieber kein Punkt als einer auf dem falschen
+Erdteil. Jeder Lauf nennt im Protokoll die Punkte, die nicht in ihrem Land
+liegen. Eine Handvoll ist normal: Im Outback und im Norden Kanadas ist der
+nächste Ort des Verzeichnisses weit weg.
 
 **Warum Postleitzahlen weltweit.** Ortsnamen sind mehrdeutig — „Bernau"
 gibt es dreimal in Deutschland, und welches gemeint ist, weiß weder ein
@@ -1028,15 +1068,35 @@ bei einer erlaubten Anfrage je Sekunde rund 96 Minuten. Jetzt beantwortet das
 Verzeichnis 5.058 Festivals selbst, es bleiben 323 Anfragen und sechs Minuten.
 Im Alltag kommen ohnehin nur eine Handvoll neuer Orte dazu.
 
-**Preise** sind Freitext in zehn Währungen. Als Preis zählt nur eine Zahl
-unmittelbar an einer Währung, sonst würde „VVK 199 € (Stufe 2)" als 2 €
+**Preise** sind Freitext in über zwanzig Währungen. Als Preis zählt nur eine
+Zahl unmittelbar an einer Währung, sonst würde „VVK 199 € (Stufe 2)" als 2 €
 gelesen. Spannen liefern den unteren Wert, „Spende" und „Zahl was du willst"
 ergeben 0 € — ein solcher Nachsatz hinter einer Preisangabe hebt den Preis
-dagegen nicht auf.
+dagegen nicht auf. Punkt und Komma können Tausender trennen oder Cent:
+„1.250 €", „1250,00 €" und „1,250.00 €" sind derselbe Preis. Was es zur Karte
+dazu gibt — Zeltplatz, Parken, Müllpfand —, ist nicht der Eintritt: „VVK 199 € |
+Camping ab VVK 69 €" kostet 199 €. Bis Weihnachten 2026 las der Lauf höchstens
+drei Ziffern vor dem Komma und nahm den Zeltplatz mit; „70.000 Tons of Metal"
+kostete so 109 € statt gut 1.100, Hurricane und Southside 69 €.
+
+**Die Kurse** stammen von der Europäischen Zentralbank, vom 24. Dezember 2026,
+und stehen in [kern/geld.py](festivalfinder/kern/geld.py). Es sind Näherungen:
+Sie dienen nur dem Preisregler und der Sortierung, und in einem Jahr verschiebt
+sich ein Kurs selten um mehr als zehn Prozent. Einmal im Jahr lohnt es sich,
+sie zu erneuern: Auf der Seite der EZB („Euro foreign exchange reference
+rates") steht zu jedem Kürzel eine Zahl, so viel kostet ein Euro. Diese Zahlen
+kommen unverändert in die Tabelle `JE_EURO`, der Tag in `KURSE_VOM`. Mehr
+braucht es nicht, auch kein Test ändert sich. Eine weitere Währung ist eine
+weitere Zeile; die Seite bietet sie dann von selbst für die Preisgrenze an.
+
+Lässt sich ein Preis nicht umrechnen, steht er auf der Karte, wie die Quelle ihn
+nennt, und gilt im Preisregler als unbekannt. Das trifft Währungen ohne Kurs
+(„ab CLP 175000,00", früher 175 €) und Angaben, die umgerechnet unter einem Euro
+liegen: „ab KRW 168,00" wären zwölf Cent, da fehlen Nullen.
 
 Angezeigt wird der Quelltext nur dann, wenn er mehr sagt als die Zahl selbst:
-„VVK 22,50 € | AK 24 €" nennt zwei Preise, „ab 12,90 Eur" nur den einen —
-daraus wurde früher „ab 12,90 € (ab 12,90 Eur)", zweimal dasselbe. Umgerechnet
+„VVK 22,50 € | AK 24 €" nennt zwei Preise, „ab 59 Eur" nur den einen —
+daraus wurde früher „ab 59 € (ab 59 Eur)", zweimal dasselbe. Umgerechnet
 wird, was in fremder Währung dasteht („ab 168,38 € (VVK 158,85 CHF)"); der
 umgerechnete Wert dient ohnehin vor allem dem Preisregler und der Sortierung.
 
@@ -1054,6 +1114,13 @@ dastand und was heute dasteht (`data/preis_verlauf.json`). Ändert eine Quelle
 ihren Preis, zeigt die Karte den heutigen und dahinter in Klammern den ersten:
 „VVK 129 € (zum Start: VVK 89 €)". Festivals, die aus den Quellen
 verschwinden, fallen aus der Datei — sonst wüchse sie mit jedem Jahrgang.
+
+Eine Änderung ist nur ein anderer Betrag in derselben Währung, und beide
+Angaben müssen von derselben Quelle stammen. Dafür steht seit Weihnachten 2026
+dabei, wer den Preis nennt. Übernimmt eine andere Quelle, beginnt die
+Beobachtung neu, ohne Klammer. Vorher genügte ein anderer Wortlaut: Von 47
+Startpreisen auf der Seite waren drei echt, der Rest hieß etwa „VVK 220 € (zum
+Start: VVK ab 220,00 € - Tickets kaufen)".
 
 ## Die Webseite (`site/`)
 
@@ -1158,6 +1225,12 @@ eine gibt („Größe: klein, ca. 3.000 Besucher"). In `data.js` ist sie die
 
 **Schritt 2 — Bands oder Genre.** Bandsuche mit Kürzelauflösung und Gewichtung
 (×1/×2) oder Genrefilter über die 17 Oberbegriffe.
+Bei einem gemeinsamen Auftritt wie „Cloudy b2b Ki/Ki" (auch „b3b" und mehr)
+findet die Suche das Festival unter dem Auftritt und unter jedem der Namen. Bis
+Dezember 2026 galt er nur als eigene Band, und wer Ki/Ki wählte, bekam die Time
+Warp nicht zu sehen. Auf der Karte bleibt es ein Auftritt und zählt einmal; die
+einzelnen Namen stehen in `data.js` in einer eigenen, der 18. Spalte. „vs", „x"
+und „&" trennt die Suche nicht: Sie kommen auch in Bandnamen vor.
 
 **Schritt 3 — Treffer.** Übereinstimmung in Prozent, Sortierung je Filterart
 verschieden voreingestellt (Bands: Treffer zuerst, Genre: Datum zuerst),
@@ -1192,11 +1265,15 @@ Angaben sind dieselben wie bei den gemerkten Suchen (`D.neu`, gelesen in
 den letzten vierzehn Tagen kam. Mit den Daten vom 14. Dezember 2026 trugen 723
 kommende Festivals die Marke „neu" und 778 eine für neue Bands.
 
-`festivalfinder/ausgabe/daten_js.py` prüft seine eigene Ausgabe, bevor sie in die Datei geht: 17
+`festivalfinder/ausgabe/daten_js.py` prüft seine eigene Ausgabe, bevor sie in die Datei geht: 18
 Spalten je Zeile, jede Bandnummer und jeder Genreindex innerhalb der Liste,
-Koordinaten immer paarweise, Preise und Besucherzahlen im plausiblen Bereich. Stimmt etwas nicht,
-bricht der Lauf ab — dann bleibt die veröffentlichte Seite beim letzten guten
-Stand, statt still leer zu bleiben.
+Koordinaten immer paarweise, Preise und Besucherzahlen im plausiblen Bereich, keine Zahl, die
+der Browser nicht lesen kann. Ein Festival, an dem etwas nicht stimmt, fehlt auf
+der Seite, und der Lauf meldet es als Issue. Ist es mehr als jedes hundertste,
+liegt es nicht an den Daten, sondern am Programm: Dann bricht der Lauf ab, und
+die veröffentlichte Seite bleibt beim letzten guten Stand. Bis Dezember 2026
+galt das schon bei einem einzigen, und eine Koordinate, die keine Zahl war
+(`NaN`), fiel gar nicht auf: Mit ihr wäre die Seite bei allen leer geblieben.
 
 **Schnell laden, auch bei schlechtem Netz.** Die Daten stehen als
 `window.DATA = JSON.parse('…')` in der Datei statt als JS-Objekt: Der Browser
@@ -1666,6 +1743,60 @@ Mindestabstand, bevor es so weit kommt. Nicht gemeldet wird nur eine angehaltene
 Quelle, die schon im Lauf davor nichts mehr hatte, weil ihr Stand verfallen ist
 oder das Gedächtnis neu begann: Von ihr kommt auch nichts mehr.
 
+## Einen Link oder ein Festival herausnehmen
+
+Die Links und Festivals kommen von selbst aus den Verzeichnissen, einzeln
+geprüft hat sie niemand. Meldet jemand, dass hinter einem Link inzwischen ein
+falscher Ticketshop steckt, oder will ein Veranstalter seinen Eintrag gelöscht
+haben, genügt eine Zeile in [data/gesperrt.json](data/gesperrt.json). Dafür
+braucht es nur die Webseite von GitHub:
+
+1. [data/gesperrt.json](https://github.com/Waldsprenger/festival-finder/blob/main/data/gesperrt.json)
+   öffnen und rechts oben auf den Stift klicken.
+2. Zwischen die eckigen Klammern eine Zeile je Eintrag schreiben. Hinter jeder
+   Zeile steht ein Komma, nur hinter der letzten vor der Klammer nicht. Ausgefüllt
+   sieht die Datei zum Beispiel so aus:
+
+   ```json
+   {
+     "rechner": [
+       "falscher-ticketshop.de",
+       "eventbrite.de/e/123456"
+     ],
+     "festivals": [
+       {"name": "Beispielfest am See"},
+       {"name": "Lange Nacht der Beispiele", "ort": "Kiel", "jahr": "2027"}
+     ]
+   }
+   ```
+
+3. Oben rechts auf *Commit changes…* klicken und im Fenster noch einmal auf
+   *Commit changes*. Das baut die Seite neu, ohne zu sammeln.
+4. Wenn der neue Lauf unter *Actions* einen grünen Haken hat, auf der Seite
+   nachsehen.
+
+Unter `rechner` fallen alle Links dorthin weg, auch die zu
+„tickets.falscher-ticketshop.de"; das Festival selbst bleibt. Steht hinter dem
+Rechnernamen noch eine Seite, wie bei Eventbrite, trifft es nur sie. Am
+einfachsten ist es, den Link auf der Karte zu kopieren und ganz einzufügen.
+
+Unter `festivals` verschwindet der ganze Eintrag. Der Name steht da wie auf der
+Karte. `ort` und `jahr` dürfen fehlen, dann gilt die Sperre überall und für jedes
+Jahr: Bei Namen, die es öfter gibt, gehört der Ort also dazu. Taucht das Festival
+später unter einem anderen Namen wieder auf, kommt er als weitere Zeile dazu.
+
+Eine Sperre gilt auch nach jedem Montagslauf, bis jemand die Zeile wieder
+löscht. Danach kommt der Eintrag mit dem nächsten Montagslauf zurück, sofern ihn
+noch eine Quelle führt.
+
+**Die Datei ist öffentlich, auch jede frühere Fassung.** Wer sich gemeldet hat
+und warum, gehört nicht hinein.
+
+Ein Tippfehler hält den Lauf nicht auf. Fehlt nur ein Komma, gelten alle Zeilen
+trotzdem; ist eine Zeile unlesbar, gelten die übrigen. In beiden Fällen steht es
+als Fehler beim Lauf unter *Actions*, mit der Nummer der Zeile, und nach dem
+Montagslauf auch als Issue ([sperrliste.py](festivalfinder/sperrliste.py)).
+
 ## Tests
 
 ```bash
@@ -1681,7 +1812,7 @@ einmal falsch in den Daten:
 | `tests/kern/test_zeit.py` | jede Schreibweise der Quellen, und was kein Datum ist |
 | `tests/kern/test_text.py` | Namen, Schlüssel, Bandnamen, Entschlüsseln, Zeichensalat |
 | `tests/kern/test_geld.py` | Preise aus Freitext, Spannen, freier Eintritt, Währungen |
-| `tests/kern/test_orte.py` | Länderschreibweisen, Koordinate gegen Land |
+| `tests/kern/test_orte.py` | Länderschreibweisen, Koordinate gegen Land, nur endliche Zahlen, Entfernungen |
 | `tests/kern/test_genres.py` | Freitext zu Oberbegriffen, samt Irreführern |
 | `tests/kern/test_fund.py` | der Trichter — und was ein eingefrorener Datensatz zusagt |
 | `tests/netz/test_abrufer.py` | Abstand je Rechner; 403, 429 und Netzfehler: was der Lauf daraus macht; Frist, robots.txt, Weiterleitungen, endlose und riesige Antworten |
@@ -1694,16 +1825,18 @@ einmal falsch in den Daten:
 | `tests/bund/test_stufen.py` | die acht Stufen, jede mit ihrer Sicherung |
 | `tests/bund/test_bandnamen.py` | Kürzel abschalten, ohne dass es abfärbt |
 | `tests/bund/test_verluste.py` | beim Zusammenführen geht keine Quelladresse verloren |
+| `tests/bund/test_webseiten.py` | eine Adresse mit altem Jahr nur, wenn keine Quelle und keine andere Ausgabe eine bessere kennt |
 | `tests/bund/test_vergangen.py` | vergangene Ausgaben 500 Tage behalten: nichts doppelt, nichts von ruhenden Quellen |
-| `tests/ausgabe/test_daten_js.py` | die Prüfung der Zahlenreihen vor dem Ausliefern |
+| `tests/ausgabe/test_daten_js.py` | die Prüfung jeder Zahlenreihe vor dem Ausliefern; ein Fehler kostet nur das eine Festival |
 | `tests/ausgabe/test_pwa.py` | der Service Worker: die Hülle nur als Ganzes, Prüfsumme über jedes Byte, kein geteilter Link im Speicher |
-| `tests/ausgabe/test_verorten.py` | vier Ränge auf dem Weg zur Koordinate |
+| `tests/ausgabe/test_verorten.py` | vier Ränge auf dem Weg zur Koordinate, das Land als Bedingung, zwei von drei Angaben |
 | `tests/seite/test_sprachdatei.py` | Anführungszeichen, dreizehn Sprachen, Platzhalter, Schlüssel |
 | `tests/seite/test_aufbau.py` | Kette, Felder, Sortierung, Karte, Module, Faltung |
 | `tests/seite/test_rechtstexte.py` | Datenschutz, Fußnote und Impressum gegen das, was die Seite wirklich tut: Daten und Quellen, fremde Server und was an sie geht, was auf dem Gerät bleibt, wer sie ausliefert |
 | `tests/test_sammeln.py` | der Ablauf des Laufs: alle Quellen zugleich, Parsefehler, Schweigen, Zwischenspeicher, letzter guter Stand, Takt, Jahreswechsel, Antworten ohne Inhalt |
 | `tests/test_sammelbefehl.py` | der Sammelbefehl als Ganzes mit erfundenen Quellen: vom Dezember in den Januar, zurückgehaltener Bestand, Bericht |
 | `tests/test_pruefung.py` | Selbstprüfung, Einbruchsmeldung, langsamer Schwund, Schranke vor dem Veröffentlichen |
+| `tests/test_sperrliste.py` | gesperrte Links und Festivals, und dass ein Tippfehler in der Liste keine Sperre aufhebt |
 | `tests/test_werkzeug.py` | Preisgeschichte und der Stand je Quelle |
 | `tests/test_heimlauf.py` | der wöchentliche Heimlauf: dass er zurzeit steht, Takt bis zum Samstag, Ruhe nach einer Absage, nur der Stand wird veröffentlicht, die Aufgabe |
 | `tests/test_gedaechtnis.py` | das Gedächtnis des Serverlaufs: der neuere Stand gewinnt, nichts landet außerhalb von `data/`, was von den drei entfernten Quellen stammen kann, geht, ein gescheitertes Packen lässt das letzte liegen, und ohne Gedächtnis endet der Lauf |
@@ -1775,10 +1908,10 @@ keiner zuverlässig.
 | Land | als Kürzel, und es muss ein Staat sein | sechs Leser lieferten `DE`, zwei „Deutschland" |
 | Besucherzahl | genau eine Zahl, 10 bis 5 Mio. | ein Muster griff ins Leere und klebte Datumsziffern zu 66 Stellen zusammen |
 | Preis | eine Zahl oder freier Eintritt | auf einer Seite stand „Preis: Pop Punk" |
-| Ort | Postleitzahl gehört ins eigene Feld | „104 45 Athen" fand keine Karte |
+| Ort | Postleitzahl gehört ins eigene Feld, ein „ß" darin ist eine Null | „104 45 Athen" und „49ß74 Osnabrück" fanden keine Karte |
 | Spielstätte | keine Knopfbeschriftung | „Tickets Ticket" stand auf acht Karten |
-| Koordinate | auf der Erde, nicht bei null Grad null | Buenos Aires für Lugano; 0/0 heißt „Feld leer" |
-| Webseite | beginnt mit http und nennt einen Rechner | festivalplaner nannte als offizielle Seite nur „https://" |
+| Koordinate | eine echte Zahl auf der Erde, nicht bei null Grad null | Buenos Aires für Lugano; 0/0 heißt „Feld leer" |
+| Webseite | beginnt mit http und nennt einen Rechner; ohne Klickkennungen, statt einer Umleitung ihr Ziel | festivalplaner nannte als offizielle Seite nur „https://"; acht Links trugen die `fbclid` eines Fremden |
 
 **Was die Prüfung ans Licht brachte:** `Besucher:[^0-9]*([\d.]+)` sprang über
 ganze Absätze hinweg und holte die nächste Ziffer irgendwo auf der Seite. Auf
@@ -2131,15 +2264,26 @@ Ausfall wird morgen erneut gefragt.
   sie weltweit — und dann kann „Newark" in New Jersey statt in England landen.
   Das Ortsverzeichnis fängt den Normalfall vorher ab; offen bleiben rund 850
   Orte je Lauf.
+- Gibt es einen Ort im selben Land mehrmals und nennt die Quelle weder
+  Postleitzahl noch Koordinate, steht das Festival im größten dieses Namens.
+  Und bei 36 kommenden Festivals liegt der Punkt der Quellseite mehr als 40
+  Kilometer neben dem gewählten, ohne dass eine dritte Angabe entscheidet; dort
+  bleibt es beim gewählten.
+- Bei 25 kommenden Festivals nennt die offizielle Adresse ein vergangenes Jahr,
+  und eine bessere ist nicht bekannt. Sie bleibt stehen, weil die Karte sonst gar
+  keine hätte.
 - Ein kompletter Archivlauf (`--since 2006`) erzeugt über 23.000 Abrufe und
   eine Datei, die für die Veröffentlichung zu groß wird. Vergangene Jahrgänge
   filtert die Webseite ohnehin heraus.
 
 ## Quellen und Lizenzen der Fremddaten
 
-Ortskoordinaten von [OpenStreetMap](https://www.openstreetmap.org/copyright)
-(ODbL), Orts- und Postleitzahlenverzeichnis von
-[GeoNames](https://www.geonames.org) (CC BY 4.0), Landesgrenzen von
+Die Koordinaten der Festivals stammen zu gut 60 Prozent aus dem Orts- und
+Postleitzahlenverzeichnis von [GeoNames](https://www.geonames.org) (CC BY 4.0,
+verdichtet und gerundet), zu gut einem Drittel von
+[OpenStreetMap](https://www.openstreetmap.org/copyright) (ODbL) und vereinzelt
+aus den Verzeichnissen selbst. Die Wohnortsuche nutzt GeoNames und fragt
+OpenStreetMap nur, wenn dort nichts passt. Landesgrenzen von
 [Natural Earth](https://www.naturalearthdata.com) (gemeinfrei), Schrift Anton
 (SIL Open Font License 1.1). Festival- und Lineup-Daten stammen von den oben
 genannten Verzeichnissen.

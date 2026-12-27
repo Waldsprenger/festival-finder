@@ -4,10 +4,12 @@ Jeder Fall hier stand einmal falsch in den Daten — die Tests halten fest,
 warum die Regel so aussieht, wie sie aussieht.
 """
 
+import json
+
 import pytest
 
 from festivalfinder.kern.text import (FESTIVAL_ALIAS, Kuerzel, band_key,
-                                      canonical_band, city_key, clean,
+                                      canonical_band, city_key, clean, einzelne,
                                       festival_key, festival_name, fold,
                                       genres_vereinen, plz_und_stadt,
                                       besucherzahl, valid_band)
@@ -82,6 +84,13 @@ class TestEntschluesseln:
     def test_glaettet_umbrueche(self):
         assert clean("  Rock \n  am   Ring ") == "Rock am Ring"
         assert clean(None) == ""
+
+    def test_ein_halbes_emoji_faellt_weg(self):
+        """Kürzt eine Quelle einen Titel mitten im Emoji, steht im Datenblatt
+        „\\ud83c". Damit ließ sich der ganze Bestand nicht mehr schreiben."""
+        name = clean(json.loads('"Rock am See \\ud83c"'))
+        assert name == "Rock am See"
+        assert clean(json.loads('"Rock \\ud83c\\udfb8"')) == "Rock 🎸"
 
     @pytest.mark.parametrize("roh,erwartet", [
         ("Nata\x9aa Grujović", "Nataša Grujović"),
@@ -184,6 +193,24 @@ class TestValidBand:
         assert not valid_band(kein_name)
 
 
+class TestEinzelne:
+    """Wer bei „A b2b B" auftritt, soll auch allein zu finden sein."""
+
+    @pytest.mark.parametrize("auftritt,namen", [
+        ("Cloudy b2b Ki/Ki", ["Cloudy", "Ki/Ki"]),
+        ("Anfisa Letyago B2B Héctor Oaks", ["Anfisa Letyago", "Héctor Oaks"]),
+        ("Alarico b2b Chlär b2b Yanamaste", ["Alarico", "Chlär", "Yanamaste"]),
+        ("Chapter V b3b Infliciton b3b Repeller", ["Chapter V", "Infliciton", "Repeller"]),
+    ])
+    def test_ein_gemeinsamer_auftritt(self, auftritt, namen):
+        assert einzelne(auftritt) == namen
+
+    @pytest.mark.parametrize("band", ["Abor & Tynna", "D-Sturb vs. Mish", "Eraserhead x Xiu Xiu",
+                                      "Rödelheimer Trompetenduo BBB", "B2B"])
+    def test_eine_band_bleibt_eine_band(self, band):
+        assert einzelne(band) == []
+
+
 class TestCanonicalBand:
     def test_haeufigste_schreibweise_gewinnt(self):
         assert canonical_band(["Powerwolf", "POWERWOLF", "Powerwolf"]) == "Powerwolf"
@@ -210,6 +237,25 @@ class TestPlzUndStadt:
     def test_postleitzahl_vor_dem_ortsnamen(self):
         assert plz_und_stadt("104 45 Athen", "") == ("Athen", "10445")
         assert plz_und_stadt("170 00 Prague", "") == ("Prague", "17000")
+
+    @pytest.mark.parametrize("roh,ort,plz", [
+        ("NL5991 Baarlo", "Baarlo", "5991"),         # ohne Strich nach dem Kürzel
+        ("NL-5991 Baarlo", "Baarlo", "5991"),
+        ("CA-92201 Indio", "Indio", "92201"),
+        ("BN2 Brighton", "Brighton", "BN2"),         # hier gehören sie zum Code
+        ("M17 1AB Manchester", "Manchester", "M171AB"),
+        ("1012 AB Amsterdam", "Amsterdam", "1012AB"),
+        ("Les 2 Alpes", "Les 2 Alpes", ""),
+    ])
+    def test_laenderkuerzel_vor_der_postleitzahl(self, roh, ort, plz):
+        assert plz_und_stadt(roh, "") == (ort, plz)
+
+    def test_ein_eszett_zwischen_ziffern_ist_eine_null(self):
+        """Die beiden liegen auf der Tastatur nebeneinander."""
+        assert plz_und_stadt("49ß74 Osnabrück", "") == ("Osnabrück", "49074")
+        assert plz_und_stadt("668ß0 Nalbach", "") == ("Nalbach", "66800")
+        assert plz_und_stadt("Osnabrück", "49ß74") == ("Osnabrück", "49074")
+        assert plz_und_stadt("Straßburg", "") == ("Straßburg", "")
 
     def test_vorhandene_postleitzahl_gewinnt(self):
         assert plz_und_stadt("55116 Mainz", "55118") == ("Mainz", "55118")

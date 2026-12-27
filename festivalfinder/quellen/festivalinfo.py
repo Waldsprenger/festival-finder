@@ -22,7 +22,7 @@ from datetime import date
 
 from ..kern import zeit
 from ..kern.fund import Fund, fund
-from ..kern.geld import betrag
+from ..kern.geld import KURSE, betrag
 from ..kern.text import feld
 from ..netz import Abrufer, erstes_objekt, json_ld_events
 from .basis import Quelle, acts_aus_datenblatt, ohne_jahr
@@ -51,7 +51,8 @@ def ab_preis(angebote) -> str:
             preise.append((wert, feld(a.get("priceCurrency")) or "EUR"))
     if not preise:
         return ""
-    wert, waehrung = min(preise)
+    # Verglichen in Euro: 24 Pfund kosten mehr als 25 Euro
+    wert, waehrung = min(preise, key=lambda p: p[0] * KURSE.get(p[1], 1))
     return f"ab {waehrung} " + f"{wert:.2f}".replace(".", ",")
 
 

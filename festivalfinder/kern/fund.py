@@ -10,7 +10,7 @@ Quellen gilt — und nirgends sonst.
 import re
 from dataclasses import dataclass, field
 from datetime import date
-from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
+from urllib.parse import parse_qsl, unquote, urlsplit, urlunsplit
 
 from . import geld, orte, text
 
@@ -121,22 +121,39 @@ def _heil(t):
     return t
 
 
+#: Woran Werbenetze und soziale Netze einen Klick wiedererkennen. Die Seite öffnet
+#: sich auch ohne; wer dem Link folgt, reichte sonst die Kennung eines Fremden weiter.
+_KLICKKENNUNG = re.compile(
+    r"(?:utm|gad|mc)_.*|(?:fb|g|d|y|tt|tw)clid|msclkid|[gw]braid|igsh(?:id)?|"
+    r"mibextid|msockid|psln|srsltid|_ga|_gl", re.I)
+#: Worin eine Umleitung ihr Ziel nennt: Partnernetze, Facebook, Google
+_ZIEL = {"u", "url", "ued", "murl", "q", "wgtarget", "destination", "redirect"}
+
+
 def adresse(wert: str) -> str:
     """Eine Adresse, die mit http beginnt und einen Rechner nennt — ohne
-    Werbeparameter.
+    Werbeparameter und ohne Umweg.
 
     Acht Karten trugen einen Verweis auf „None", weil ein Datenblattfeld null
     hieß. Und wannafest hängt an 1.054 Adressen „?utm_source=wannafest" an.
-    festivalplaner nennt als offizielle Seite mitunter nur „https://".
+    festivalplaner nennt als offizielle Seite mitunter nur „https://". Der
+    Verweis der Griztronics führte über das Partnernetz von Ticketmaster
+    („ticketmaster.evyy.net/…?u=https%3A%2F%2Fwww.ticketmaster.com…").
     """
     wert = (wert or "").strip()
     if not wert.lower().startswith("http"):
         return ""
-    teile = urlsplit(wert)
+    try:
+        teile = urlsplit(wert)
+    except ValueError:                   # „https://[…" ist kein Rechner
+        return ""
     if "." not in (teile.hostname or ""):
         return ""
-    if "utm_" not in teile.query:
-        return wert
-    rest = [(k, v) for k, v in parse_qsl(teile.query, keep_blank_values=True)
-            if not k.lower().startswith("utm_")]
-    return urlunsplit(teile._replace(query=urlencode(rest)))
+    for name, ziel in parse_qsl(teile.query):
+        if name.lower() in _ZIEL and (direkt := adresse(ziel)):
+            return direkt
+    # Den Rest Zeichen für Zeichen stehen lassen, auch „?tickets" ohne Wert
+    rest = [p for p in teile.query.split("&")
+            if not _KLICKKENNUNG.fullmatch(unquote(p.partition("=")[0]))]
+    return wert if "&".join(rest) == teile.query else urlunsplit(
+        teile._replace(query="&".join(rest)))

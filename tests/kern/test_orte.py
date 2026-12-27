@@ -8,7 +8,7 @@ import pytest
 
 from festivalfinder.kern.orte import (FEINRAHMEN, ISO_CODES, ist_land, land_code,
                                       punkt_plausibel, punkt_passt_zum_land,
-                                      zahl_oder_nichts)
+                                      entfernung, zahl_oder_nichts)
 
 
 class TestLandCode:
@@ -52,6 +52,9 @@ class TestPunktPlausibel:
         (91, 13.4, False),
         (52.5, 181, False),
         (None, 13.4, False),
+        (float("nan"), 13.4, False),    # weder größer noch kleiner als 90
+        (52.5, float("nan"), False),
+        (float("inf"), 13.4, False),
     ])
     def test_ein_punkt_auf_der_erde(self, lat, lon, gut):
         assert punkt_plausibel(lat, lon) is gut
@@ -80,6 +83,18 @@ class TestZahlOderNichts:
         assert zahl_oder_nichts(47.47) == 47.47
         assert zahl_oder_nichts(None) is None
         assert zahl_oder_nichts("keine") is None
+
+    @pytest.mark.parametrize("roh", ["NaN", "Infinity", "-inf", float("nan"), 10 ** 400])
+    def test_nur_endliche_zahlen(self, roh):
+        """`json` schreibt sonst NaN in die data.js, und der Browser liest die
+        ganze Datei nicht mehr."""
+        assert zahl_oder_nichts(roh) is None
+
+
+def test_entfernung_in_kilometern():
+    hamburg, berlin = (53.5511, 9.9937), (52.52, 13.405)
+    assert round(entfernung(*hamburg, *berlin)) == 255
+    assert entfernung(*berlin, *berlin) == 0
 
 
 def test_der_feine_kartenausschnitt_ist_ein_rechteck():

@@ -244,7 +244,7 @@ class TestSpurenTilgen:
         for p in ("ab EUR 35,80", "ab USD 1234,50", "ab None 5,00", "ab 9,90",
                   "ca. 120 €", "ca. 99.5 €", "Eintritt frei"):
             assert gedaechtnis.IHR_PREIS.match(p), p
-        for p in ("ab 12,90 Eur", "VVK ab 35,30 € - Tickets kaufen", "VVK 25 € | AK 30 €",
+        for p in ("ab 59 Eur", "VVK ab 35,30 € - Tickets kaufen", "VVK 25 € | AK 30 €",
                   "ab EUR 35", "ab NOK 1.190,00", "Eintritt frei (Spende)", "Pop Punk"):
             assert not gedaechtnis.IHR_PREIS.match(p), p
 
