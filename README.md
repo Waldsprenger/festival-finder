@@ -2377,6 +2377,14 @@ verschieben und die Preisbeobachtung mit Marktschwankungen füllen. 159
 Festivals bekämen dafür überhaupt erst einen Preis — gut ein Prozent. Der Preis
 dafür ist zu hoch, also bleibt es bei „kein Preis".
 
+**festivalfinder.eu nennt nur eine Preisklasse je Tag**, von „Free" bis „above
+50 euro", und die übernimmt der Leser nicht. Von 2.103 gespeicherten Seiten
+tragen 1.922 eine, 741 davon „Free". Das ist die erste Auswahl der Reihe, und ob
+sie jemand gewählt hat oder nur stehen ließ, verrät die Seite nicht. Vergleichen
+lässt sich die Angabe kaum: Nur 22 der Festivals haben aus einer anderen Quelle
+einen Preis. „Eintritt frei" wäre bei Hunderten Festivals eine Behauptung ohne
+Beleg, und eine Klasse je Tag ist kein Einstiegspreis.
+
 **Die offiziellen Festivalseiten helfen nicht weiter.** Eine Stichprobe über
 180 Festivals: Neun von zehn Veranstalterseiten bieten nichts Maschinenlesbares
 an, und wo ein Datenblatt steht, widersprach es kein einziges Mal. Die
