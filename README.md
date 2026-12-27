@@ -165,23 +165,27 @@ Doppelklick öffnen.
 
 ## Die Quellen
 
-| Quelle | Weg zu den Adressen | Seiten | Einträge |
-|---|---|---:|---:|
-| festivism.com | Sitemap; ein Nachschlagewerk ohne Termine | 5.206 | 4.847 |
-| festivalsunited.com | Sitemap je Jahrgang **und** alle Länderseiten | 3.235 | 2.755 |
-| festivalabroad.com | Sitemap; Titel, wo das Datenblatt fehlt | 3.261 | 3.223 |
-| festivalplaner.de | Sitemap, ohne vergangene Ausgaben und Testeinträge; seit Dezember 2026 | 2.667 | – |
-| wannafest.com | `sitemaps/festivals-1.xml` | 2.113 | 1.072 |
-| festivalfinder.eu | Trefferliste der European Festivals Association, geblättert | 2.072 | 413 |
-| festivalticker.de | alle Listenseiten: Jahres-, Monats-, Länder- und Statusarchive; angehalten seit dem 24. Dezember 2026 | 1.971 | 1.966 |
-| festival-alarm.com | Jahresseiten **und** die Regionsseiten je Land | 935 | 930 |
-| festivalhopper.de | `sitemap-festivals.xml`, Jahrgang steht in der Adresse | 746 | 705 |
-| festileaks.com | die Liste der Agenda, 20 Festivals je Seite; seit Dezember 2026 | 21 | 409 |
-| festivalflyer.com | die Startseite, mehr ist nicht erreichbar; ruht seit Oktober 2026 | 12 | 1 |
-| festivalinfo.nl | 13 Monatsseiten, je Festival ein Datenblatt; ruht bis zur Zustimmung | 13 | – |
-| technoairlines.com | Festivalkarten der Sitemap, Jahrgang steht in der Adresse; ruht bis zur Zustimmung | 892 | – |
-| touslesfestivals.com | die Agenda Seite für Seite, je Festival ein Datenblatt; ruht bis zur Zustimmung | rund 120 | – |
-| thatfestivalsite.com | Sitemap ohne brauchbares Änderungsdatum, nur alle vier Wochen; ruht bis zur Zustimmung | 1.699 | – |
+| Quelle | Weg zu den Adressen | Seiten (2026) |
+|---|---|---:|
+| festivism.com | Sitemap; ein Nachschlagewerk ohne Termine | 5.206 |
+| festivalsunited.com | Sitemap je Jahrgang **und** alle Länderseiten | 3.235 |
+| festivalabroad.com | Sitemap; Titel, wo das Datenblatt fehlt | 3.261 |
+| festivalplaner.de | Sitemap, ohne vergangene Ausgaben und Testeinträge; seit Dezember 2026 | 2.667 |
+| wannafest.com | `sitemaps/festivals-1.xml` | 2.113 |
+| festivalfinder.eu | Trefferliste der European Festivals Association, geblättert | 2.072 |
+| festivalticker.de | alle Listenseiten: Jahres-, Monats-, Länder- und Statusarchive; angehalten seit dem 24. Dezember 2026 | 1.971 |
+| festival-alarm.com | Jahresseiten **und** die Regionsseiten je Land | 935 |
+| festivalhopper.de | `sitemap-festivals.xml`, Jahrgang steht in der Adresse | 746 |
+| festileaks.com | die Liste der Agenda, 20 Festivals je Seite; seit Dezember 2026 | 21 |
+| festivalflyer.com | die Startseite, mehr ist nicht erreichbar; ruht seit Oktober 2026 | 12 |
+| festivalinfo.nl | 13 Monatsseiten, je Festival ein Datenblatt; ruht bis zur Zustimmung | 13 |
+| technoairlines.com | Festivalkarten der Sitemap, Jahrgang steht in der Adresse; ruht bis zur Zustimmung | 892 |
+| touslesfestivals.com | die Agenda Seite für Seite, je Festival ein Datenblatt; ruht bis zur Zustimmung | rund 120 |
+| thatfestivalsite.com | Sitemap ohne brauchbares Änderungsdatum, nur alle vier Wochen; ruht bis zur Zustimmung | 1.699 |
+
+Wie viele Festivals jede Quelle zuletzt beigetragen hat, steht hier nicht, denn das
+ändert sich mit jedem Lauf. Es steht im veröffentlichten Laufbericht
+`/daten/lauf.json` unter `quellen`.
 
 Die zweiten Wege sind nachgemessen, nicht geraten: Über die Länderseiten von
 festivalsunited sind 30 Detailseiten erreichbar, die in der Sitemap fehlen —
@@ -1000,7 +1004,7 @@ wenn sich das Verzeichnis wirklich ändert. Die Seite zeichnet die Liste, bevor
 `geo.js` da ist, und holt sie im Leerlauf nach — Karte und Wohnortsuche warten
 darauf, die Liste nicht.
 
-Der Code liegt in zwölf Teilen: `karte.js` zeichnet die Landkarte und kennt vom
+Der Code liegt in mehreren Teilen: `karte.js` zeichnet die Landkarte und kennt vom
 Rest nur vier Handgriffe (`start`, `zeichnen`, `setzePins`, `zentrieren`), die
 übrigen teilen sich `FF` als einzigen Namensraum. Deutsche Texte stehen ausschließlich in
 `i18n.js` — auch die Hilfetexte hinter den Fragezeichen, die früher zusätzlich
@@ -1708,7 +1712,7 @@ Probeseite noch einen Tag liegen bleibt.
 ## Wenn eine Quelle sich ändert
 
 Ändert eine Seite ihren Aufbau, liefert ihr Leser stillschweigend weniger — in
-der Gesamtliste fällt das kaum auf, weil sieben andere weiter füllen. Der Lauf
+der Gesamtliste fällt das kaum auf, weil die anderen weiter füllen. Der Lauf
 vergleicht deshalb jede Quelle mit dem letzten Mal (`data/quellen_stand.json`)
 und meldet, wenn eine um mehr als ein Fünftel einbricht. Ebenso gemeldet wird,
 wie viele Detailseiten ein Leser gar nicht verarbeiten konnte: Ein einzelner
@@ -1729,9 +1733,9 @@ Was die Prüfung findet, steht am Ende des Laufs im Protokoll.
 
 ### Die Prüfstelle für alle Quellen
 
-Jeder Fund geht durch `datensatz()` — und damit durch dieselbe Plausibilitäts-
-prüfung. Das ist Absicht: Was jeder Leser einzeln beachten müsste, beachtet
-keiner zuverlässig.
+Jeder Fund geht durch `fund()` in [kern/fund.py](festivalfinder/kern/fund.py) —
+und damit durch dieselbe Plausibilitätsprüfung. Das ist Absicht: Was jeder Leser
+einzeln beachten müsste, beachtet keiner zuverlässig.
 
 | Feld | Regel | Anlass |
 |---|---|---|
