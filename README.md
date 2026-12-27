@@ -737,7 +737,8 @@ Stage"; das fällt weg. Bei „19 Uhr Friffer Galore" und „Kinderband uvm" geh
 nur der Zusatz, die Band bleibt. Englische Wochentage bleiben auch: Wednesday
 und Thursday sind Bands. Und das weiche Trennzeichen, eine unsichtbare Marke
 für den Zeilenumbruch, verschwindet ersatzlos. Mit ihm im Namen stand das
-Bundesjugendorchester zwar im Lineup, aber keine Suche fand es.
+Bundesjugendorchester zwar im Lineup, aber keine Suche fand es. Dasselbe gilt
+für das „¡" mitten im Wort, als das es bei festivalticker ankommt („Bern¡stein").
 
 **Kürzel** stehen in [data/band_aliase.json](data/band_aliase.json) (TBS → The
 Butcher Sisters, ADTR → A Day to Remember …) und wirken an zwei Stellen: Beim

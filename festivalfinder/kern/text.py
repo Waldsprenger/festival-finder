@@ -28,7 +28,9 @@ UNSICHTBAR = re.compile("[\xa0​-‏  ‪-‮﻿]")
 #: Das weiche Trennzeichen sagt nur, wo ein Wort umbrechen darf. Es fällt
 #: ersatzlos weg: Mit einem Leerzeichen an seiner Stelle hieß das
 #: „Bundesjugendorchester" für die Suche „Bun des jugend or ches ter".
-WEICHER_TRENNER = "\xad"
+#: Bei festivalticker kommt es auch als umgedrehtes Ausrufezeichen an
+#: („Bern¡stein"). Mitten im Wort hat das nichts verloren.
+WEICHER_TRENNER = re.compile(r"\xad|(?<=\w)¡(?=\w)")
 
 #: Steuerzeichen, die in keinem Text vorkommen — wohl aber, wenn eine Seite in
 #: Windows-1252 als ISO-8859-1 gelesen wurde: „Nata\x9aa" statt „Nataša".
@@ -55,7 +57,7 @@ def clean(text: str | None) -> str:
     """
     if not text:
         return ""
-    text = _STEUERZEICHEN.sub(_windows_1252, unescape(text)).replace(WEICHER_TRENNER, "")
+    text = WEICHER_TRENNER.sub("", _STEUERZEICHEN.sub(_windows_1252, unescape(text)))
     return _LEERRAUM.sub(" ", UNSICHTBAR.sub(" ", text)).strip()
 
 
