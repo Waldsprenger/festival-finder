@@ -1,102 +1,339 @@
 {
+ "festileaks_liste.html.gz": {
+  "quelle": "festileaks",
+  "url": "https://festileaks.com/wp-content/themes/festileaks/inc/agenda-ajax/search_results.php",
+  "liste": true
+ },
  "festivalabroad_1.html.gz": {
-  "festival": "Jazztage Dresden",
   "quelle": "festivalabroad",
-  "url": "https://www.festivalabroad.com/festivals/jazztage-dresden"
+  "url": "https://www.festivalabroad.com/festivals/jazztage-dresden",
+  "erwartet": {
+   "name": "Jazztage Dresden",
+   "von": "2026-01-16",
+   "bis": "2026-10-17",
+   "stadt": "Dresden",
+   "land": "DE",
+   "preis": null,
+   "acts": 0,
+   "band": null,
+   "besucher": 18000,
+   "abgesagt": false
+  }
  },
  "festivalabroad_2.html.gz": {
-  "festival": "Cinetrip Sparty",
   "quelle": "festivalabroad",
-  "url": "https://www.festivalabroad.com/festivals/cinetrip-sparty"
+  "url": "https://www.festivalabroad.com/festivals/cinetrip-sparty",
+  "hinweis": "Als Ort nennt die Seite eine Straße. Dass es Budapest ist, steht nicht darin.",
+  "erwartet": {
+   "name": "Cinetrip Sparty",
+   "von": "2026-01-31",
+   "bis": "2026-12-30",
+   "stadt": "Allatkerti krt. -",
+   "land": "HU",
+   "preis": null,
+   "acts": 0,
+   "band": null,
+   "besucher": 3000,
+   "abgesagt": false
+  }
  },
  "festivalalarm_1.html.gz": {
-  "festival": "Reggae Jam",
   "quelle": "festivalalarm",
-  "url": "https://www.festival-alarm.com/Festivals-2026/Reggae-Jam-Freitag-24.-Juli-2026-Bersenbrueck"
+  "url": "https://www.festival-alarm.com/Festivals-2026/Reggae-Jam-Freitag-24.-Juli-2026-Bersenbrueck",
+  "erwartet": {
+   "name": "Reggae Jam",
+   "von": "2026-07-24",
+   "bis": "2026-07-26",
+   "stadt": "Bersenbrück",
+   "land": "DE",
+   "preis": 109,
+   "acts": 0,
+   "band": null,
+   "besucher": 15000,
+   "abgesagt": false
+  }
  },
  "festivalalarm_2.html.gz": {
-  "festival": "Rockharz Open Air",
   "quelle": "festivalalarm",
-  "url": "https://www.festival-alarm.com/Festivals-2026/Rockharz-Festival-Mittwoch-01.-Juli-2026-Ballenstedt"
+  "url": "https://www.festival-alarm.com/Festivals-2026/Rockharz-Festival-Mittwoch-01.-Juli-2026-Ballenstedt",
+  "erwartet": {
+   "name": "Rockharz Festival",
+   "von": "2026-07-01",
+   "bis": "2026-07-04",
+   "stadt": "Ballenstedt",
+   "land": "DE",
+   "preis": null,
+   "acts": 0,
+   "band": null,
+   "besucher": 17000,
+   "abgesagt": false
+  }
  },
  "festivalfinder_1.html.gz": {
-  "festival": "United Islands",
   "quelle": "festivalfinder",
-  "url": "https://www.festivalfinder.eu/find-festival-organisations/united-islands-2026"
+  "url": "https://www.festivalfinder.eu/find-festival-organisations/united-islands-2026",
+  "erwartet": {
+   "name": "United Islands",
+   "von": "2026-04-30",
+   "bis": "2026-05-02",
+   "stadt": "Praha",
+   "land": "CZ",
+   "preis": null,
+   "acts": 0,
+   "band": null,
+   "besucher": null,
+   "abgesagt": false
+  }
  },
  "festivalfinder_2.html.gz": {
-  "festival": "Sommerwerft - Theaterfestival am Fluss",
   "quelle": "festivalfinder",
-  "url": "https://www.festivalfinder.eu/find-festival-organisations/sommerwerft-internationales-theater-festival-am-fluss"
+  "url": "https://www.festivalfinder.eu/find-festival-organisations/sommerwerft-internationales-theater-festival-am-fluss",
+  "erwartet": {
+   "name": "Sommerwerft Internationales Theater Festival am Fluss",
+   "von": "2026-07-24",
+   "bis": "2026-08-09",
+   "stadt": "Frankfurt am Main",
+   "land": "DE",
+   "preis": null,
+   "acts": 0,
+   "band": null,
+   "besucher": null,
+   "abgesagt": false
+  }
  },
  "festivalflyer_1.html.gz": {
-  "festival": "ArcTanGent Festival",
   "quelle": "festivalflyer",
-  "url": "https://festivalflyer.com/events/arctangent-2026/"
+  "url": "https://festivalflyer.com/events/samplefield-2026/",
+  "erfunden": true,
+  "erwartet": {
+   "name": "Samplefield",
+   "von": "2026-08-19",
+   "bis": "2026-08-22",
+   "stadt": "Nowhere Green",
+   "land": "GB",
+   "preis": null,
+   "acts": 12,
+   "band": "KÖRPUS",
+   "besucher": null,
+   "abgesagt": false
+  }
  },
  "festivalhopper_1.html.gz": {
-  "festival": "Rock Am Ring",
   "quelle": "festivalhopper",
-  "url": "https://www.festivalhopper.de/festival/rock-am-ring-2026"
+  "url": "https://www.festivalhopper.de/festival/rock-am-ring-2026",
+  "hinweis": "„Nüburgring“ steht so auf der Seite.",
+  "erwartet": {
+   "name": "Rock am Ring",
+   "von": "2026-06-05",
+   "bis": "2026-06-07",
+   "stadt": "Nüburgring",
+   "land": "DE",
+   "preis": 179,
+   "acts": 73,
+   "band": "The Offspring",
+   "besucher": 100000,
+   "abgesagt": false
+  }
  },
  "festivalhopper_2.html.gz": {
-  "festival": "Summer Breeze Open Air",
   "quelle": "festivalhopper",
-  "url": "https://www.festivalhopper.de/festival/summer-breeze-2026"
+  "url": "https://www.festivalhopper.de/festival/summer-breeze-2026",
+  "erwartet": {
+   "name": "Summer Breeze",
+   "von": "2026-08-12",
+   "bis": "2026-08-15",
+   "stadt": "Dinkelsbühl",
+   "land": "DE",
+   "preis": 249,
+   "acts": 92,
+   "band": "Eivør",
+   "besucher": 32000,
+   "abgesagt": false
+  }
+ },
+ "festivalinfo_monat.html.gz": {
+  "quelle": "festivalinfo",
+  "url": "https://www.festivalinfo.nl/festivals/?type_select=maand&maand=12&jaar=2026",
+  "erfunden": true,
+  "liste": true
  },
  "festivalplaner_1.html.gz": {
-  "festival": "Hurricane",
   "quelle": "festivalplaner",
-  "url": "https://www.festivalplaner.de/festivals/hurricane"
+  "url": "https://www.festivalplaner.de/festivals/hurricane",
+  "erwartet": {
+   "name": "Hurricane",
+   "von": "2027-06-18",
+   "bis": "2027-06-20",
+   "stadt": "Scheeßel",
+   "land": "DE",
+   "preis": 199,
+   "acts": 44,
+   "band": "Dexter & The Moonrocks",
+   "besucher": 78001,
+   "abgesagt": false
+  }
  },
  "festivalplaner_2.html.gz": {
-  "festival": "Roskilde",
   "quelle": "festivalplaner",
-  "url": "https://www.festivalplaner.de/festivals/roskilde"
+  "url": "https://www.festivalplaner.de/festivals/roskilde",
+  "erwartet": {
+   "name": "Roskilde",
+   "von": "2027-06-26",
+   "bis": "2027-07-03",
+   "stadt": "Roskilde",
+   "land": "DK",
+   "preis": 348,
+   "acts": 48,
+   "band": "Untitled (Halo)",
+   "besucher": 100000,
+   "abgesagt": false
+  }
  },
  "festivalsunited_1.html.gz": {
-  "festival": "Reeperbahn Festival",
   "quelle": "festivalsunited",
-  "url": "https://www.festivalsunited.com/festivals/reeperbahn-festival"
+  "url": "https://www.festivalsunited.com/festivals/reeperbahn-festival",
+  "erwartet": {
+   "name": "Reeperbahn Festival",
+   "von": "2026-09-16",
+   "bis": "2026-09-19",
+   "stadt": "Hamburg",
+   "land": "DE",
+   "preis": 135,
+   "acts": 284,
+   "band": "Die Störung",
+   "besucher": 40000,
+   "abgesagt": false
+  }
  },
  "festivalsunited_2.html.gz": {
-  "festival": "Rock am Ring",
   "quelle": "festivalsunited",
-  "url": "https://www.festivalsunited.com/festivals/rock-am-ring"
+  "url": "https://www.festivalsunited.com/festivals/rock-am-ring",
+  "erwartet": {
+   "name": "Rock am Ring",
+   "von": "2027-06-04",
+   "bis": "2027-06-06",
+   "stadt": "Nürburg",
+   "land": "DE",
+   "preis": 252,
+   "acts": 1,
+   "band": "Blink-182",
+   "besucher": 80000,
+   "abgesagt": false
+  }
  },
  "festivism_1.html.gz": {
-  "festival": "Internationales Dixieland Festival Dresden",
   "quelle": "festivism",
-  "url": "https://www.festivism.com/festivals/internationales-dixieland-festival-dresden-de"
+  "url": "https://www.festivism.com/festivals/internationales-dixieland-festival-dresden-de",
+  "erwartet": {
+   "name": "Internationales Dixieland Festival Dresden",
+   "von": null,
+   "bis": null,
+   "stadt": "Dresden",
+   "land": "DE",
+   "preis": null,
+   "acts": 0,
+   "band": null,
+   "besucher": null,
+   "abgesagt": false
+  }
  },
  "festivism_2.html.gz": {
-  "festival": "Klavier-Festival Ruhr",
   "quelle": "festivism",
-  "url": "https://www.festivism.com/festivals/klavier-festival-ruhr-de"
+  "url": "https://www.festivism.com/festivals/klavier-festival-ruhr-de",
+  "erwartet": {
+   "name": "Klavier-Festival Ruhr",
+   "von": null,
+   "bis": null,
+   "stadt": "Ruhr Area",
+   "land": "DE",
+   "preis": null,
+   "acts": 0,
+   "band": null,
+   "besucher": null,
+   "abgesagt": false
+  }
  },
  "technoairlines_1.html.gz": {
-  "festival": "Electric Island",
   "quelle": "technoairlines",
-  "url": "https://www.technoairlines.com/festival/electric-island-toronto-on-canada-2027"
+  "url": "https://www.technoairlines.com/festival/sample-island-nowhereville-on-canada-2027",
+  "erfunden": true,
+  "erwartet": {
+   "name": "Sample Island",
+   "von": "2027-08-06",
+   "bis": "2027-08-07",
+   "stadt": "Nowhereville",
+   "land": "CA",
+   "preis": null,
+   "acts": 0,
+   "band": null,
+   "besucher": null,
+   "abgesagt": false
+  }
  },
  "thatfestivalsite_1.html.gz": {
-  "festival": "Clockenflap",
   "quelle": "thatfestivalsite",
-  "url": "https://www.thatfestivalsite.com/festival/Clockenflap"
+  "url": "https://www.thatfestivalsite.com/festival/Mockaroo%20Bay",
+  "erfunden": true,
+  "erwartet": {
+   "name": "Mockaroo Bay",
+   "von": "2026-12-04",
+   "bis": "2026-12-06",
+   "stadt": "Nowhere Bay",
+   "land": "AU",
+   "preis": null,
+   "acts": 0,
+   "band": null,
+   "besucher": null,
+   "abgesagt": false
+  }
  },
  "touslesfestivals_1.html.gz": {
-  "festival": "Festival Panoramas",
   "quelle": "touslesfestivals",
-  "url": "https://www.touslesfestivals.com/festival-panoramas"
+  "url": "https://www.touslesfestivals.com/festival-exemple",
+  "erfunden": true,
+  "erwartet": {
+   "name": "Festival Exemple",
+   "von": "2027-04-14",
+   "bis": "2027-04-17",
+   "stadt": "Nullepart-sur-Mer",
+   "land": "FR",
+   "preis": null,
+   "acts": 4,
+   "band": "Dj Personne",
+   "besucher": null,
+   "abgesagt": false
+  }
  },
  "wannafest_1.html.gz": {
-  "festival": "Wacken Open Air",
   "quelle": "wannafest",
-  "url": "https://wannafest.com/festivals/wacken-open-air"
+  "url": "https://wannafest.com/festivals/wacken-open-air",
+  "hinweis": "Ohne „bis“: Die Seite nennt sichtbar nur einen Tag ab 13 Uhr, im Datenblatt endet er nach Mitternacht. Wie der Leser das zählt, steht in test_eigenheiten.py.",
+  "erwartet": {
+   "name": "Wacken Open Air",
+   "von": "2026-08-01",
+   "stadt": "Wacken",
+   "land": "DE",
+   "preis": null,
+   "acts": 0,
+   "band": null,
+   "besucher": null,
+   "abgesagt": false
+  }
  },
  "wannafest_2.html.gz": {
-  "festival": "Down The Rabbit Hole",
   "quelle": "wannafest",
-  "url": "https://wannafest.com/festivals/down-the-rabbit-hole"
+  "url": "https://wannafest.com/festivals/down-the-rabbit-hole",
+  "hinweis": "Ohne „bis“: Die Seite nennt sichtbar nur einen Tag ab 13 Uhr, im Datenblatt endet er nach Mitternacht. Wie der Leser das zählt, steht in test_eigenheiten.py.",
+  "erwartet": {
+   "name": "Down The Rabbit Hole",
+   "von": "2026-07-05",
+   "stadt": "Ewijk",
+   "land": "NL",
+   "preis": null,
+   "acts": 0,
+   "band": null,
+   "besucher": null,
+   "abgesagt": false
+  }
  }
 }

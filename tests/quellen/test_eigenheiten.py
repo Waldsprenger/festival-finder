@@ -11,8 +11,9 @@ festivalplaner kam im Dezember 2026 dazu, mit vergangenen Ausgaben unter
 eigener Adresse, leeren Doppeln und Adressen mit zwei Schemata. Die stehen hier,
 bevor sie in den Daten stehen. Wer zugleich dazukam, aber ruht, bis sein
 Betreiber zustimmt, liest hier trotzdem schon: festivalinfo, technoairlines,
-touslesfestivals und thatfestivalsite. festileaks folgte an Weihnachten: eine
-Liste auf Niederländisch, Seite für Seite.
+touslesfestivals und thatfestivalsite, an Seiten mit erfundenen Festivals
+(test_korpus.py). festileaks folgte an Weihnachten: eine Liste auf
+Niederländisch, Seite für Seite.
 """
 
 import json
@@ -31,7 +32,7 @@ from festivalfinder.quellen.thatfestivalsite import acts as tfs_acts
 from festivalfinder.quellen.thatfestivalsite import seitendaten, tag
 from festivalfinder.quellen.wannafest import land_und_ort
 
-from ..conftest import StillerAbrufer, seite
+from ..conftest import KAPUTT, StillerAbrufer, seite
 
 LESER = {q.name: q for q in alle()}
 
@@ -227,15 +228,21 @@ class TestFestivalinfo:
 
     def test_die_monatsansicht(self):
         funde = {f.name: f for f in self.lesen(StillerAbrufer(fi_monate()))}
-        assert set(funde) == {"Herrie op de Heuvel", "Haagse Popweek", "Zeitgeist",
-                              "Bloed Eosine"}
-        f = funde["Haagse Popweek"]
+        assert set(funde) == {"Verzonnen Kerstpop", "Voorbeeldweek", "Nacht van Nergens",
+                              "Denkbeeldig Feest"}
+        f = funde["Voorbeeldweek"]
         assert (f.von, f.bis) == (date(2026, 12, 5), date(2026, 12, 13))
-        assert (f.stadt, f.land) == ("Den Haag", "NL")
-        assert f.lineup[:2] == ("Pat Smith", "Benito")
+        assert (f.stadt, f.land) == ("Bedachterdam", "NL")
+        assert f.lineup == ("De Voorbeelden", "Proefballon", "Niemand & Co", "Testbeeld")
         assert f.preis == "", "Angebote ohne Preis sind keine Preisangabe"
-        assert funde["Zeitgeist"].preis.startswith("ab EUR ")
-        assert funde["Bloed Eosine"].land == "BE"
+        assert funde["Nacht van Nergens"].preis == "ab EUR 53,50"
+        assert funde["Denkbeeldig Feest"].land == "BE"
+        assert [f.name for f in funde.values() if f.abgesagt] == ["Denkbeeldig Feest"]
+
+    @pytest.mark.parametrize("fassung", KAPUTT)
+    def test_aus_einer_kaputten_liste_wird_kein_festival(self, fassung):
+        html = KAPUTT[fassung](seite("festivalinfo_monat.html.gz"))
+        assert self.lesen(StillerAbrufer(fi_monate({monatsseite(2026, 12): html}))) == []
 
     def test_jeder_fund_ist_sauber(self):
         """Was die echten Seiten der übrigen Quellen bestehen müssen
@@ -249,7 +256,7 @@ class TestFestivalinfo:
 
     def test_der_festivalname_ist_keine_spielstaette(self):
         funde = {f.name: f for f in self.lesen(StillerAbrufer(fi_monate()))}
-        assert funde["Herrie op de Heuvel"].ort == ""
+        assert funde["Verzonnen Kerstpop"].ort == ""
 
     def test_das_jahr_faellt_aus_dem_namen(self):
         html = fi_datenblatt("Popronde Utrecht 2026")
@@ -365,6 +372,10 @@ class TestFestileaks:
         assert f.url == "https://festileaks.com/festival/rock-im-park/2027/"
         assert (funde["Bergenfest"].stadt, funde["Bergenfest"].land) == ("Bergen", "NO")
         assert funde["Pitfest"].lineup == (), "die Bitte um ein Line-up ist kein Act"
+
+    @pytest.mark.parametrize("fassung", KAPUTT)
+    def test_aus_einer_kaputten_liste_wird_kein_festival(self, fassung):
+        assert self.lesen({fl_seite(1): KAPUTT[fassung](seite("festileaks_liste.html.gz"))}) == []
 
     def test_jeder_fund_ist_sauber(self):
         """Was die echten Seiten der übrigen Quellen bestehen müssen
@@ -551,10 +562,10 @@ class TestTechnoairlines:
 
     def test_das_datenblatt(self, netz):
         f = self.lesen(netz, seite("technoairlines_1.html.gz"))
-        assert f.name == "Electric Island"
+        assert f.name == "Sample Island"
         assert (f.von, f.bis) == (date(2027, 8, 6), date(2027, 8, 7))
-        assert (f.stadt, f.land, f.ort) == ("Toronto", "CA", "Fort York and The Bentway")
-        assert f.webseite == "https://www.electricisland.to/", "nicht der Ticketshop"
+        assert (f.stadt, f.land, f.ort) == ("Nowhereville", "CA", "The Placeholder Grounds")
+        assert f.webseite == "https://sample-island.example.org/", "nicht der Ticketshop"
 
     def test_eine_klammer_ohne_ort_bleibt(self, netz):
         f = self.lesen(netz, ta_seite("Awakenings (Day 1) 2027", "Hilvarenbeek",
@@ -617,13 +628,13 @@ class TestTouslesfestivals:
 
     def test_das_datenblatt(self, netz):
         f = self.lesen(netz, seite("touslesfestivals_1.html.gz"))
-        assert f.name == "Festival Panoramas", "ohne „- 2027“"
+        assert f.name == "Festival Exemple", "ohne „- 2027“"
         assert (f.von, f.bis) == (date(2027, 4, 14), date(2027, 4, 17))
-        assert (f.stadt, f.plz, f.land) == ("Morlaix", "29600", "FR")
-        assert f.ort == "LANGO - Parc des Expositions"
-        assert (f.lat, f.lon) == (48.585578, -3.791518)
-        assert f.webseite == "http://www.festivalpanoramas.com/"
-        assert f.lineup == ("Asna", "Creeds", "Dj Startup", "Dj Travella")
+        assert (f.stadt, f.plz, f.land) == ("Nullepart-sur-Mer", "29999", "FR")
+        assert f.ort == "SPÉCIMEN - Parc des Exemples"
+        assert (f.lat, f.lon) == (48.512345, -3.712345)
+        assert f.webseite == "http://festival-exemple.example.org/"
+        assert f.lineup == ("Faux Texte", "Lorem Ipsum", "Dj Exemple", "Dj Personne")
 
     def test_ein_termin_ueber_jahre_ist_keiner(self, netz):
         """„Le Lavoir Electrique" stand vom 5. Juli 2025 bis zum 5. Juli 2028
@@ -709,10 +720,10 @@ class TestThatfestivalsite:
 
     def test_das_datenblatt(self, netz):
         f = self.lesen(netz, seite("thatfestivalsite_1.html.gz"))
-        assert f.name == "Clockenflap"
+        assert f.name == "Mockaroo Bay"
         assert (f.von, f.bis) == (date(2026, 12, 4), date(2026, 12, 6)), "Sydney, nicht UTC"
-        assert (f.stadt, f.land, f.ort) == ("Hong Kong", "HK", "Central Harbourfront")
-        assert (f.lat, f.lon) == (22.283465724646117, 114.16331641114942)
+        assert (f.stadt, f.land, f.ort) == ("Nowhere Bay", "AU", "Placeholder Wharf")
+        assert (f.lat, f.lon) == (-33.512345, 151.312345)
         assert f.lineup == (), "für 2026 steht erst das Plakat da"
 
     @pytest.mark.parametrize("stempel,tag_", [
@@ -727,8 +738,8 @@ class TestThatfestivalsite:
     def test_das_line_up_ohne_abgesagte(self):
         blatt = seitendaten(seite("thatfestivalsite_1.html.gz"))
         ausgabe_2025 = blatt["festivalYears"][0]["festivalEvents"][0]
-        assert tfs_acts(ausgabe_2025) == ["Akasaki", "Beth Gibbons", "Chilli Beans."], \
-            "ohne Bitter Tea, abgesagt"
+        assert tfs_acts(ausgabe_2025) == ["The Placeholders", "Lorem Ipsum", "Dummy Text."], \
+            "ohne Null Pointer, abgesagt"
 
     def test_ohne_kuenstlerseite_zaehlt_der_name_der_zeile(self):
         ausgabe = {"lineups": [{"status": "Active", "artist": None, "artistName": "Fontaines D.C."},

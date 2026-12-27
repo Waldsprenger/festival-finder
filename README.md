@@ -1640,7 +1640,7 @@ einmal falsch in den Daten:
 | `tests/netz/test_abrufer.py` | Abstand je Rechner; 403, 429 und Netzfehler: was der Lauf daraus macht; Frist, robots.txt |
 | `tests/netz/test_robots.py` | robots.txt nach RFC 9309: Sterne, Dollar, längste Regel, eigene Gruppe |
 | `tests/netz/test_unveraendert.py` | was gleich blieb, bleibt liegen: Stand der Quelle, bedingte Anfrage (304), Frist von vier bis sechs Wochen, Aufräumen |
-| `tests/quellen/test_korpus.py` | die Leser an 20 echten, eingefrorenen Seiten, fünf davon gekürzt |
+| `tests/quellen/test_korpus.py` | die Leser an eingefrorenen Seiten: Termin, Ort, Preis und Acts wie auf der Seite; aus einer kaputten wird kein Festival |
 | `tests/quellen/test_eigenheiten.py` | was einzelne Quellen anders machen als alle anderen |
 | `tests/bund/test_stufen.py` | die acht Stufen, jede mit ihrer Sicherung |
 | `tests/bund/test_bandnamen.py` | Kürzel abschalten, ohne dass es abfärbt |
@@ -1671,15 +1671,39 @@ auffallen, bevor er sich in die veröffentlichten Daten schreibt.
 
 **An echten Seiten statt an Schnipseln.** Handgeschriebene Testschnipsel halten
 fest, was gemeint war — nicht, was die Quellen schicken. Genau dort sassen die
-letzten Fehler. In `tests/seiten/` liegen deshalb je Quelle ein bis zwei echte
-Seiten, eingefroren und gepackt (zusammen 0,3 MB). Die der sechs Quellen vom
-Dezember 2026 sind auf das gekürzt, was ihr Leser braucht; von festivalticker,
-das angehalten ist, liegt keine mehr bei. Jede wird gelesen und das Ergebnis
-gegen dieselben Regeln geprüft, die auch der Lauf anlegt; dazu kommt jede Seite
-noch einmal leer, abgeschnitten, ohne Auszeichnung und als bloßer Satz. Ein
-Leser darf dann nichts finden — abstürzen oder etwas erfinden darf er nicht.
+letzten Fehler. In `tests/seiten/` liegen deshalb von jeder Quelle, die gelesen
+wird, ein bis zwei echte Seiten, eingefroren und gepackt (zusammen 0,3 MB). Die
+von festivalplaner und festileaks sind auf das gekürzt, was ihr Leser braucht.
+
+Geprüft wird dreierlei:
+
+- **Findet der Leser, was da steht?** `verzeichnis.json` nennt zu jeder Seite
+  Termin, Stadt, Land, Preis, Zahl der Acts, einen Bandnamen, Besucherzahl und
+  Absage, von der Seite selbst abgelesen. Verliert oder erfindet ein Leser
+  eines davon, wird der Test rot.
+- **Hält sich das Ergebnis an die Regeln,** die auch der Lauf anlegt?
+- **Was macht der Leser aus einer kaputten Seite?** Jede kommt noch einmal leer,
+  abgeschnitten, ohne Auszeichnung und als bloßer Satz. Ein Leser darf dann
+  nichts finden — abstürzen oder etwas erfinden darf er nicht. Bricht die Seite
+  erst hinter den Angaben ab, darf weniger dastehen, aber nichts anderes.
+
 Die Listen von festivalinfo und festileaks tragen viele Festivals je Seite;
 geprüft werden sie deshalb für sich, in `test_eigenheiten.py`.
+
+**Fünf Probeseiten sind erfunden:** die von festivalinfo, technoairlines,
+touslesfestivals, thatfestivalsite und festivalflyer. Der Aufbau ist der ihrer
+Quelle, die Festivals und Bands darauf gibt es nicht. Diese Quellen ruhen. Vier
+von ihnen verlangen für jede Nutzung eine Zustimmung; dann gehört auch keine
+Kopie ihrer Seiten in ein öffentliches Projekt, und dem Leser genügt der Aufbau.
+Kommt eine Zustimmung, gehört vor dem ersten Lauf eine echte Seite dazu, denn
+von jeder Quelle, die gelesen wird, verlangt der Test eine; die Zustimmung sollte
+das einschließen. Von festivalticker, das angehalten ist, liegt gar keine bei.
+
+**Sagt ein Betreiber ab,** gehören auch seine Probeseiten weg: durch eine
+erfundene ersetzen (in `verzeichnis.json` mit `"erfunden": true`) oder samt
+Eintrag löschen. Der Testlauf erinnert daran, wird davon aber nicht rot. So
+verschwinden die Einträge des Betreibers sofort von der Seite, auch wenn die
+Probeseite noch einen Tag liegen bleibt.
 
 ## Wenn eine Quelle sich ändert
 
