@@ -191,6 +191,23 @@ class TestVergangeneBehalten:
                fest("Anderes Fest", date(2026, 6, 13), hinweis="Ausverkauft")]
         assert [f.hinweis for f in behalten([], alt)[1]] == ["", "Ausverkauft"]
 
+    def test_eine_einzelne_quelle_verlegt_kein_vergangenes_fest(self):
+        """Im Januar räumt eine Quelle ihr 2026 ab, und die verbliebene war
+        überstimmt: Yard zog so von Portugal nach Schweden, und Release Athens
+        dauerte statt zwei Monaten fünf Tage."""
+        alt = [fest("Release Athens", date(2026, 6, 1), date(2026, 7, 31), stadt="Athen",
+                    land="GR", quellen=("festivalticker", "festivalalarm"))]
+        neu = [fest("Release Athens", date(2026, 6, 1), date(2026, 6, 5), stadt="Palaio Faliro",
+                    land="GR", quellen=("festivalalarm",), preis="ab 50 €")]
+        n, [einzig] = behalten(neu, alt)
+        assert (n, einzig.stadt, einzig.bis) == (0, "Athen", date(2026, 7, 31))
+        assert einzig.preis == "ab 50 €"             # was vorher fehlte, kommt dazu
+
+    def test_dieselben_quellen_duerfen_sich_berichtigen(self):
+        alt = [fest("Kieler Woche", date(2026, 6, 20), date(2026, 6, 28))]
+        neu = [fest("Kieler Woche", date(2026, 6, 21), date(2026, 6, 28))]
+        assert behalten(neu, alt)[1][0].von == date(2026, 6, 21)
+
 
 class TestAusFrueherenLernen:
     """Einer Ankündigung ohne Termin fehlt meist noch mehr. Was sich von Jahr

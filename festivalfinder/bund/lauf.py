@@ -253,6 +253,11 @@ def _dieselbe_ausgabe(a: Festival, b: Festival) -> bool:
                  or dieselbe_veranstaltung(a.name, b.name, a.stadt)))
 
 
+#: Was eine vergangene Ausgabe behält, wenn eine ihrer Quellen sie fallen lässt
+_VORHER = ("name", "jahr", "von", "bis", "stadt", "land", "ort", "plz", "lat", "lon",
+           "preis", "webseite", "genre", "besucher", "hinweis")
+
+
 def _bewahren(neu: Festival, alt: Festival) -> None:
     """Einer vergangenen Ausgabe zurückgeben, was sie bis eben noch hatte.
 
@@ -266,6 +271,11 @@ def _bewahren(neu: Festival, alt: Festival) -> None:
     aber nur, wenn eine Quelle wegfiel: Kürzen es dieselben, haben sie es
     berichtigt. Mit den Angaben kommt der Verweis auf die Quelle zurück. Ohne
     ihn wüsste niemand, was zu gehen hat, wenn sie einmal abgeschaltet wird.
+
+    Fiel eine weg, gilt auch bei Termin, Ort und allem Übrigen, was vorher
+    dastand: Das haben alle zusammen gesagt. Die eine, die noch übrig ist,
+    verlegte sonst im Januar 54 Feste, die längst gewesen sind — Sick New World
+    dauerte ein halbes Jahr, und Yard zog von Portugal nach Schweden.
     """
     weg = alt.quellen.keys() - neu.quellen.keys()
     if weg or not neu.bands:
@@ -274,6 +284,11 @@ def _bewahren(neu: Festival, alt: Festival) -> None:
     if weg:
         neu.abgesagt = neu.abgesagt or alt.abgesagt
     neu.quellen.update((q, url) for q, url in alt.quellen.items() if q in weg)
+    if weg:
+        jetzt = replace(neu)
+        for feld in _VORHER:
+            setattr(neu, feld, getattr(alt, feld))
+        alt = jetzt                      # ergänzt nur noch, was vorher fehlte
     for feld in ("preis", "besucher", "hinweis"):
         setattr(neu, feld, getattr(neu, feld) or getattr(alt, feld))
     if neu.lat is None and (not neu.stadt or derselbe_ort(neu, alt)):

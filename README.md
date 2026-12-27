@@ -1035,6 +1035,10 @@ gestanden, und eine echte Störung wäre dahinter nicht zu sehen gewesen.
   Eintrag fehlt, bekommt er deshalb aus dem alten zurück, mit dem Verweis auf
   die Quelle. Kürzen dieselben Quellen ihr Lineup, haben sie es berichtigt, und
   das kürzere gilt.
+* **Und keine Mehrheit.** Name, Termin und Ort einer vergangenen Ausgabe haben
+  mehrere Quellen zusammen bestimmt. Räumt eine davon ab, bleibt es dabei: Sonst
+  hätte im Januar die zuvor überstimmte Quelle 54 Feste nachträglich verlegt
+  und 110 in eine andere Stadt gesetzt.
 * **Nach den Regeln von heute.** Neue Zweitnamen gelten auch für alte Einträge,
   und was keine Band ist, fällt auch dort aus dem Lineup.
 * **Nichts von ruhenden Quellen.** War an einem Eintrag eine Quelle beteiligt,
