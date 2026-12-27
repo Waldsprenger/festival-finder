@@ -27,7 +27,7 @@
         <!-- Die Weltkugel erkennt auch, wer das Wort daneben nicht lesen kann -->
         <label for="lang"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2c-6 6-6 14 0 20M12 2c6 6 6 14 0 20"/></svg>
           <span data-i18n="app.language">Sprache</span></label>
-        <select id="lang" data-i18n-title="app.languageTitle"></select>
+        <select id="lang" autocomplete="off" data-i18n-title="app.languageTitle"></select>
       </div>
     </div>
     <p class="tag" data-i18n="app.tagline">Finde mit deinen Filtern das perfekte Festival für dich!</p>
@@ -133,18 +133,18 @@
         hineinreicht, auch wenn es vorher begonnen hat.</p>
       <div class="field">
         <div class="row dates">
-          <input type="date" id="from" max="9999-12-31" data-i18n-aria="date.from" aria-label="Erster Tag">
+          <input type="date" id="from" autocomplete="off" max="9999-12-31" data-i18n-aria="date.from" aria-label="Erster Tag">
           <span class="bis" data-i18n="date.between">bis</span>
-          <input type="date" id="to" max="9999-12-31" data-i18n-aria="date.to" aria-label="Letzter Tag">
+          <input type="date" id="to" autocomplete="off" max="9999-12-31" data-i18n-aria="date.to" aria-label="Letzter Tag">
         </div>
         <p class="hint" id="date-hint" role="status"></p>
         <label class="check">
-          <input type="checkbox" id="date-unknown">
+          <input type="checkbox" id="date-unknown" autocomplete="off">
           <span data-i18n="dateUnknown.label">Festivals ohne Termin mitzeigen</span>
           <button type="button" class="help" aria-label="Hilfe" data-i18n-aria="help.aria" data-i18n-title="dateUnknown.help">?</button>
         </label>
         <label class="check">
-          <input type="checkbox" id="show-cancelled">
+          <input type="checkbox" id="show-cancelled" autocomplete="off">
           <span data-i18n="cancelled.label">Abgesagte Festivals mitzeigen</span>
           <button type="button" class="help" aria-label="Hilfe" data-i18n-aria="help.aria" data-i18n-title="cancelled.help">?</button>
         </label>
@@ -181,7 +181,7 @@
         </div>
         <p class="hint err" id="km-hint" role="status"></p>
         <label class="check">
-          <input type="checkbox" id="geo-unknown">
+          <input type="checkbox" id="geo-unknown" autocomplete="off">
           <span data-i18n="geoUnknown.label">Festivals ohne Ortskoordinaten mitzeigen</span>
           <button type="button" class="help" aria-label="Hilfe" data-i18n-aria="help.aria" data-i18n-title="geoUnknown.help">?</button>
         </label>
@@ -211,13 +211,13 @@
           <label for="preis-bis" data-i18n="s.to">bis</label>
           <input type="text" id="preis-bis" inputmode="decimal" autocomplete="off"
                  aria-describedby="preis-fehler preis-hint" data-i18n-ph="s4.toPh" placeholder="150">
-          <select id="preis-waehrung" data-i18n-title="s4.currencyTitle"
+          <select id="preis-waehrung" autocomplete="off" data-i18n-title="s4.currencyTitle"
                   data-i18n-aria="s4.currency" aria-label="Währung"></select>
         </div>
         <p class="hint err" id="preis-fehler" role="status"></p>
         <p class="hint" id="preis-hint"></p>
         <label class="check">
-          <input type="checkbox" id="price-unknown" checked>
+          <input type="checkbox" id="price-unknown" checked autocomplete="off">
           <span data-i18n="priceUnknown.label">Festivals ohne Preisangabe mitzeigen</span>
           <button type="button" class="help" aria-label="Hilfe" data-i18n-aria="help.aria" data-i18n-title="priceUnknown.help">?</button>
         </label>
@@ -244,15 +244,15 @@
       </div>
       <div class="wahl-inhalt" id="groesse-inhalt" hidden>
         <div class="groessen" id="groessen" role="group" data-i18n-aria="card.size" aria-label="Größe">
-          <label class="check"><input type="checkbox" value="klein">
+          <label class="check"><input type="checkbox" value="klein" autocomplete="off">
             <span data-i18n="size.optKlein">klein — bis 5.000 Besucher</span></label>
-          <label class="check"><input type="checkbox" value="mittel">
+          <label class="check"><input type="checkbox" value="mittel" autocomplete="off">
             <span data-i18n="size.optMittel">mittel — bis 20.000 Besucher</span></label>
-          <label class="check"><input type="checkbox" value="gross">
+          <label class="check"><input type="checkbox" value="gross" autocomplete="off">
             <span data-i18n="size.optGross">groß — mehr als 20.000 Besucher</span></label>
         </div>
         <label class="check">
-          <input type="checkbox" id="size-unknown" checked>
+          <input type="checkbox" id="size-unknown" checked autocomplete="off">
           <span data-i18n="sizeUnknown.label">Festivals ohne Besucherzahl mitzeigen</span>
           <button type="button" class="help" aria-label="Hilfe" data-i18n-aria="help.aria" data-i18n-title="sizeUnknown.help">?</button>
         </label>
@@ -282,7 +282,7 @@
           <label for="band-search"><span data-i18n="bands.searchLabel">Band suchen</span>
             <button type="button" class="help" aria-label="Hilfe" data-i18n-aria="help.aria" data-i18n-title="bands.searchHelp">?</button>
           </label>
-          <input type="text" id="band-search" data-i18n-ph="bands.placeholder"
+          <input type="text" id="band-search" autocomplete="off" data-i18n-ph="bands.placeholder"
                  placeholder="z. B. Iron Maiden, Rise Against, Skrillex">
           <p class="hint" id="band-hint"></p>
         </div>
@@ -301,7 +301,7 @@
 
         <p class="hint" id="lineup-hint"></p>
         <label class="check">
-          <input type="checkbox" id="lineup-unknown">
+          <input type="checkbox" id="lineup-unknown" autocomplete="off">
           <span data-i18n="lineupUnknown.label">Festivals ohne bekanntes Lineup mitzeigen</span>
           <button type="button" class="help" aria-label="Hilfe" data-i18n-aria="help.aria" data-i18n-title="lineupUnknown.help">?</button>
         </label>
@@ -334,7 +334,7 @@
                   data-i18n-title="genre.clearTitle">Alle entfernen</button>
         </div>
         <label class="check">
-          <input type="checkbox" id="genre-unknown">
+          <input type="checkbox" id="genre-unknown" autocomplete="off">
           <span data-i18n="genreUnknown.label">Festivals ohne Genreangabe mitzeigen</span>
           <button type="button" class="help" aria-label="Hilfe" data-i18n-aria="help.aria" data-i18n-title="genreUnknown.help">?</button>
         </label>
@@ -355,7 +355,7 @@
 
     <div class="sort-row">
       <label for="sort" data-i18n="sort.label">Sortieren nach</label>
-      <select id="sort"></select>
+      <select id="sort" autocomplete="off"></select>
       <button type="button" class="help" aria-label="Hilfe" data-i18n-aria="help.aria" data-i18n-title="sort.help">?</button>
       <button type="button" id="karte-schalter" class="ghost" aria-expanded="false"
               data-i18n="map.show" data-i18n-title="map.showTitle">Karte einblenden</button>

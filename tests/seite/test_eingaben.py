@@ -34,6 +34,29 @@ def text(schluessel):
     return re.search(rf"'{re.escape(schluessel)}': \{{\s*de: '([^']*)'", JS["i18n.js"]).group(1)
 
 
+class TestSprachwechsel:
+    def test_meldungen_folgen_der_sprache(self):
+        """Wer die Sprache wechselte, las „Earlier than 01.08.2025", und unter
+        der Rückmeldung blieb der deutsche Satz stehen."""
+        assert "FF.datum(" not in rumpf("start.js", "zeitRichten"), "das Datum steht fertig in der Meldung"
+        assert "FF.datum(tag)" in rumpf("start.js", "datumsHinweis")
+        wechsel = re.search(r"FF\.auswahlBauen\(\(\) => \{(.*?)\n    \}\);", JS["start.js"], re.S).group(1)
+        assert "FF.oberflaeche.meldungZeichnen();" in wechsel
+        assert "textContent" not in rumpf("oberflaeche.js", "rueckmeldung")
+
+
+class TestZurueck:
+    def test_der_browser_fuellt_keine_filter_zurueck(self):
+        """Kommt jemand mit „Zurück" wieder und lädt der Browser die Seite dabei
+        neu, setzt er die alten Eingaben in die Felder, ohne es zu melden. Da
+        stand „bis 30.09.2027", gesucht wurde ohne Ende."""
+        kette = SEITE[SEITE.index('data-schritt="zeit"'):SEITE.index('id="merken"')]
+        felder = re.findall(r"<(?:input|select)[^>]*>", kette) + [feld("lang")]
+        assert len(felder) == 18
+        ohne = [f for f in felder if 'autocomplete="off"' not in f]
+        assert not ohne, f"füllt der Browser selbst wieder aus: {ohne}"
+
+
 class TestOrtssuche:
     def test_openstreetmap_erst_auf_knopfdruck(self):
         """Die Eingabe geht dabei an einen fremden Dienst. Früher fragte die
@@ -44,6 +67,14 @@ class TestOrtssuche:
         stellen = [z for name, inhalt in JS.items() if name != "wohnort.js"
                    for z in inhalt.splitlines() if "wohnortDraussen" in z]
         assert len(stellen) == 1 and "$('osm-suchen').addEventListener('click'" in stellen[0], stellen
+
+    def test_inseln_heissen_nach_ihrem_groessten_ort(self):
+        """Das Verzeichnis kennt Westerland, aber nicht Sylt. Wer „Sylt" eingab,
+        bekam ohne Nachfrage ein Dorf in Bangladesch, 7.364 km entfernt."""
+        tafel = re.search(r"const AUCH_GENANNT = \{(.*?)\n  \};", JS["wohnort.js"], re.S).group(1)
+        for ort, insel in (("Westerland", "Sylt"), ("'Bergen auf Rügen'", "Rügen"),
+                           ("'Wyk auf Föhr'", "Föhr"), ("Palma", "Mallorca")):
+            assert f"{ort}: '{insel}" in tafel, insel
 
     def test_ein_verspaetetes_ergebnis_zaehlt_nicht(self):
         """Das große Verzeichnis lädt sekundenlang. Wer inzwischen „Hamburg"

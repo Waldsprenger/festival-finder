@@ -413,7 +413,10 @@
      der Ort sonst noch heißt. */
   const AUCH_GENANNT = {
     DE: { Freiburg: 'Freiburg im Breisgau, Freiburg i. Br.', 'Mülheim': 'Mülheim an der Ruhr',
-          Offenbach: 'Offenbach am Main' },
+          Offenbach: 'Offenbach am Main',
+          // Inseln nach ihrem größten Ort: „Sylt" landete in Bangladesch
+          Westerland: 'Sylt', 'Bergen auf Rügen': 'Rügen', 'Wyk auf Föhr': 'Föhr', 'Wittdün': 'Amrum' },
+    ES: { Palma: 'Mallorca, Majorca, Maiorca, Majorque, Majorka' },
     CH: { Sitten: 'Sion', Fribourg: 'Freiburg', 'Neuchâtel': 'Neuenburg', 'Delémont': 'Delsberg' },
     IT: { Venice: 'Venedig, Venezia, Venise, Venecia, Veneza, Venetië, Wenecja, Benátky, Venetsia, Venecija',
           Merano: 'Meran', Bressanone: 'Brixen' },

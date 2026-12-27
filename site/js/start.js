@@ -127,14 +127,14 @@
      08.08.2027" wurde ein leeres Feld, und der Beginn stand auf dem Anfang des
      Bestands. Gerichtet wird deshalb erst, wenn jemand das Feld verlässt. */
 
-  //: Was dabei gerichtet wurde: [Schlüssel, Werte]
+  //: Was dabei gerichtet wurde: [Schlüssel, Tag]
   let zeitMeldung = [];
 
   /** Erklärt, was gerichtet wurde, und warnt vor Zeiträumen in der
       Vergangenheit. Ohne Beginn zählt alles, was der Bestand noch führt. */
   function datumsHinweis() {
     const z = state.zeit;
-    const saetze = zeitMeldung.map(([schluessel, werte]) => t(schluessel, werte));
+    const saetze = zeitMeldung.map(([schluessel, tag]) => t(schluessel, { datum: FF.datum(tag) }));
     if (!z.von || z.von < heute || (z.bis && z.bis < heute)) saetze.push(t('date.past'));
     melden($('date-hint'), zeitMeldung.length ? 'hint err' : saetze.length ? 'hint warn' : 'hint',
            saetze.join(' '));
@@ -173,11 +173,11 @@
     }
     if (tag && z.minDate && tag < z.minDate) {
       tag = z.minDate;
-      zeitMeldung.push(['date.tooEarly', { datum: FF.datum(tag) }]);
+      zeitMeldung.push(['date.tooEarly', tag]);
     }
     if (tag && (name === 'von' ? z.bis && z.bis < tag : z.von > tag)) {
       z.von = z.bis = tag;
-      zeitMeldung.push(['date.moved', { datum: FF.datum(tag) }]);
+      zeitMeldung.push(['date.moved', tag]);
     }
     z[name] = tag;
     // Hat alles gestimmt, bleibt die Seite, wie sie ist: Neu gezeichnet, wäre
@@ -409,6 +409,8 @@
     // Wer gerade schreibt, wird nicht unterbrochen.
     if ($('fb-text').value.trim() || $('fb-kontakt').value.trim()) return;
     if (unfertig($('from')) || unfertig($('to'))) return;
+    // Ohne Browserspeicher steht die Merkliste nur in dieser Seite.
+    if (FF.merkliste.nurHier()) return;
     if (textfelder().some((el) => el === document.activeElement && el.value.trim())) return;
 
     history.replaceState({ uebergabe: {
@@ -422,10 +424,10 @@
   }
 
   /** Nach dem Neuladen geht es dort weiter, wo man war. Nur „ab heute" meint
-      jetzt den neuen Tag. */
+      jetzt den neuen Tag. Liefert, ob es etwas zu übernehmen gab. */
   function uebergabeAnnehmen() {
     const { uebergabe } = history.state || {};
-    if (!uebergabe) return;
+    if (!uebergabe) return false;
     history.replaceState(null, '');
     try {
       const { filter, von, antwort, offen, karte, sortierung, gewaehlt, texte } = uebergabe;
@@ -437,7 +439,10 @@
       textfelder().forEach((el, i) => { el.value = texte[i]; });
       FF.bandtrefferZeichnen();
       if (karte) karteUmschalten(true);
-    } catch (_) { /* von einer älteren Fassung der Seite: dann eben von vorn */ }
+      return true;
+    } catch (_) {
+      return false;                 // von einer älteren Fassung der Seite: dann eben von vorn
+    }
   }
 
   /* ---------------- Verdrahtung ---------------- */
@@ -574,6 +579,7 @@
       karteUmschalten(state.karte);
       datenstandZeigen();
       datumsHinweis();
+      FF.oberflaeche.meldungZeichnen();
       FF.zeichnen();
       FF.wunsch.zeichnen();
       FF.merkliste.zeichnen();
@@ -590,10 +596,10 @@
     FF.genresZeichnen();
     // Vor der ersten Liste, damit die Sterne gleich stimmen
     FF.merkliste.start();
-    uebergabeAnnehmen();
+    const weiter = uebergabeAnnehmen();
     document.addEventListener('visibilitychange', neuerTag);
     FF.zeichnen();
-    FF.wunsch.start();
+    FF.wunsch.start(weiter);
 
     // Die Geodaten im Leerlauf vorladen: Bis jemand „Suchen" drückt oder die
     // Karte öffnet, sind sie meist da — und der erste Bildaufbau wartet nicht.

@@ -157,9 +157,22 @@
 
   const MAIL = 'waldsprenger@gmail.com';
 
+  // Als Funktion statt als Text: So folgt die Meldung einem Sprachwechsel.
+  let meldung = null;             // { art, text: () => Text }
+
+  function meldungZeichnen() {
+    const status = $('fb-status');
+    if (!status) return;
+    status.className = 'hint ' + (meldung ? meldung.art : '');
+    status.textContent = meldung ? meldung.text() : '';
+  }
+
   function rueckmeldung(t, datenstand) {
     if (!$('fb-send')) return;
-    const status = $('fb-status');
+    const melden = (art, schluessel, werte) => {
+      meldung = schluessel && { art, text: () => t(schluessel, werte) };
+      meldungZeichnen();
+    };
 
     const text = () => {
       const art = $('fb-art').value;
@@ -174,8 +187,7 @@
 
     const pruefen = () => {
       if (text().nachricht) return true;
-      status.className = 'hint err';
-      status.textContent = t('fb.needText');
+      melden('err', 'fb.needText');
       $('fb-text').focus();
       return false;
     };
@@ -191,8 +203,7 @@
     $('fb-send').addEventListener('click', (e) => {
       if (!pruefen()) { e.preventDefault(); return; }
       linkSetzen();
-      status.className = 'hint ok';
-      status.textContent = t('fb.opened');
+      melden('ok', 'fb.opened');
     });
 
     for (const id of ['fb-art', 'fb-text', 'fb-kontakt']) {
@@ -207,18 +218,14 @@
       try {
         await navigator.clipboard.writeText(
           `An: ${MAIL}\nBetreff: ${betreff}\n\n${koerper}`);
-        status.className = 'hint ok';
-        status.textContent = t('fb.copied', { mail: MAIL });
+        melden('ok', 'fb.copied', { mail: MAIL });
       } catch (_) {
-        status.className = 'hint err';
-        status.textContent = t('fb.copyFailed');
+        melden('err', 'fb.copyFailed');
       }
     });
 
     for (const id of ['fb-text', 'fb-kontakt']) {
-      $(id).addEventListener('input', () => {
-        if (status.textContent) { status.className = 'hint'; status.textContent = ''; }
-      });
+      $(id).addEventListener('input', () => { if (meldung) melden(); });
     }
   }
 
@@ -265,5 +272,5 @@
   }
 
   window.FF = window.FF || {};
-  FF.oberflaeche = { hilfe, pwa, rueckmeldung, rechtstexte };
+  FF.oberflaeche = { hilfe, pwa, rueckmeldung, meldungZeichnen, rechtstexte };
 })();

@@ -40,6 +40,21 @@ class TestMerkliste:
         assert 0 < zeichnen.find("FF.merkliste.nachziehen();") < zeichnen.find("return;")
 
 
+class TestNeuerTag:
+    def test_ohne_speicher_bleibt_die_merkliste(self):
+        """Am nächsten Tag lädt die Seite neu. Im privaten Fenster war die
+        Merkliste danach leer, obwohl die Seite versprach, sie gelte, solange
+        sie offen ist."""
+        assert "if (FF.merkliste.nurHier()) return;" in rumpf("start.js", "function neuerTag() {")
+        assert "nurHier = () => speicherFehlt && liste.length > 0;" in skript("merkliste.js")
+
+    def test_ein_link_im_adressfeld_gilt_nicht_noch_einmal(self):
+        """Ohne Speicher bleibt der Such-Link im Adressfeld. Nach dem Neuladen
+        ersetzte er alles, was man an der Suche geändert hatte."""
+        assert "FF.wunsch.start(weiter);" in rumpf("start.js", "function init() {")
+        assert "if (!weiter) geteiltesUebernehmen();" in rumpf("wunsch.js", "function start(weiter) {")
+
+
 class TestGemerkteSuchen:
     def test_gelesen_meint_die_geladenen_daten(self):
         """Wer „gelesen" klickte, bevor der Lauf vom Montag auf dem Gerät war,
@@ -48,6 +63,17 @@ class TestGemerkteSuchen:
         tage = re.findall(r"\bgesehen(?:: | = )FF\.heute\(\)(.{0,60})", skript("wunsch.js"), re.S)
         assert len(tage) == 3 and all("rueckstand" in danach for danach in tage)
         assert "const seit = bekanntBis(eintrag);" in rumpf("wunsch.js", "function treffer(eintrag) {")
+
+    def test_eine_andere_schreibweise_ist_dieselbe_band(self):
+        """Aus „Idles" wurde „IDLES", und die gemerkte Suche zeigte alle 1.481
+        Festivals mit Lineup statt der mit dieser Band."""
+        assert "FF.fold(name)" in rumpf("wunsch.js", "function bandFinden(name) {")
+        assert "bandFinden(name)" in rumpf("wunsch.js", "function auspacken(roh) {")
+
+    def test_eine_verschwundene_band_wird_genannt(self):
+        treffer = rumpf("wunsch.js", "function treffer(eintrag) {")
+        assert "!f.bands.auswahl.size && f.bands.weg.length) return [];" in treffer
+        assert skript("wunsch.js").count("wegText(weg)") == 2, "beim Öffnen und beim Such-Link"
 
     def test_ein_link_gilt_auch_ohne_speicher(self):
         """Im privaten Fenster brach das Öffnen ab, bevor der Filter galt. Da

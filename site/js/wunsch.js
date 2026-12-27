@@ -112,20 +112,35 @@
       einer Schleife fest, die ihn auf ±180° zurückrechnet. */
   const grad = (x, hoechstens) => (typeof x === 'number' && Math.abs(x) <= hoechstens);
 
+  /** Die Nummer einer gemerkten Band. Die Schreibweise legt jeder Lauf neu
+      fest: Aus „Idles" wurde „IDLES", aus „Queensrÿche" „Queensryche". Gefaltet
+      wird erst, wenn ein Name so nicht dasteht; das dauert auf einem schwachen
+      Telefon rund eine Sekunde. */
+  let gefaltet = null;
+  function bandFinden(name) {
+    if (typeof name !== 'string' || bandNr.has(name)) return bandNr.get(name);
+    if (!gefaltet) gefaltet = new Map(BANDS.map((n, i) => [FF.fold(n), i]));
+    const kern = FF.fold(name);
+    return kern ? gefaltet.get(kern) : undefined;
+  }
+
   /** Ein gemerkter Filter in der Form, die `FF.PRUEFUNG` erwartet.
 
       Namen, die es nicht mehr gibt, fallen weg: Eine Band kann aus allen
       Quellen verschwinden. Bliebe ihre Nummer `undefined` stehen, träfe die
-      Prüfung nie zu, und die Suche wäre stumm, ohne dass jemand sähe, warum. */
+      Prüfung nie zu, und die Suche wäre stumm, ohne dass jemand sähe, warum.
+      Wer fehlt, steht in `bands.weg`, damit die Seite es sagen kann. */
   function auspacken(roh) {
     const f = teil(roh);
     const ort = teil(f.home), z = teil(f.zeit), e = teil(f.entfernung), p = teil(f.preis);
     const g = teil(f.groesse), b = teil(f.bands), ge = teil(f.genre);
 
-    const auswahl = new Map();
+    const auswahl = new Map(), weg = [];
     for (const paar of alsListe(b.namen)) {
-      const nr = Array.isArray(paar) ? bandNr.get(paar[0]) : undefined;
+      const name = Array.isArray(paar) ? text(paar[0]) : '';
+      const nr = bandFinden(name);
       if (nr !== undefined) auswahl.set(nr, paar[1] === 2 ? 2 : 1);
+      else if (name) weg.push(name.slice(0, 60));
     }
     const genres = new Set();
     for (const key of alsListe(ge.keys)) {
@@ -159,12 +174,13 @@
       groesse: { an: !!g.an, stufen: FF.GROESSEN.filter((k) => stufen.includes(k)),
                  ohneAngabe: g.ohneAngabe !== false },
       // Suchen von vor diesem Haken zeigen wie bisher nur Festivals mit Lineup
-      bands: { an: !!b.an, auswahl, ohneLineup: !!b.ohneLineup },
+      bands: { an: !!b.an, auswahl, weg, ohneLineup: !!b.ohneLineup },
       genre: { an: !!ge.an, auswahl: genres, ohneGenre: !!ge.ohneGenre },
     };
   }
 
-  /** Eine gemerkte Suche wieder einstellen. */
+  /** Eine gemerkte Suche wieder einstellen. Liefert die Bands, die der Bestand
+      nicht mehr kennt: Ohne sie zeigt die Suche mehr, als sie soll. */
   function anwenden(eintrag) {
     const f = auspacken(eintrag.filter);
     state.home = f.home;
@@ -186,7 +202,12 @@
     for (const schritt of FF.KETTE) state.antwort[schritt] = true;
     state.offen = null;
     FF.formularZeigen();
+    return f.bands.an ? f.bands.weg : [];
   }
+
+  /** „Nicht mehr im Bestand: …" — oder nichts */
+  const wegText = (weg) => (!weg.length ? '' : t('lists.bandsGone', {
+    bands: weg.slice(0, 8).join(', ') + (weg.length > 8 ? ' …' : '') }));
 
   /* ---------------- Teilen ---------------- */
 
@@ -250,6 +271,9 @@
     const seit = bekanntBis(eintrag);
     const nachBands = f.bands.an && f.bands.auswahl.size;
     const raus = new Map();
+    // Keine der gemerkten Bands steht mehr im Bestand: dann gibt es zu ihnen
+    // auch nichts Neues. Sonst wäre plötzlich jedes neue Festival eine Meldung.
+    if (f.bands.an && !f.bands.auswahl.size && f.bands.weg.length) return [];
 
     // Was vorbei ist, ist keine Neuigkeit mehr — auch dann nicht, wenn eine
     // Quelle nach dem Fest das ganze Lineup nachträgt.
@@ -419,9 +443,10 @@
     knoepfe.className = 'wunsch-knoepfe';
     knoepfe.append(
       knopf('lists.open', () => {
-        linkMeldung = null;         // jetzt steht eine andere Suche darunter
+        // Der Satz über den Link gilt nicht mehr: Darunter steht eine andere Suche
+        const weg = anwenden(l);
+        linkMeldung = weg.length ? { art: 'warn', text: () => wegText(weg) } : null;
         hinweiseZeichnen();
-        anwenden(l);
         FF.zeichnen();
         FF.hin($('s-ergebnis'));
       }),
@@ -521,8 +546,11 @@
     zeichnen();
   }
 
-  /** Beim Laden: eine geteilte Suche übernehmen, dann alles zeichnen. */
-  function start() {
+  /** Beim Laden: eine geteilte Suche übernehmen, dann alles zeichnen. Nicht,
+      wenn die Seite wegen eines neuen Tages neu lud (`weiter`): Ohne Speicher
+      steht der Link noch im Adressfeld und nähme alles zurück, was seither
+      daran geändert wurde. */
+  function start(weiter) {
     $('merk-speichern').addEventListener('click', speichern);
     $('merk-name').addEventListener('input', merkenZeichnen);
     $('merk-name').addEventListener('keydown', (e) => {
@@ -532,7 +560,7 @@
     // Auch später noch: Wer den Link antippt, während die App schon offen
     // ist, bekommt keinen Seitenaufbau — nur ein neues Adressfeld.
     window.addEventListener('hashchange', geteiltesUebernehmen);
-    geteiltesUebernehmen();
+    if (!weiter) geteiltesUebernehmen();
     zeichnen();
   }
 
@@ -548,7 +576,7 @@
     // Nicht gemerkt: Dann bleibt der Link im Adressfeld, und neu laden oder
     // ein Lesezeichen führt wieder hierher.
     if (gemerkt) history.replaceState(null, '', location.pathname + location.search);
-    anwenden(geteilt);
+    const weg = anwenden(geteilt);
 
     const folge = !gemerkt ? warumNicht(name)
       : [schonDa ? 'lists.linkReplaced' : 'lists.linkSaved'];
@@ -557,7 +585,8 @@
       art: gemerkt ? 'ok' : 'warn',
       text: () => [t('lists.linkOpened', { name }), t(...folge),
                    ort && state.home === ort ? t('lists.linkFrom', { ort: ort.label }) : '',
-      ].join(' ').trim(),
+                   wegText(weg),
+      ].filter(Boolean).join(' '),
     };
     FF.zeichnen();
     zeichnen();
