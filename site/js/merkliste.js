@@ -74,6 +74,9 @@
     }
   }
 
+  /** Steht die Liste nur in dieser Seite? Neu geladen, wäre sie weg. */
+  const nurHier = () => speicherFehlt && liste.length > 0;
+
   /* ---------------- Wiederfinden ---------------- */
 
   const schluessel = FF.namensschluessel;
@@ -606,6 +609,6 @@
 
   Object.assign(FF, {
     merkliste: { start, zeichnen, nachziehen, stern, hat, umschalten, kalenderknopf,
-                 kalenderfaehig, kalender, falten, alsLink, finden, HOECHSTENS },
+                 kalenderfaehig, kalender, falten, alsLink, finden, nurHier, HOECHSTENS },
   });
 })();

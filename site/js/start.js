@@ -409,6 +409,8 @@
     // Wer gerade schreibt, wird nicht unterbrochen.
     if ($('fb-text').value.trim() || $('fb-kontakt').value.trim()) return;
     if (unfertig($('from')) || unfertig($('to'))) return;
+    // Ohne Browserspeicher steht die Merkliste nur in dieser Seite.
+    if (FF.merkliste.nurHier()) return;
     if (textfelder().some((el) => el === document.activeElement && el.value.trim())) return;
 
     history.replaceState({ uebergabe: {
@@ -422,10 +424,10 @@
   }
 
   /** Nach dem Neuladen geht es dort weiter, wo man war. Nur „ab heute" meint
-      jetzt den neuen Tag. */
+      jetzt den neuen Tag. Liefert, ob es etwas zu übernehmen gab. */
   function uebergabeAnnehmen() {
     const { uebergabe } = history.state || {};
-    if (!uebergabe) return;
+    if (!uebergabe) return false;
     history.replaceState(null, '');
     try {
       const { filter, von, antwort, offen, karte, sortierung, gewaehlt, texte } = uebergabe;
@@ -437,7 +439,10 @@
       textfelder().forEach((el, i) => { el.value = texte[i]; });
       FF.bandtrefferZeichnen();
       if (karte) karteUmschalten(true);
-    } catch (_) { /* von einer älteren Fassung der Seite: dann eben von vorn */ }
+      return true;
+    } catch (_) {
+      return false;                 // von einer älteren Fassung der Seite: dann eben von vorn
+    }
   }
 
   /* ---------------- Verdrahtung ---------------- */
@@ -590,10 +595,10 @@
     FF.genresZeichnen();
     // Vor der ersten Liste, damit die Sterne gleich stimmen
     FF.merkliste.start();
-    uebergabeAnnehmen();
+    const weiter = uebergabeAnnehmen();
     document.addEventListener('visibilitychange', neuerTag);
     FF.zeichnen();
-    FF.wunsch.start();
+    FF.wunsch.start(weiter);
 
     // Die Geodaten im Leerlauf vorladen: Bis jemand „Suchen" drückt oder die
     // Karte öffnet, sind sie meist da — und der erste Bildaufbau wartet nicht.

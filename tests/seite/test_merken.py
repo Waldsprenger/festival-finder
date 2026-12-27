@@ -40,6 +40,21 @@ class TestMerkliste:
         assert 0 < zeichnen.find("FF.merkliste.nachziehen();") < zeichnen.find("return;")
 
 
+class TestNeuerTag:
+    def test_ohne_speicher_bleibt_die_merkliste(self):
+        """Am nächsten Tag lädt die Seite neu. Im privaten Fenster war die
+        Merkliste danach leer, obwohl die Seite versprach, sie gelte, solange
+        sie offen ist."""
+        assert "if (FF.merkliste.nurHier()) return;" in rumpf("start.js", "function neuerTag() {")
+        assert "nurHier = () => speicherFehlt && liste.length > 0;" in skript("merkliste.js")
+
+    def test_ein_link_im_adressfeld_gilt_nicht_noch_einmal(self):
+        """Ohne Speicher bleibt der Such-Link im Adressfeld. Nach dem Neuladen
+        ersetzte er alles, was man an der Suche geändert hatte."""
+        assert "FF.wunsch.start(weiter);" in rumpf("start.js", "function init() {")
+        assert "if (!weiter) geteiltesUebernehmen();" in rumpf("wunsch.js", "function start(weiter) {")
+
+
 class TestGemerkteSuchen:
     def test_gelesen_meint_die_geladenen_daten(self):
         """Wer „gelesen" klickte, bevor der Lauf vom Montag auf dem Gerät war,

@@ -521,8 +521,11 @@
     zeichnen();
   }
 
-  /** Beim Laden: eine geteilte Suche übernehmen, dann alles zeichnen. */
-  function start() {
+  /** Beim Laden: eine geteilte Suche übernehmen, dann alles zeichnen. Nicht,
+      wenn die Seite wegen eines neuen Tages neu lud (`weiter`): Ohne Speicher
+      steht der Link noch im Adressfeld und nähme alles zurück, was seither
+      daran geändert wurde. */
+  function start(weiter) {
     $('merk-speichern').addEventListener('click', speichern);
     $('merk-name').addEventListener('input', merkenZeichnen);
     $('merk-name').addEventListener('keydown', (e) => {
@@ -532,7 +535,7 @@
     // Auch später noch: Wer den Link antippt, während die App schon offen
     // ist, bekommt keinen Seitenaufbau — nur ein neues Adressfeld.
     window.addEventListener('hashchange', geteiltesUebernehmen);
-    geteiltesUebernehmen();
+    if (!weiter) geteiltesUebernehmen();
     zeichnen();
   }
 
