@@ -9,7 +9,7 @@ import json
 import pytest
 
 from festivalfinder.kern.text import (FESTIVAL_ALIAS, Kuerzel, band_key,
-                                      canonical_band, city_key, clean,
+                                      canonical_band, city_key, clean, einzelne,
                                       festival_key, festival_name, fold,
                                       genres_vereinen, plz_und_stadt,
                                       besucherzahl, valid_band)
@@ -191,6 +191,24 @@ class TestValidBand:
     ])
     def test_bruchstuecke_fallen_durch(self, kein_name):
         assert not valid_band(kein_name)
+
+
+class TestEinzelne:
+    """Wer bei „A b2b B" auftritt, soll auch allein zu finden sein."""
+
+    @pytest.mark.parametrize("auftritt,namen", [
+        ("Cloudy b2b Ki/Ki", ["Cloudy", "Ki/Ki"]),
+        ("Anfisa Letyago B2B Héctor Oaks", ["Anfisa Letyago", "Héctor Oaks"]),
+        ("Alarico b2b Chlär b2b Yanamaste", ["Alarico", "Chlär", "Yanamaste"]),
+        ("Chapter V b3b Infliciton b3b Repeller", ["Chapter V", "Infliciton", "Repeller"]),
+    ])
+    def test_ein_gemeinsamer_auftritt(self, auftritt, namen):
+        assert einzelne(auftritt) == namen
+
+    @pytest.mark.parametrize("band", ["Abor & Tynna", "D-Sturb vs. Mish", "Eraserhead x Xiu Xiu",
+                                      "Rödelheimer Trompetenduo BBB", "B2B"])
+    def test_eine_band_bleibt_eine_band(self, band):
+        assert einzelne(band) == []
 
 
 class TestCanonicalBand:

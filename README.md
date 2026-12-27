@@ -1151,6 +1151,12 @@ eine gibt („Größe: klein, ca. 3.000 Besucher"). In `data.js` ist sie die
 
 **Schritt 2 — Bands oder Genre.** Bandsuche mit Kürzelauflösung und Gewichtung
 (×1/×2) oder Genrefilter über die 17 Oberbegriffe.
+Bei einem gemeinsamen Auftritt wie „Cloudy b2b Ki/Ki" (auch „b3b" und mehr)
+findet die Suche das Festival unter dem Auftritt und unter jedem der Namen. Bis
+Dezember 2026 galt er nur als eigene Band, und wer Ki/Ki wählte, bekam die Time
+Warp nicht zu sehen. Auf der Karte bleibt es ein Auftritt und zählt einmal; die
+einzelnen Namen stehen in `data.js` in einer eigenen, der 18. Spalte. „vs", „x"
+und „&" trennt die Suche nicht: Sie kommen auch in Bandnamen vor.
 
 **Schritt 3 — Treffer.** Übereinstimmung in Prozent, Sortierung je Filterart
 verschieden voreingestellt (Bands: Treffer zuerst, Genre: Datum zuerst),
@@ -1185,7 +1191,7 @@ Angaben sind dieselben wie bei den gemerkten Suchen (`D.neu`, gelesen in
 den letzten vierzehn Tagen kam. Mit den Daten vom 14. Dezember 2026 trugen 723
 kommende Festivals die Marke „neu" und 778 eine für neue Bands.
 
-`festivalfinder/ausgabe/daten_js.py` prüft seine eigene Ausgabe, bevor sie in die Datei geht: 17
+`festivalfinder/ausgabe/daten_js.py` prüft seine eigene Ausgabe, bevor sie in die Datei geht: 18
 Spalten je Zeile, jede Bandnummer und jeder Genreindex innerhalb der Liste,
 Koordinaten immer paarweise, Preise und Besucherzahlen im plausiblen Bereich, keine Zahl, die
 der Browser nicht lesen kann. Ein Festival, an dem etwas nicht stimmt, fehlt auf
