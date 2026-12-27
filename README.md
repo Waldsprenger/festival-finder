@@ -456,8 +456,10 @@ auffrischen konnte.
 
 **Höchstens einmal je Woche** fragt der Lauf eine Quelle (`takt_tage`, sechs
 Tage). Bis Weihnachten 2026 stand das nur im Zeitplan: Jeder Lauf von Hand
-fragte alle noch einmal, und dieses README riet sogar dazu. Jetzt gilt bis zum
-nächsten Montag ihr Stand, und das ist keine Störung. War der letzte Abruf nur
+fragte alle noch einmal, und dieses README riet sogar dazu. Jetzt gilt so lange
+ihr Stand, und das ist keine Störung. Wer zwischen Mittwoch und Sonntag von Hand
+sammelt, verschiebt damit den nächsten Abruf: Am Montag darauf sind keine sechs
+Tage um, und gefragt wird erst eine Woche später. War der letzte Abruf nur
 ein halber, etwa weil die Frist ablief, kommt dran, was damals liegen blieb,
 und nur das. festivism wird sogar nur alle vier Wochen gefragt: rund 5.700
 Seiten, die sich kaum ändern.
