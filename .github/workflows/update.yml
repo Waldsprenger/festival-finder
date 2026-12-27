@@ -474,7 +474,7 @@ jobs:
       - name: Laufbericht holen
         if: env.WER == 'lauf'
         continue-on-error: true
-        uses: actions/download-artifact@v5
+        uses: actions/download-artifact@v8
         with:
           name: laufbericht
           path: data
