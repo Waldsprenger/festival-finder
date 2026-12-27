@@ -26,9 +26,15 @@
   //: So viele Suchen darf man merken — mehr verwaltet niemand
   const HOECHSTENS = 20;
 
+  // Was unter „Diese Suche merken" und über den Treffern steht, als Funktion
+  // statt als Text: So folgt es einem Sprachwechsel.
+  let hinweis = null;             // { art, text: () => Text, link: true/false }
+  let linkMeldung = null;         // { art, text: () => Text } nach einem geöffneten Link
+
   /* ---------------- Ablage ----------------
      Der Anwendungsspeicher kann fehlen: privates Fenster, abgeschaltet, voll.
-     Dann gibt es eben keine gemerkten Suchen — die Seite läuft trotzdem. */
+     Dann gibt es eben keine gemerkten Suchen — die Seite läuft trotzdem, und
+     statt des Merkens bietet sie den Link an. */
 
   function lesen() {
     try {
@@ -164,6 +170,9 @@
     Object.assign(state.zeit, f.zeit);
     Object.assign(state.entfernung, f.entfernung);
     Object.assign(state.preis, f.preis);
+    // Eine Grenze gilt in ihrer Währung. Der nächste Wohnort machte sonst aus
+    // „bis 1.500 kr" ein „bis 1.500 €".
+    if (f.preis.bis !== null) state.preis.gewaehlt = true;
     Object.assign(state.groesse, f.groesse);
     state.bands.an = f.bands.an;
     state.bands.auswahl = f.bands.auswahl;
@@ -179,9 +188,15 @@
 
   /* ---------------- Teilen ---------------- */
 
-  function alsLink(eintrag) {
-    return location.origin + location.pathname + '#l='
-      + FF.packen({ n: eintrag.name, f: eintrag.filter });
+  /** Der Link trägt den ganzen Filter, auch den Wohnort. Ohne ihn fällt der
+      Umkreis weg: Er hätte keinen Mittelpunkt mehr. */
+  function alsLink(eintrag, ohneOrt = false) {
+    const f = eintrag.filter;
+    return location.origin + location.pathname + '#l=' + FF.packen({
+      n: eintrag.name,
+      f: !ohneOrt ? f
+        : { ...f, home: null, entfernung: { ...f.entfernung, an: false, bis: null } },
+    });
   }
 
   /** Eine geteilte Suche aus dem Adressfeld — oder nichts. */
@@ -192,7 +207,7 @@
       const kern = FF.auspacken(treffer[1]);
       if (!kern || !kern.f || typeof kern.f !== 'object' || Array.isArray(kern.f)) return null;
       return { name: String(kern.n || '').slice(0, 60) || t('lists.shared'),
-               filter: kern.f, gesehen: FF.heute() };
+               filter: kern.f, gesehen: FF.heute(), rueckstand: rueckstand() };
     } catch (_) {
       return null;                  // beschädigter Link, kein Grund zum Absturz
     }
@@ -204,6 +219,23 @@
   // weil auch die Karten ihre „neu"-Marken daraus lesen.
   const { NEU, tagNr } = FF;
 
+  //: Der jüngste Lauf, den die geladenen Daten kennen, als Tagesnummer. Sie
+  //: steht in beiden Registern hinten in jeder Zeile.
+  const STAND = [...NEU.feste, ...NEU.bands]
+    .reduce((bisher, zeile) => Math.max(bisher, zeile[zeile.length - 1]), 0);
+
+  /* „Gelesen" heißt: Was in den geladenen Daten steht, kenne ich. Der Tag des
+     Klicks sagt das allein nicht. Am Telefon zeigt der Service Worker oft
+     zuerst noch die Daten der Vorwoche, und am Montag kommt der Lauf erst am
+     Nachmittag. Wer dazwischen klickte, bekam den ganzen Lauf nie gemeldet, am
+     21. Dezember 2026 waren das 834 Festivals. Deshalb steht neben dem Tag, um
+     wie viele Tage die Daten ihm hinterherhinkten. */
+  const rueckstand = () => tagNr(FF.heute()) - STAND;
+
+  /** Bis zu welchem Lauf jemand Bescheid weiß. Was vor Weihnachten 2026
+      gemerkt wurde, kennt nur den Tag und zählt weiter ab ihm. */
+  const bekanntBis = (eintrag) => tagNr(eintrag.gesehen) - (Number(eintrag.rueckstand) || 0);
+
   /** Die Neuzugänge, auf die eine gemerkte Suche zutrifft.
 
       Die Bandregel ist hier eine andere als in der Liste, und das mit Absicht:
@@ -213,7 +245,7 @@
       es erfüllt ja die übrigen Bedingungen. */
   function treffer(eintrag) {
     const f = auspacken(eintrag.filter);
-    const seit = tagNr(eintrag.gesehen);
+    const seit = bekanntBis(eintrag);
     const nachBands = f.bands.an && f.bands.auswahl.size;
     const raus = new Map();
 
@@ -257,10 +289,18 @@
 
   const alle = lesen;
 
+  /** Kein Platz mehr für eine Suche dieses Namens? */
+  const voll = (name) => lesen().filter((l) => l.name !== name).length >= HOECHSTENS;
+
+  /** Warum eine Suche nicht gemerkt ist, als Schlüssel samt Werten */
+  const warumNicht = (name) =>
+    (voll(name) ? ['lists.full', { n: zahl(HOECHSTENS) }] : ['lists.noStore']);
+
   function merken(name) {
     const listen = lesen().filter((l) => l.name !== name);
     if (listen.length >= HOECHSTENS) return false;
-    listen.unshift({ name, filter: einpacken(), gesehen: FF.heute() });
+    listen.unshift({ name, filter: einpacken(), gesehen: FF.heute(),
+                     rueckstand: rueckstand() });
     return schreiben(listen);
   }
 
@@ -281,6 +321,7 @@
     const eintrag = listen.find((l) => l.name === name);
     if (!eintrag) return false;
     eintrag.gesehen = FF.heute();
+    eintrag.rueckstand = rueckstand();
     return schreiben(listen);
   }
 
@@ -317,6 +358,43 @@
     return li;
   }
 
+  /** „Link kopieren" für eine Suche, dazu die Zeile, die sagt, was mitgeht.
+
+      Im Link steht der Wohnort, bei einer Adresse samt Hausnummer. Wer ihn in
+      eine Gruppe stellt, soll das vorher wissen; deshalb steht es schon da,
+      bevor jemand klickt, und ein zweiter Knopf lässt den Wohnort weg. `holen`
+      liefert die Suche erst beim Klick: Unter den Treffern ist es die, die
+      gerade eingestellt ist. */
+  function linkTeil(holen) {
+    const ortIn = (eintrag) => (auspacken(eintrag.filter).home || {}).label;
+    const ort = ortIn(holen());
+    const zeile = document.createElement('p');
+    zeile.className = 'hint';
+    zeile.setAttribute('role', 'status');
+    zeile.textContent = ort ? t('lists.linkHome', { ort }) : '';
+
+    const kopierer = (schluessel, ohneOrt) => knopf(schluessel, async (ev) => {
+      const eintrag = holen();
+      const link = alsLink(eintrag, ohneOrt);
+      try {
+        await navigator.clipboard.writeText(link);
+      } catch (_) {
+        prompt(t(schluessel), link);   // ohne Zwischenablage
+        return;
+      }
+      ev.target.textContent = t('lists.copied');
+      setTimeout(() => { ev.target.textContent = t(schluessel); }, 2000);
+      const drin = ortIn(eintrag);
+      zeile.className = 'hint ok';
+      zeile.textContent = [t('lists.copied') + '.',
+        ohneOrt ? t('lists.linkNoHome') : drin ? t('lists.linkHome', { ort: drin }) : '',
+      ].join(' ').trim();
+    });
+    const knoepfe = [kopierer('lists.share', false)];
+    if (ort) knoepfe.push(kopierer('lists.shareNoHome', true));
+    return { knoepfe, zeile };
+  }
+
   function eintragZeichnen(l, neu) {
     const li = document.createElement('li');
     const kopf = document.createElement('div');
@@ -334,29 +412,24 @@
       kopf.append(marke);
     }
 
+    const teilen = linkTeil(() => l);
     const knoepfe = document.createElement('div');
     knoepfe.className = 'wunsch-knoepfe';
     knoepfe.append(
       knopf('lists.open', () => {
+        linkMeldung = null;         // jetzt steht eine andere Suche darunter
+        hinweiseZeichnen();
         anwenden(l);
         FF.zeichnen();
         $('s-ergebnis').scrollIntoView({ behavior: 'smooth', block: 'start' });
       }),
-      knopf('lists.share', async (ev) => {
-        try {
-          await navigator.clipboard.writeText(alsLink(l));
-          ev.target.textContent = t('lists.copied');
-          setTimeout(() => { ev.target.textContent = t('lists.share'); }, 2000);
-        } catch (_) {
-          prompt(t('lists.share'), alsLink(l));   // ohne Zwischenablage
-        }
-      }),
+      ...teilen.knoepfe,
       knopf('lists.delete', () => {
         loeschen(l.name);
         zeichnen();
       }));
     kopf.append(knoepfe);
-    li.append(kopf);
+    li.append(kopf, teilen.zeile);
 
     if (neu.length) {
       const liste = document.createElement('ul');
@@ -395,6 +468,33 @@
       : t('lists.banner', { n: zahl(gesamt) });
     kopf.className = 'stat' + (gesamt ? ' ok' : '');
     merkenZeichnen();
+    hinweiseZeichnen();
+  }
+
+  /** Die Meldungen über den Treffern und unter „Diese Suche merken". Geht das
+      Merken nicht, stehen darunter die Knöpfe für den Link. */
+  function hinweiseZeichnen() {
+    for (const [id, m] of [['link-hinweis', linkMeldung], ['merk-hint', hinweis]]) {
+      const el = $(id), neu = m ? m.text() : '';
+      el.className = 'hint ' + (m ? m.art : '');
+      // Nur bei Änderung: Ein Vorleseprogramm läse sie sonst jedes Mal vor
+      if (el.textContent !== neu) el.textContent = neu;
+    }
+    const ziel = $('merk-link');
+    ziel.innerHTML = '';
+    if (!hinweis || !hinweis.link) return;
+    const { knoepfe, zeile } = linkTeil(() => ({ name: $('merk-name').value.trim(),
+                                                filter: einpacken() }));
+    const reihe = document.createElement('div');
+    reihe.className = 'wunsch-knoepfe';
+    reihe.append(...knoepfe);
+    ziel.append(reihe, zeile);
+  }
+
+  /** Nach einer anderen Einstellung ist auch der Link ein anderer, und nach
+      einem anderen Wohnort stimmt der Satz über die Entfernungen nicht mehr. */
+  function nachziehen() {
+    if (linkMeldung || (hinweis && hinweis.link)) hinweiseZeichnen();
   }
 
   /** Der Knopf unter den Treffern: heißt „merken" oder „auffrischen". */
@@ -406,25 +506,16 @@
   }
 
   function speichern() {
-    const hinweis = $('merk-hint');
     const name = $('merk-name').value.trim();
-    if (!verfuegbar()) {
-      hinweis.className = 'hint err';
-      hinweis.textContent = t('lists.noStore');
-      return;
+    const geht = verfuegbar();      // ohne Speicher erst gar nicht nach dem Namen fragen
+    if (geht && !name) {
+      hinweis = { art: 'err', text: () => t('lists.needName') };
+    } else if (geht && merken(name)) {
+      hinweis = { art: 'ok', text: () => t('lists.saved', { name }) };
+    } else {
+      const grund = warumNicht(name);
+      hinweis = { art: 'err', text: () => t(...grund) + ' ' + t('lists.linkInstead'), link: true };
     }
-    if (!name) {
-      hinweis.className = 'hint err';
-      hinweis.textContent = t('lists.needName');
-      return;
-    }
-    if (!merken(name)) {
-      hinweis.className = 'hint err';
-      hinweis.textContent = t('lists.full', { n: zahl(HOECHSTENS) });
-      return;
-    }
-    hinweis.className = 'hint ok';
-    hinweis.textContent = t('lists.saved', { name });
     zeichnen();
   }
 
@@ -443,18 +534,36 @@
     zeichnen();
   }
 
+  /** Eine Suche aus dem Link einstellen, merken und sagen, was geschehen ist.
+      Eingestellt wird sie auch ohne Speicher: Im privaten Fenster stand sonst
+      die leere Startseite da, als wäre der Link kaputt. */
   function geteiltesUebernehmen() {
     const geteilt = ausLink();
-    if (!geteilt || !verfuegbar()) return;
-    uebernehmen(geteilt);
-    history.replaceState(null, '', location.pathname + location.search);
+    if (!geteilt) return;
+    const { name } = geteilt;
+    const schonDa = lesen().some((l) => l.name === name);
+    const gemerkt = uebernehmen(geteilt);
+    // Nicht gemerkt: Dann bleibt der Link im Adressfeld, und neu laden oder
+    // ein Lesezeichen führt wieder hierher.
+    if (gemerkt) history.replaceState(null, '', location.pathname + location.search);
     anwenden(geteilt);
+
+    const folge = !gemerkt ? warumNicht(name)
+      : [schonDa ? 'lists.linkReplaced' : 'lists.linkSaved'];
+    const ort = state.home;
+    linkMeldung = {
+      art: gemerkt ? 'ok' : 'warn',
+      text: () => [t('lists.linkOpened', { name }), t(...folge),
+                   ort && state.home === ort ? t('lists.linkFrom', { ort: ort.label }) : '',
+      ].join(' ').trim(),
+    };
     FF.zeichnen();
     zeichnen();
+    $('s-ergebnis').scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
   Object.assign(FF, {
-    wunsch: { start, zeichnen, alle, merken, loeschen, gesehen, anwenden,
+    wunsch: { start, zeichnen, nachziehen, alle, merken, loeschen, gesehen, anwenden,
               alsLink, ausLink, treffer, tagNr, verfuegbar, NEU, HOECHSTENS },
   });
 })();

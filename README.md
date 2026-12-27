@@ -1395,12 +1395,29 @@ Fassung vor. Rief ein neues Skript eine Funktion, die das alte noch nicht
 kannte, brach die Seite ab. Jetzt trägt der Speicher des Service Workers eine
 Prüfsumme über alle diese Dateien im Namen (`festivalfinder/ausgabe/pwa.py`).
 Ändert sich ein Byte, ändert sich `sw.js`; der Browser holt den neuen Service
-Worker, der lädt die ganze Hülle am Zwischenspeicher vorbei in einen eigenen
-Speicher und übernimmt erst dann. Bis dahin liefert der alte die alte Hülle,
-ebenfalls vollständig. Neuer Code erscheint so beim zweiten Aufruf nach der
-Änderung statt beim ersten. Weil `data.js` weiter mit Frist kommt, kann neuer
-Code auf Daten vom letzten Lauf treffen und alter Code auf neue Daten: Spalten
-kommen deshalb nur hinten dazu, und eine fehlende Spalte heißt „keine Angabe".
+Worker, der lädt die ganze Hülle in einen eigenen Speicher und übernimmt erst
+dann. Bis dahin liefert der alte die alte Hülle, ebenfalls vollständig. Neuer
+Code erscheint so beim zweiten Aufruf nach der Änderung statt beim ersten. Weil
+`data.js` weiter mit Frist kommt, kann neuer Code auf Daten vom letzten Lauf
+treffen und alter Code auf neue Daten: Spalten kommen deshalb nur hinten dazu,
+und eine fehlende Spalte heißt „keine Angabe".
+
+Kommt beim Erneuern auch nur ein Skript nicht an, übernimmt der neue Service
+Worker gar nicht, und der Browser versucht es beim nächsten Besuch wieder. Bis
+Weihnachten 2026 übernahm er trotzdem und löschte die alte Hülle: Wer die App
+unterwegs öffnete und dabei kurz das Netz verlor, konnte sie danach ohne Netz
+nicht mehr starten. Fehlen dürfen nur die großen Ortsdaten, die lädt die Seite
+nach, sobald sie jemand braucht. Die Startseite springt nur noch ein, wenn ohne
+Netz eine Seite fehlt; früher bekam der Browser sie auch anstelle eines
+Skripts, und daran brach er ab.
+
+Beim Laden der Hülle fragt der Service Worker den Server, ob sich eine Datei
+geändert hat, und nimmt sonst, was der Browser schon hat. Beim ersten Besuch ist
+das alles, denn die Seite hat es eben geladen. Vorher lud er jede Datei noch
+einmal: 7,0 statt 3,5 MB (gemessen in Edge an einem Server, der wie GitHub Pages
+antwortet). Geräumt werden nur die eigenen Speicher, zu erkennen am Namen
+`festival-finder`: Unter `github.io` teilen sich alle Projekte eines Kontos
+einen Rechnernamen und damit auch die Speicher.
 
 Im Speicher liegen nur Dateien der Seite, nichts vom Besucher. Ein geteilter
 Link trägt die Suche samt Wohnort hinter der Raute, und bis Weihnachten 2026
@@ -1418,19 +1435,25 @@ jedem Regler, Installation als App mit Offline-Betrieb und Rückmeldung per
 `mailto`. Besuche zählt die Seite nicht. Bis Weihnachten 2026 meldete sie jeden
 Aufruf an GoatCounter; seither fragt sie nur noch einen fremden Server,
 Nominatim, und auch den nur, wenn kein eigenes Verzeichnis den gesuchten Ort
-kennt.
+kennt. Ein Hilfetext steht immer ganz im Bild: Wo unter dem Fragezeichen kein
+Platz ist, steht er darüber, auch neben der Bildschirmtastatur. Ohne JavaScript
+tut kein Knopf etwas; dann sagt die Seite auf Deutsch und Englisch, dass sie es
+braucht.
 
 **Welche Sprachen.** Genau die Landessprachen der zwanzig Länder mit den
 meisten Festivals (Oktober 2026: DE, US, GB, NL, FR, ES, AU, CH, CA, BE, IT,
 AT, PL, CZ, FI, NO, SE, PT, BR, HR): Deutsch, Englisch, Französisch, Spanisch,
 Italienisch, Niederländisch, Polnisch, Portugiesisch, Tschechisch, Finnisch,
-Schwedisch, Norwegisch (Bokmål) und Kroatisch. Russisch und Türkisch sind
-dafür entfallen — Russland steht mit 112 Festivals auf Platz 21, die Türkei
-weiter hinten. Nicht dabei ist Rätoromanisch: Es ist Landessprache der
-Schweiz, aber gesprochen von einem halben Prozent, das durchweg auch Deutsch
-kann. Die Seite wählt beim ersten Besuch die Sprache des Browsers, sofern sie
-sie kennt, sonst Deutsch; Norwegisch erkennt sie als „nb", „no" und „nn".
-Wer früher Russisch oder Türkisch gewählt hatte, bekommt ebenfalls die
+Schwedisch, Norwegisch (Bokmål) und Kroatisch. Russisch und Türkisch sind dafür
+entfallen — Russland steht mit 112 Festivals auf Platz 21, die Türkei weiter
+hinten. Nicht dabei ist Rätoromanisch: Es ist Landessprache der Schweiz, aber
+gesprochen von einem halben Prozent, das durchweg auch Deutsch kann. Beim
+ersten Besuch geht die Seite die eingestellten Sprachen des Browsers der Reihe
+nach durch und nimmt die erste, die sie kennt, sonst Englisch; Norwegisch
+erkennt sie als „nb", „no" und „nn". Bis Weihnachten 2026 war Deutsch der
+Rückfall, auch für Besucher aus Dänemark oder Japan. An der Auswahl steht eine
+Weltkugel, damit sie auch findet, wer das Wort daneben nicht versteht. Wer
+früher Russisch oder Türkisch gewählt hatte, bekommt ebenfalls die
 Browsersprache. Die Adresssuche versteht Ländernamen weiter auch auf Russisch
 und Türkisch.
 
@@ -1447,13 +1470,36 @@ Anmeldung. Wer eine Suche auf ein zweites Gerät bringen will, nimmt den Link:
 Der Filter steht darin, base64-verpackt hinter `#l=`. Suchen und Links von
 vor dem Größenfilter gelten für jede Größe.
 
+Wie lange es dort bleibt, entscheidet der Browser. Safari auf iPhone und iPad
+löscht, was eine Seite gespeichert hat, nach sieben Tagen ohne Besuch, die
+gemerkten Suchen wie die Merkliste. Auf dem Home-Bildschirm gilt das nicht,
+dort hat die Seite aber einen eigenen, anfangs leeren Speicher. Beides steht in
+den Hilfetexten, samt Ausweg: den Link aufheben, bei der Merkliste auch die
+Kalenderdatei. Eine Erlaubnis für dauerhaften Speicher fragt die Seite bewusst
+nicht ab.
+
+Im Link steht der ganze Filter, auch der Wohnort, bei einer Adresse samt
+Hausnummer. Das sagt die Seite an jeder Suche mit Wohnort, bevor jemand klickt,
+und nach dem Kopieren noch einmal. „Ohne Wohnort kopieren" lässt ihn weg und
+mit ihm den Umkreis, der dann keinen Mittelpunkt mehr hätte.
+
+Wer einen solchen Link öffnet, landet bei den Treffern. Darüber steht, wie die
+Suche heißt, ob sie jetzt gemerkt ist oder eine eigene mit demselben Namen
+ersetzt hat und ab wo die Entfernungen gelten. Bis Weihnachten 2026 stellte der
+Link still alle sieben Schritte ein. Speichert der Browser nichts, etwa in
+einem privaten Fenster, oder sind schon 20 Suchen gemerkt, gilt die Suche
+trotzdem, und der Link bleibt im Adressfeld. Unter „Diese Suche merken" steht
+dann „Link kopieren" für das, was gerade eingestellt ist. Vorher riet die Seite
+zum Link, bot ihn dort aber nicht an.
+
 Beim Öffnen stellt eine gemerkte Suche auch die Felder der Schritte wieder ein
-(`FF.formularZeigen` in `site/js/start.js`): Eingaben, Haken, „Ja" oder
-„Nein", die Grenzen der Datumsfelder, die Hinweise darunter und die
-Bandtreffer samt ihren Zahlen für den neuen Zeitraum. Bis Dezember 2026
-übernahm sie nur den Zustand: Im Preisfeld stand die vorige Eingabe, „Ja" war
-nicht gedrückt, und wer „Ändern" wählte, sah einen leeren Schritt, obwohl er
-filterte.
+(`FF.formularZeigen` in `site/js/start.js`): Eingaben, Haken, „Ja" oder „Nein",
+die Grenzen der Datumsfelder, die Hinweise darunter und die Bandtreffer samt
+ihren Zahlen für den neuen Zeitraum. Bis Dezember 2026 übernahm sie nur den
+Zustand: Im Preisfeld stand die vorige Eingabe, „Ja" war nicht gedrückt, und
+wer „Ändern" wählte, sah einen leeren Schritt, obwohl er filterte. Eine
+Preisgrenze behält ihre Währung, auch wenn danach ein anderer Wohnort kommt.
+Sonst wurde aus „bis 1.500 kr" ein „bis 1.500 €".
 
 Ein geteilter Link kann von Hand gebaut sein. Was darin nicht die Form hat,
 die die Seite selbst schreibt — eine Liste, wo eine stehen soll, ein Tag, den
@@ -1471,7 +1517,15 @@ Jahr wiederkommt, die aus einem halben Jahr. Möglich ist das, weil nicht
 festgehalten wird, *was an welchem Tag passiert ist*, sondern *seit wann wir
 etwas kennen*: je Festival ein Datum, je Band im Lineup ein Datum. Dieselbe
 Auskunft, aber einmal je Sache statt einmal je Ereignis — und damit ohne
-Zeitfenster, das irgendwann abläuft und Änderungen still verschluckt.
+Zeitfenster, das irgendwann abläuft und Änderungen still verschluckt. Auf
+iPhone und iPad gilt das nur für die Seite auf dem Home-Bildschirm, siehe oben.
+
+„Gelesen" gilt für die Daten, die gerade geladen sind, nicht für den Tag. Am
+Telefon zeigt der Service Worker oft zuerst den Stand der Vorwoche, und montags
+kommt der Lauf erst am Nachmittag. Wer dazwischen „Als gelesen markieren"
+drückte, bekam bis Weihnachten 2026 den ganzen Lauf nie gemeldet. Zu jeder
+Suche steht deshalb neben dem Tag, um wie viele Tage die Daten ihm
+hinterherhinkten.
 
 Begrenzt wird trotzdem, nur an der richtigen Stelle: Ein Festival, das aus
 allen Quellen verschwunden ist, fällt nach 60 Tagen heraus, eine Band, die im
@@ -1536,21 +1590,37 @@ Zeile — die vergibt der Bau bei jedem Lauf neu. Beim Laden sucht die Seite die
 Zeile wieder heraus: derselbe Name, auch ohne Jahreszahl, dieselbe Stadt, der
 nächstliegende Termin innerhalb eines halben Jahres. Eine anders geschriebene
 Stadt gilt nur, wenn der Termin auf drei Tage genau stimmt; ein gleichnamiges
-Festival anderswo wird so nicht verwechselt. Verschiebt ein Festival seinen
-Termin, findet sie es trotzdem und merkt sich den neuen. Was kein Lauf mehr
-kennt, bleibt mit „nicht mehr im Bestand" stehen, bis man es herausnimmt;
-Vergangenes rückt ans Ende.
+Festival anderswo wird so nicht verwechselt. Was kein Lauf mehr kennt, bleibt
+mit „nicht mehr im Bestand" stehen, bis man es herausnimmt; Vergangenes rückt
+ans Ende.
 
-Auch sie bleibt auf dem Gerät (`ff.merkliste.v1` im lokalen Speicher,
-höchstens 100 Festivals). Aufs zweite Gerät kommt sie über einen Link: hinter
+Verschiebt ein Festival seinen Termin, findet sie es trotzdem und zeigt beides:
+den neuen Termin mit der Marke „verschoben" und darunter den alten, bis man
+„Verstanden" klickt. Bis Weihnachten 2026 überschrieb sie den alten ohne ein
+Wort, und wer danach schon Urlaub genommen hatte, merkte es nicht. Mehr
+gespeichert wird dafür nichts: Im Gerätespeicher steht der Termin, den man
+kennt, in `data.js` der, der gilt.
+
+Auch sie bleibt auf dem Gerät (`ff.merkliste.v1` im lokalen Speicher, höchstens
+100 Festivals). Ist die Seite in zwei Tabs offen, zieht der andere nach, ohne
+selbst zu speichern. Sonst überschrieben sie einander endlos, sobald einer noch
+die Daten der Vorwoche hat. Aufs zweite Gerät kommt sie über einen Link: hinter
 `#m=` je Festival Name, Beginn und Stadt, und was er bringt, kommt zur Liste
 dort dazu, statt sie zu ersetzen. In den Kalender kommt ein Festival über eine
 Datei, die der Browser selbst zusammensetzt — einzeln an jeder Karte oder alle
 gemerkten auf einmal: iCalendar nach RFC 5545, ganztägig, das Ende einen Tag
-nach dem letzten Festivaltag, Zeilen nach 75 Bytes umbrochen. Die Kennung
-jedes Termins entsteht aus Name, Stadt und Jahr, damit ein zweites Einlesen
-ersetzt statt verdoppelt, auch nach einer Terminverschiebung. Abgesagtes und
-Vergangenes kommt nicht in die Datei.
+nach dem letzten Festivaltag, Zeilen nach 75 Bytes umbrochen. Eingetragen ist
+damit noch nichts, deshalb steht nach dem Klick da, dass die Datei bei den
+Downloads liegt und noch zu öffnen ist. Abgesagtes und Vergangenes kommt nicht
+in die Datei.
+
+Die Kennung jedes Termins entsteht aus Name, Stadt und Jahr, damit ein zweites
+Einlesen ersetzt statt verdoppelt, auch nach einer Terminverschiebung. Findet
+ein Festival im selben Jahr am selben Ort noch einmal statt, hängt die zweite
+Ausgabe ihre Nummer an. Sonst hielte der Kalender beide für denselben Termin
+und behielte nur einen, im Lauf vom 21. Dezember 2026 etwa bei den „Heavy Metal
+Fans" in Hagen (September und Oktober 2027). Die erste Ausgabe behält die
+Kennung, unter der sie schon in Kalendern steht.
 
 **Ähnliche Festivals.** Unter dem Lineup einer Karte stehen, zugeklappt, bis
 zu fünf Festivals, bei denen viele derselben Bands spielen — mit Termin, Ort,
@@ -1578,10 +1648,12 @@ und alle Stationen beider gelten als ein Festival. Rock am Ring und Rock im Park
 teilen alles außer dem Ort und schlagen einander vor. Im Lauf vom 21. Dezember 2026 bekamen 425
 der 1.135 kommenden Festivals mit Lineup mindestens einen Vorschlag.
 
-**Die App bekommt dasselbe.** „App installieren" ist der übliche
-PWA-Weg — dieselbe Seite, derselbe Anwendungsspeicher, derselbe Service
-Worker. Gemerkte Suchen, Merkliste und Neuigkeiten funktionieren dort genauso, auch
-offline: `data.js` liegt mitsamt `D.neu` im Vorrat des Service Workers.
+**Die App bekommt dasselbe.** „App installieren" ist der übliche PWA-Weg —
+dieselbe Seite, derselbe Service Worker. Gemerkte Suchen, Merkliste und
+Neuigkeiten funktionieren dort genauso, auch offline: `data.js` liegt mitsamt
+`D.neu` im Vorrat des Service Workers. Was im Browser schon gemerkt ist, steht
+unter Android und am Rechner in Chrome und Edge auch in der App. Auf iPhone und
+iPad beginnt sie leer, ebenso eine App, die Safari am Mac anlegt.
 
 **Was es (noch) nicht gibt: Push und E-Mail.** Beides ginge, kostet aber sehr
 Verschiedenes. Eine Push-Meldung darf inhaltsleer sein — der Service Worker
@@ -1973,10 +2045,11 @@ einmal falsch in den Daten:
 | `tests/bund/test_webseiten.py` | eine Adresse mit altem Jahr nur, wenn keine Quelle und keine andere Ausgabe eine bessere kennt |
 | `tests/bund/test_vergangen.py` | vergangene Ausgaben 500 Tage behalten: nichts doppelt, nichts verloren, nichts von ruhenden Quellen; was eine Ankündigung von ihnen bekommt und was nie |
 | `tests/ausgabe/test_daten_js.py` | die Prüfung jeder Zahlenreihe vor dem Ausliefern; ein Fehler kostet nur das eine Festival |
-| `tests/ausgabe/test_pwa.py` | der Service Worker: die Hülle nur als Ganzes, Prüfsumme über jedes Byte, kein geteilter Link im Speicher |
+| `tests/ausgabe/test_pwa.py` | der Service Worker: die Hülle nur als Ganzes, Prüfsumme über jedes Byte, kein geteilter Link im Speicher, fremde Speicher bleiben liegen |
 | `tests/ausgabe/test_verorten.py` | vier Ränge auf dem Weg zur Koordinate, das Land als Bedingung, zwei von drei Angaben |
 | `tests/seite/test_sprachdatei.py` | Anführungszeichen, dreizehn Sprachen, Platzhalter, Schlüssel |
 | `tests/seite/test_aufbau.py` | Kette, Felder, Sortierung, Karte, Module, Faltung |
+| `tests/seite/test_merken.py` | Merkliste und gemerkte Suchen: ein zweiter Tab liest nur, Kilometer ab dem neuen Wohnort, Such-Link ohne Browserspeicher, Wohnort im Link, die im Datenschutztext genannten Knöpfe; dazu die Sprachwahl, der Hinweis ohne JavaScript und Hilfetexte, die im Bild bleiben |
 | `tests/seite/test_rechtstexte.py` | Datenschutz, Fußnote und Impressum gegen das, was die Seite wirklich tut: Daten und Quellen, fremde Server und was an sie geht, was auf dem Gerät bleibt, wer sie ausliefert |
 | `tests/test_sammeln.py` | der Ablauf des Laufs: alle Quellen zugleich, Parsefehler, Schweigen, Zwischenspeicher, letzter guter Stand, Takt, Jahreswechsel, Antworten ohne Inhalt |
 | `tests/test_sammelbefehl.py` | der Sammelbefehl als Ganzes mit erfundenen Quellen: vom Dezember in den Januar, eine Quelle wird abgeschaltet, zurückgehaltener Bestand, Bericht |
@@ -2435,8 +2508,9 @@ Ausfall wird im nächsten Lauf erneut gefragt.
 
 ## Bekannte Grenzen
 
-- **Die Seite wiegt beim ersten Besuch 3,3 MB** (gepackt; 9,4 MB roh): 1,4 MB
-  Festivals, die mit jedem Lauf neu kommen, und 1,9 MB Orte und Karte, die bleiben.
+- **Die Seite wiegt beim ersten Besuch 3,5 MB** (gepackt; 10 MB roh): 1,4 MB
+  Festivals, die mit jedem Lauf neu kommen, 1,9 MB Orte und Karte, die bleiben,
+  und 0,2 MB für Seite, Stile und Skripte.
   Das ist der Preis dafür, dass alles ohne Server läuft: 13.950 Festivals,
   50.810 Acts, 116.653 Orte. Danach lädt ein Besuch nur noch die
   Festivaldatei; unterwegs beim ersten Mal ist es trotzdem viel.

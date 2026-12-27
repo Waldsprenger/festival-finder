@@ -293,6 +293,9 @@ def test_die_suche_nach_speicherschluesseln_findet_alle():
 ABGELEGT = {
     "Gemerkte Suchen": {
         "name": "Name", "filter": "den Filter", "gesehen": "ein Datum",
+        # Wie viele Tage die Daten an diesem Datum alt waren. Beim Namen nennt
+        # der Text die Zahl nicht, nur ihren Zweck.
+        "rueckstand": "was seither neu ist",
         "zeit": "Zeitraum", "entfernung": "Entfernungsgrenzen", "preis": "Preisgrenzen",
         "groesse": "Größen", "bands": "Bands", "genre": "Genres", "home": "Ihren Wohnort",
         "lat": "seine Koordinaten", "lon": "seine Koordinaten", "land": "das Land",

@@ -20,13 +20,11 @@ window.FF = window.FF || {};
   if (!D || !Array.isArray(D.festivals)) {
     FF.keineDaten = true;
     const sagen = () => {
-      const texte = (window.I18N && window.I18N.TEXTE['app.noData']) || {};
-      const kurz = (navigator.language || 'de').slice(0, 2);
       const hinweis = document.createElement('p');
       hinweis.className = 'hint err';
       hinweis.style.margin = '2rem';
-      hinweis.textContent = texte[kurz] || texte.de ||
-        'Die Festivaldaten konnten nicht geladen werden. Bitte neu laden.';
+      hinweis.textContent = FF.t ? FF.t('app.noData')
+        : 'Die Festivaldaten konnten nicht geladen werden. Bitte neu laden.';
       (document.querySelector('main') || document.body).prepend(hinweis);
     };
     if (document.readyState === 'loading') {
