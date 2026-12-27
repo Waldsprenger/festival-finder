@@ -10,15 +10,19 @@ import gzip
 import io
 import json
 import os
+import shutil
 import tarfile
+from collections import defaultdict
 from datetime import datetime, timezone
+from subprocess import CompletedProcess
 
 import pytest
 
 from festivalfinder import cli
 from festivalfinder.kern.festival import Festival
 from festivalfinder.netz.abrufer import ZETTEL
-from festivalfinder.werkzeug import gedaechtnis, meldung, neuheiten, preisverlauf
+from festivalfinder.werkzeug import (gazetteer, gedaechtnis, meldung, neuheiten, preisverlauf,
+                                     weltkarte)
 
 
 @pytest.fixture(autouse=True)
@@ -402,6 +406,98 @@ class TestPruefen:
         gedaechtnis.auspacken(archiv_datei, rechner)
         assert not (rechner / "festivals.json").exists()
         assert cli.main(["gedaechtnis", "pruefen"]) == 0
+
+
+class TestAusDemProjekt:
+    """Ortsverzeichnis und Karte liegen einzeln im Zwischenspeicher, und der legt
+    sie über die des Projekts. Montags baut der Lauf sie neu. Wer sie danach im
+    Projekt berichtigte, sah bis Dezember 2026 erst am nächsten Montag etwas."""
+
+    @pytest.fixture
+    def rechner(self, tmp_path, monkeypatch):
+        """Ein Lauf auf GitHub: Projekt, Zwischenspeicher, Downloads. `lauf(...)`
+        gibt zurück, mit welchem Ortsverzeichnis die Seite gebaut wird."""
+        daten, projekt = tmp_path / "data", {"gazetteer.json": "alt", "welt_grob.json": "Karte"}
+        for modul in (cli, gedaechtnis, gazetteer, weltkarte):
+            monkeypatch.setattr(modul, "DATA", daten)
+        auspacken = gedaechtnis.auspacken
+        monkeypatch.setattr(gedaechtnis, "auspacken", lambda datei: auspacken(datei, daten))
+        for modul in (gazetteer, weltkarte):
+            monkeypatch.setattr(modul, "ORDNER", tmp_path / modul.__name__)
+            modul.ORDNER.mkdir()
+        monkeypatch.setattr(gazetteer, "aktuell", lambda: True)
+        monkeypatch.setattr(weltkarte, "vorhanden", lambda: True)
+
+        def git(befehl, *rest):
+            namen = [n.removeprefix("data/") for n in rest[rest.index("--") + 1:]]
+            zeilen = [f"100644 blob {hash(projekt[n])}\tdata/{n}" for n in namen if n in projekt]
+            if befehl == "checkout":
+                for n in namen:
+                    schreib(daten / n, projekt[n])
+            else:
+                assert befehl == "ls-tree"
+            return CompletedProcess([], 0, "\n".join(zeilen), "")
+
+        monkeypatch.setattr(cli.heimlauf, "git_in", lambda _wurzel: git)
+
+        def bauer(modul, name):
+            """Baut aus seinen Downloads; fehlen sie, lädt er den Stand von heute."""
+            def bauen(_netz):
+                if not (download := modul.ORDNER / gazetteer.QUELLEN[0]).exists():
+                    rechner.geladen.append(name)
+                    schreib(download, projekt[name])
+                schreib(daten / name, lies(download))
+                return defaultdict(int) if modul is gazetteer else {}
+            return bauen
+
+        monkeypatch.setattr(gazetteer, "bauen", bauer(gazetteer, "gazetteer.json"))
+        monkeypatch.setattr(weltkarte, "bauen", bauer(weltkarte, "welt_grob.json"))
+
+        def rechner(sammelt: bool) -> str:
+            rechner.geladen.clear()
+            shutil.rmtree(daten)                           # jeder Lauf beginnt frisch,
+            for name, inhalt in projekt.items():           # erst das Projekt,
+                schreib(daten / name, rechner.speicher.get(name, inhalt))     # dann das hier
+            assert cli.main(["gedaechtnis", "auspacken", str(archiv_datei)]) == 0
+            for schritt in ("verzeichnis", "karte"):
+                assert cli.main([schritt, *(["--frisch"] if sammelt else [])]) == 0
+            if sammelt:
+                gedaechtnis.packen(archiv_datei, daten)
+                rechner.speicher = {name: lies(daten / name) for name in projekt}
+            return lies(daten / "gazetteer.json")
+
+        daten.mkdir()
+        archiv_datei = tmp_path / "gedaechtnis.tar.gz"
+        gedaechtnis.packen(archiv_datei, daten)            # eines ohne Projektstand
+        rechner.projekt, rechner.speicher, rechner.geladen = projekt, {}, []
+        return rechner
+
+    def test_eine_neuere_fassung_gilt_sofort_und_bleibt(self, rechner):
+        assert rechner(sammelt=True) == "alt" and len(rechner.geladen) == 2
+        assert rechner(sammelt=False) == "alt" and not rechner.geladen
+        rechner.projekt["gazetteer.json"] = "neu"
+        assert rechner(sammelt=False) == "neu", "gleich nach dem Push"
+        assert not rechner.geladen, "ein Push lädt nichts herunter"
+        assert rechner(sammelt=True) == "neu", "auch, nachdem der Lauf selbst gebaut hat"
+        assert rechner.geladen == ["gazetteer.json"], "die Karte ist dieselbe geblieben"
+        assert rechner(sammelt=True) == "neu" and not rechner.geladen
+
+    def test_was_der_lauf_selbst_erneuert_hat_bleibt_beim_push(self, rechner):
+        """Nach einem Neuanfang hat er jüngere Downloads als das Projekt."""
+        rechner(sammelt=True)
+        rechner.speicher["gazetteer.json"] = "vom Lauf"
+        assert rechner(sammelt=False) == "vom Lauf"
+
+    def test_ein_altes_gedaechtnis_aendert_nichts(self, rechner):
+        rechner.speicher["gazetteer.json"] = "vom letzten Montag"
+        assert rechner(sammelt=False) == "vom letzten Montag"
+
+    @pytest.mark.parametrize("inhalt", [[], {}, {"gazetteer.json": None}])
+    def test_auch_ein_unvollstaendiger_projektstand_haelt_nichts_auf(self, rechner, tmp_path,
+                                                                     inhalt):
+        schreib(tmp_path / "data" / gedaechtnis.PROJEKTSTAND, inhalt)
+        gedaechtnis.packen(tmp_path / "gedaechtnis.tar.gz", tmp_path / "data")
+        assert rechner(sammelt=False) == rechner(sammelt=True) == "alt"
 
 
 class TestBefehl:

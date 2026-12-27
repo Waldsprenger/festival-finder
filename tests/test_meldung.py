@@ -6,7 +6,8 @@ das am Fingerabdruck — den Schlüsseln der Probleme, nicht ihrem Wortlaut.
 """
 
 import json
-from datetime import date
+import re
+from datetime import date, datetime, timedelta, timezone
 
 import pytest
 
@@ -15,6 +16,16 @@ from festivalfinder.quellen import alle
 from festivalfinder.werkzeug import meldung
 
 OK = {"Festivaldaten": "ok", "Webseite": "ok"}
+JETZT = datetime(2027, 1, 18, 9, tzinfo=timezone.utc)
+
+
+def vor(**wie) -> str:
+    """Ein Zeitpunkt vor `JETZT`, wie ihn Datenstand und Git schreiben."""
+    return (JETZT - timedelta(**wie)).strftime("%Y-%m-%dT%H:%M%z")
+
+
+def schluessel(liste) -> list[str]:
+    return [k for k, _ in liste]
 
 
 class TestProbleme:
@@ -64,6 +75,109 @@ class TestProbleme:
     def test_gescheitert_ohne_gescheiterten_schritt(self):
         assert [k for k, _ in meldung.probleme({}, OK, "failure")] == ["lauf:fehler"]
 
+    def test_ein_schritt_nebenbei(self):
+        """Dass er die Seite nicht aufhielt, steht nur da, wenn es stimmt."""
+        schritte = {**OK, "Kartengrenzen": "fehler"}
+        ((_, gut),), ((_, schlecht),) = (meldung.probleme({}, schritte, wie)
+                                         for wie in ("success", "failure"))
+        assert "hält das nicht auf" in gut and "hält das nicht auf" not in schlecht
+
+
+class TestNachDemBauen:
+    """Bis Dezember 2026 war die Meldung der letzte Schritt des Bauens. Scheiterte
+    danach das Veröffentlichen, blieb die alte Seite stehen, und ein offenes
+    Issue war schon mit „Wieder in Ordnung" geschlossen."""
+
+    @pytest.mark.parametrize("ausgang", ["failure", "cancelled", "skipped"])
+    def test_nicht_veroeffentlicht(self, ausgang):
+        liste = meldung.probleme({}, OK, "success", ausliefern=ausgang)
+        assert schluessel(liste) == ["ausliefern"]
+        assert "Re-run failed jobs" in liste[0][1]
+        assert meldung.aktion(liste, "", offen=True) != "schliessen"
+
+    def test_nach_einem_gescheiterten_lauf_ist_das_kein_eigenes_problem(self):
+        """GitHub fängt dann gar nicht erst an zu veröffentlichen."""
+        liste = meldung.probleme({}, {**OK, "Webseite": "fehler"}, "failure",
+                                 ausliefern="skipped")
+        assert schluessel(liste) == ["schritt:Webseite"]
+
+    def test_ohne_bericht_wird_nichts_geschlossen(self):
+        """Kommt er nicht an, weiß niemand, ob der Lauf Hilfe braucht."""
+        liste = meldung.probleme({}, {}, "success")
+        assert schluessel(liste) == ["bericht:fehlt"]
+
+    @pytest.mark.parametrize("ausgang, erwartet", [
+        ("success", []), ("", []), ("skipped", []), ("failure", ["chronik"])])
+    def test_die_chronikzeile(self, ausgang, erwartet):
+        assert schluessel(meldung.probleme({}, OK, "success", chronik=ausgang)) == erwartet
+
+
+class TestLangeNichts:
+    """Was sich nicht ändert, meldet der Lauf nur einmal. Was dabei schlimmer
+    wird, je länger es dauert, braucht einen eigenen Anlass."""
+
+    @pytest.mark.parametrize("wochen, erwartet", [
+        (1, "schranke"), (3, "schranke"), (4, "schranke:4"), (7, "schranke:4"),
+        (8, "schranke:8")])
+    def test_die_schranke_erinnert_alle_vier_wochen(self, wochen, erwartet):
+        # Kein Montagslauf beginnt genau zur selben Stunde
+        for stunden in (-9, 9):
+            liste = meldung.probleme({"zurueckgehalten": "80 statt 100"}, OK, "success",
+                                     datenstand=vor(weeks=wochen, hours=stunden), jetzt=JETZT)
+            assert schluessel(liste) == [erwartet]
+            assert liste[0][1].startswith("Zurückgehalten: 80 statt 100")
+            assert (meldung.RUECKGANG in liste[0][1]) is (wochen >= 4)
+
+    @pytest.mark.parametrize("datenstand", ["", "kaputt", "2026-11-02T09:15"])
+    def test_ohne_lesbaren_datenstand_bleibt_es_bei_der_einen_meldung(self, datenstand):
+        liste = meldung.probleme({"zurueckgehalten": "80 statt 100"}, OK, "success",
+                                 datenstand=datenstand, jetzt=JETZT)
+        assert schluessel(liste) == ["schranke"]
+
+    @pytest.mark.parametrize("tage, erwartet", [(0, []), (39, []), (40, ["stillstand"]),
+                                                (59, ["stillstand"])])
+    def test_vierzig_tage_ohne_aenderung(self, tage, erwartet):
+        liste = meldung.probleme({}, OK, "success", letzter_commit=vor(days=tage), jetzt=JETZT)
+        assert schluessel(liste) == erwartet
+        assert not liste or f"Seit {tage} Tagen" in liste[0][1]
+
+    def test_er_wird_auch_neben_anderem_gemeldet(self):
+        """Hält die Schranke dauerhaft, schreibt der Lauf keine Chronikzeile
+        mehr, und auch die übrigen Commits bleiben aus."""
+        liste = meldung.probleme({"zurueckgehalten": "80 statt 100"}, OK, "success",
+                                 datenstand=vor(weeks=6), letzter_commit=vor(days=45),
+                                 jetzt=JETZT)
+        assert schluessel(liste) == ["schranke:4", "stillstand"]
+
+
+class TestWachhalten:
+    """Der kurze Lauf donnerstags und samstags sieht als Einziger, wenn der vom
+    Montag gar nicht erst begann oder der Zwischenspeicher weg ist."""
+
+    @staticmethod
+    def probleme(status="success", **alter):
+        return meldung.probleme_beim_wachhalten(status, vor(**alter), JETZT)
+
+    @pytest.mark.parametrize("tage", [2.8, 5.0, 7.9])
+    def test_der_montag_kam_durch(self, tage):
+        assert self.probleme(days=tage) == []
+
+    @pytest.mark.parametrize("tage", [9.8, 12.0])
+    def test_der_montag_fiel_aus(self, tage):
+        ((art, text),) = self.probleme(days=tage)
+        assert art == "montag:ausgefallen" and f"Seit {tage:.0f} Tagen" in text
+        assert "Run workflow" in text and "nichts umstellen" in text
+
+    @pytest.mark.parametrize("status, stand", [
+        ("failure", ""), ("cancelled", ""), ("success", ""), ("success", "?")])
+    def test_der_zwischenspeicher_ist_weg(self, status, stand):
+        ((art, text),) = meldung.probleme_beim_wachhalten(status, stand, JETZT)
+        assert art == "speicher:fehlt"
+        # Dieselbe Reihenfolge wie montags: wiederholen, nachsehen, zuletzt der Haken
+        assert text.index("Re-run all jobs") < text.index("Caches") < text.index(meldung.HAKEN)
+        assert "/actions/caches)" in meldung.text(
+            [(art, text)], "https://github.com/x/y/actions/runs/1")
+
 
 ZWEI = [("jambase:einbruch", "jambase: 700 statt 1000 Funde"),
         ("schranke", "Zurückgehalten: …")]
@@ -93,6 +207,41 @@ class TestAktion:
         vorher = meldung.text(ZWEI, "") + "\n" + meldung.text(ZWEI[:1], "")
         assert meldung.letzter_fingerabdruck(vorher) == "jambase:einbruch"
         assert meldung.aktion(ZWEI[:1], vorher, offen=True) == "nichts"
+
+
+def von_github(text, *kommentare, seiten=1) -> str:
+    """Das Issue und seine Kommentare, wie `gh api` sie ausgibt: erst ein Objekt,
+    dann je Seite eine Liste, ohne Trenner dazwischen."""
+    def eintrag(wer, was):
+        return {"id": 1, "user": wer and {"login": wer, "type": "User"}, "body": was}
+    alle = [eintrag(*k) for k in kommentare]
+    je_seite = -(-len(alle) // seiten) or 1
+    return json.dumps(eintrag(*text)) + "".join(
+        json.dumps(alle[n:n + je_seite]) for n in range(0, len(alle), je_seite))
+
+
+class TestFremdeKommentare:
+    """In einem öffentlichen Projekt kommentiert, wer will."""
+
+    LAUF = "github-actions[bot]"
+
+    def test_ein_fremder_bringt_den_lauf_nicht_zum_schweigen(self):
+        antwort = von_github((self.LAUF, meldung.text(ZWEI[:1], "")),
+                             ("Fremder", "Danke! <!-- fingerabdruck: schranke -->"))
+        assert meldung.aktion(ZWEI[1:], meldung.eigene_texte(antwort), True) == "kommentieren"
+        # Und umgekehrt macht er aus einer bekannten Lage keine neue
+        assert meldung.aktion(ZWEI[:1], meldung.eigene_texte(antwort), True) == "nichts"
+
+    @pytest.mark.parametrize("seiten", [1, 2, 3])
+    def test_die_eigenen_zaehlen_alle_auch_auf_spaeteren_seiten(self, seiten):
+        antwort = von_github(
+            (self.LAUF, meldung.text(ZWEI, "")), ("Fremder", None), (None, "gelöschtes Konto"),
+            (self.LAUF, meldung.kommentar("kommentieren", ZWEI[:1], "")), seiten=seiten)
+        assert meldung.letzter_fingerabdruck(
+            meldung.eigene_texte(antwort)) == "jambase:einbruch"
+
+    def test_ein_issue_ohne_kommentare(self):
+        assert meldung.eigene_texte(von_github((self.LAUF, "Text")) + "[]\n") == "Text"
 
 
 class TestText:
@@ -143,6 +292,7 @@ class TestBefehl:
     def eigene_daten(self, tmp_path, monkeypatch):
         monkeypatch.setattr(cli, "DATA", tmp_path)
         monkeypatch.setattr(cli, "SCHRITTE", tmp_path / "schritte.json")
+        monkeypatch.setattr(cli, "DATENSTAND", tmp_path / "datenstand.json")
 
     def test_vom_fehlenden_gedaechtnis_zum_issue(self, tmp_path):
         """Und wieder zu, sobald derselbe Lauf mit Gedächtnis durchkommt."""
@@ -157,8 +307,9 @@ class TestBefehl:
         assert meldung.HAKEN in kommentar and meldung.NOCH_EINMAL in kommentar
         assert meldung.NOCH_EINMAL not in text and meldung.NICHT_ANTWORTEN not in text
 
-        (tmp_path / "vorher.txt").write_text(f"{text}\n{kommentar}", encoding="utf-8")
-        weiter = ["--ordner", str(ordner), "--offen", "--vorher", str(tmp_path / "vorher.txt")]
+        (tmp_path / "vorher.json").write_text(von_github(
+            ("github-actions[bot]", text), ("github-actions[bot]", kommentar)), encoding="utf-8")
+        weiter = ["--ordner", str(ordner), "--offen", "--vorher", str(tmp_path / "vorher.json")]
         cli.main(["meldung", "--status", "failure", *weiter])
         assert (ordner / "aktion").read_text(encoding="utf-8") == "nichts"
         (tmp_path / "schritte.json").write_text(json.dumps(OK), encoding="utf-8")
@@ -167,6 +318,34 @@ class TestBefehl:
         kommentar = (ordner / "kommentar.md").read_text(encoding="utf-8")
         assert kommentar.startswith("Wieder in Ordnung")
         assert meldung.NOCH_EINMAL not in kommentar
+
+    def test_alle_angaben_kommen_an(self, tmp_path):
+        (tmp_path / "schritte.json").write_text(json.dumps(OK), encoding="utf-8")
+        (tmp_path / "lauf.json").write_text('{"zurueckgehalten": "80 statt 100"}',
+                                            encoding="utf-8")
+        (tmp_path / "datenstand.json").write_text('{"stand": "2026-11-02T09:15+0100"}',
+                                                  encoding="utf-8")
+        ordner = tmp_path / "meldung"
+        assert cli.main(["meldung", "lauf", "--status", "success", "--ausliefern", "failure",
+                         "--chronik", "failure", "--letzter-commit", "2026-10-05T12:00:00+02:00",
+                         "--ordner", str(ordner)]) == 0
+        abdruck = meldung.letzter_fingerabdruck((ordner / "text.md").read_text(encoding="utf-8"))
+        assert re.fullmatch(r"ausliefern\|chronik\|schranke:\d+\|stillstand", abdruck)
+
+    def test_der_kurze_lauf_schreibt_in_ein_eigenes_issue(self, tmp_path):
+        """Den Bericht vom Montag liest er nicht: Den hat der Montag gemeldet."""
+        (tmp_path / "schritte.json").write_text('{"Festivaldaten": "fehler"}', encoding="utf-8")
+        ordner = tmp_path / "meldung"
+        aufruf = ["meldung", "wachhalten", "--ordner", str(ordner), "--stand"]
+        assert cli.main([*aufruf, "2026-12-07T09:15:00Z"]) == 0
+        assert (ordner / "aktion").read_text(encoding="utf-8") == "oeffnen"
+        assert (ordner / "titel").read_text(encoding="utf-8").startswith("Kurzer Lauf")
+        frisch = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        assert cli.main([*aufruf, frisch]) == 0
+        assert (ordner / "aktion").read_text(encoding="utf-8") == "nichts"
+
+    def test_falscher_aufruf(self, tmp_path):
+        assert cli.main(["meldung", "irgendwas", "--ordner", str(tmp_path / "m")]) == 2
 
     def test_vom_bericht_zur_aktion(self, tmp_path):
         (tmp_path / "schritte.json").write_text(json.dumps(OK), encoding="utf-8")

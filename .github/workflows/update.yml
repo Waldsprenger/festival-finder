@@ -13,7 +13,7 @@ name: Wöchentliche Aktualisierung
 # nur den Zwischenspeicher zurück. GitHub löscht, was sieben Tage lang niemand
 # angefasst hat - bei einem Lauf je Woche wäre das zu knapp. Zweimal, weil auch
 # ein Montag ausfallen kann: Von Donnerstag zu Donnerstag wären es genau sieben
-# Tage.
+# Tage. Ob der vom Montag ausfiel, sieht er dabei gleich mit.
 #
 # Ein Push ist die dritte Laufart: Er ändert Code, keine Termine. Gebaut und
 # veröffentlicht wird aus dem Bestand des letzten Laufs, gesammelt wird nicht.
@@ -55,20 +55,27 @@ permissions:
   # Für die Meldung, wenn der Lauf Hilfe braucht
   issues: write
 
+# Eine Reihe für alle: Ein Push, der während des Sammelns kommt, wartet und baut
+# danach mit dem neuen Bestand. Warten kann bei GitHub aber nur einer, ein
+# späterer verdrängt ihn. Wartet der Montagslauf hinter einem Push und kommt noch
+# einer, fällt er ganz aus - das meldet der kurze Lauf am Donnerstag.
 concurrency:
   group: pages
   cancel-in-progress: false
 
 jobs:
-  # Donnerstags und samstags: den Zwischenspeicher einmal anfassen, sonst
-  # nichts. Dieselbe Pfadliste wie unten - sonst gilt er als ein anderer. Wer
-  # die Liste ändert, findet das bisherige Gedächtnis nicht wieder. Was ein Lauf
-  # dem nächsten zusätzlich mitgeben soll, gehört deshalb nicht hierher, sondern
-  # in DATEIEN in festivalfinder/werkzeug/gedaechtnis.py.
+  # Donnerstags und samstags: den Zwischenspeicher einmal anfassen und
+  # nachsehen, ob das Gedächtnis darin und von wann es ist. Dieselbe Pfadliste
+  # wie unten - sonst gilt er als ein anderer. Wer die Liste ändert, findet das
+  # bisherige Gedächtnis nicht wieder. Was ein Lauf dem nächsten zusätzlich
+  # mitgeben soll, gehört deshalb nicht hierher, sondern in DATEIEN in
+  # festivalfinder/werkzeug/gedaechtnis.py.
   wachhalten:
     if: github.event.schedule == '17 3 * * 4,6'
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    outputs:
+      stand: ${{ steps.stand.outputs.stand }}
     steps:
       - name: Zwischenspeicher anfassen
         uses: actions/cache/restore@v6
@@ -85,6 +92,18 @@ jobs:
           key: festival-gedaechtnis-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: festival-gedaechtnis-
 
+      # Findet der Schritt davor nichts, bleibt er trotzdem grün. Dieser nicht:
+      # Ohne Gedächtnis gibt es hier nichts zu lesen. Ob es von diesem Montag
+      # ist, entscheidet danach der Auftrag „meldung".
+      - name: Von wann ist das Gedächtnis?
+        id: stand
+        run: |
+          set -o pipefail      # auch ein abgeschnittenes Archiv soll auffallen
+          stand=$(tar -xzOf gedaechtnis/gedaechtnis.tar.gz gedaechtnis.json \
+            | python3 -c 'import json, sys; print(json.load(sys.stdin)["stand"])')
+          echo "stand=$stand" >> "$GITHUB_OUTPUT"
+          echo "Das Gedächtnis ist da, vom $stand" >> "$GITHUB_STEP_SUMMARY"
+
   build:
     if: github.event.schedule != '17 3 * * 4,6'
     runs-on: ubuntu-latest
@@ -95,6 +114,8 @@ jobs:
       # Ob ein Schlüssel für das verschlüsselte Gedächtnis im Release hinterlegt
       # ist. Der Schlüssel selbst steht nur in den Schritten, die ihn brauchen.
       MIT_RELEASE: ${{ secrets.GEDAECHTNIS_SCHLUESSEL != '' }}
+    outputs:
+      chronik: ${{ steps.chronik.outcome }}
     steps:
       # Den Zweig nennen, sonst nähme ein wiederholter Lauf („Re-run jobs") den
       # Commit von damals: Er fragte auch eine Quelle, die inzwischen ruht,
@@ -121,7 +142,9 @@ jobs:
       # Downloads. Das Gedächtnis des letzten Laufs - Bestand, Stand je Quelle,
       # Verläufe, Ortskoordinaten - liegt gepackt in gedaechtnis/ und wird
       # nicht einfach über die Dateien des Projekts gelegt, sondern unten mit
-      # ihnen zusammengeführt (festivalfinder/werkzeug/gedaechtnis.py).
+      # ihnen zusammengeführt (festivalfinder/werkzeug/gedaechtnis.py). Dort
+      # gewinnt auch, was im Projekt seit dem letzten Montag an Ortsverzeichnis
+      # und Kartengrenzen neuer ist als hier im Zwischenspeicher.
       - name: Zwischenspeicher zurückholen
         uses: actions/cache/restore@v6
         with:
@@ -333,38 +356,11 @@ jobs:
           for m in d["meldungen"][:10]:
               print(f"  ! {m}")
           EOF
+            # Ein Schritt nebenbei hält die Seite nicht auf und macht den Lauf
+            # nicht rot. Hier steht, welcher scheiterte und woran.
+            grep -E '^\[[^]]+\] FEHLER' /tmp/lauf.log 2>/dev/null || true
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
-
-      # Ein Strich je Monat, mitversioniert. Er ist fuer sich nuetzlich - die
-      # einzige Stelle, an der sich der Bestand ueber Jahre zurueckverfolgen
-      # laesst - und haelt nebenbei den Zeitplan am Leben: GitHub schaltet
-      # zeitgesteuerte Laeufe in oeffentlichen Projekten ab, wenn 60 Tage lang
-      # niemand ins Projekt geschrieben hat. Die Laeufe selbst zaehlen nicht.
-      - name: Chronik veröffentlichen
-        run: |
-          if [ -z "$(git status --porcelain -- data/chronik.jsonl)" ]; then
-            echo "Chronik unverändert - dieser Monat steht schon drin"
-            exit 0
-          fi
-          git config user.name  "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/chronik.jsonl
-          git commit -m "Chronik: Stand $(date -u +%Y-%m)"
-          git push
-
-      # Wenn die Chronik den Zeitplan doch nicht am Leben haelt, soll das
-      # auffallen, bevor der Lauf abgeschaltet wird - und nicht erst dadurch,
-      # dass er wochenlang nicht mehr laeuft. GitHub kuendigt die Abschaltung
-      # zwar per E-Mail an, aber die liest man leicht weg.
-      - name: Steht das Projekt still?
-        if: always()
-        run: |
-          TAGE=$(( ( $(date -u +%s) - $(git log -1 --format=%ct) ) / 86400 ))
-          echo "Letzter Schreibvorgang vor $TAGE Tagen." >> "$GITHUB_STEP_SUMMARY"
-          if [ "$TAGE" -gt 40 ]; then
-            echo "::warning::Seit $TAGE Tagen wurde nichts ins Projekt geschrieben. GitHub schaltet den Zeitplan nach 60 Tagen ab - die Chronik scheint ihn nicht am Leben zu halten."
-          fi
 
       # Öffentlich bleibt nur der Bericht des Laufs. Entschieden im Dezember
       # 2026: Die gesammelten Daten gibt es nicht mehr als Tabellen zum
@@ -378,50 +374,144 @@ jobs:
         with:
           path: site
 
-      # Ein Issue, wenn der Lauf Hilfe braucht: eines je Problemlage, ein
-      # Kommentar, wenn sie sich ändert, und zu, wenn alles behoben ist
-      # (festivalfinder/werkzeug/meldung.py). Zugewiesen wird es dem Besitzer
-      # des Projekts: Das erste Issue am 14.12.2026, noch im Vorgängerprojekt,
-      # gehörte niemandem und erreichte deshalb auch niemanden - wer das
-      # Projekt nicht beobachtet, ist sonst nicht beteiligt. Ob daraus eine
-      # Mail wird, entscheidet seine Einstellung unter Notifications für
-      # „Participating".
+      # Ein Strich je Monat, mitversioniert. Er ist fuer sich nuetzlich - die
+      # einzige Stelle, an der sich der Bestand ueber Jahre zurueckverfolgen
+      # laesst - und haelt nebenbei den Zeitplan am Leben: GitHub schaltet
+      # zeitgesteuerte Laeufe in oeffentlichen Projekten ab, wenn 60 Tage lang
+      # niemand ins Projekt geschrieben hat. Die Laeufe selbst zaehlen nicht.
       #
-      # In der Mail zur Zuweisung steht nur eine Zeile, Kommentare verschickt
-      # GitHub im Wortlaut. Ein neues Issue bekommt seinen Text deshalb gleich
-      # noch einmal als Kommentar. Die Minute davor ist Vorsicht: Ab wann GitHub
-      # den Zugewiesenen als beteiligt führt, ist nicht beschrieben, und in der
-      # Probe vom 24.12.2026 lag eine Minute dazwischen.
-      #
-      # Das offene Issue wird ohne --label gesucht: Damit fragte gh den
-      # Suchindex, und dem kann ein frisches Issue noch fehlen.
-      #
-      # Ganz am Ende, damit eine Meldung, die nicht durchgeht, das
-      # Veröffentlichen nicht aufhält. Auch wenn schon die Tests scheitern:
-      # Ein Lauf, der sammeln sollte, meldet sich, sobald Code und Pakete da
-      # sind.
-      - name: Meldung
+      # Erst wenn die Seite hochgeladen ist, und ohne sie aufzuhalten: Bis
+      # Dezember 2026 hätte ein Commit während des Laufs genügt, damit GitHub den
+      # Push abweist und deshalb nichts veröffentlicht. Jetzt setzt der Lauf die
+      # Zeile dann auf den neuen Stand und versucht es noch einmal; klappt auch
+      # das nicht, steht es im Issue. --autostash, weil er mehr Dateien geändert
+      # hat, als hier eingereicht werden.
+      - name: Chronik veröffentlichen
+        id: chronik
+        continue-on-error: true
+        run: |
+          if [ -z "$(git status --porcelain -- data/chronik.jsonl)" ]; then
+            echo "Chronik unverändert - dieser Monat steht schon drin"
+            exit 0
+          fi
+          git config user.name  "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/chronik.jsonl
+          git commit -m "Chronik: Stand $(date -u +%Y-%m)"
+          git push || { git pull --rebase --autostash && git push; }
+
+      # Für den Auftrag „meldung", auch nach einem Fehlschlag. Scheiterten schon
+      # die Tests, gibt es nichts weiterzugeben, und auch das ist eine Auskunft.
+      # Überschrieben wird, weil „Re-run jobs" denselben Namen noch einmal ablegt.
+      - name: Laufbericht weitergeben
         if: always() && github.event_name != 'push'
         continue-on-error: true
+        uses: actions/upload-artifact@v7
+        with:
+          name: laufbericht
+          path: |
+            data/lauf.json
+            data/schritte.json
+            data/datenstand.json
+          if-no-files-found: ignore
+          overwrite: true
+          retention-days: 7
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5
+
+  # Ein Issue, wenn der Lauf Hilfe braucht: eines je Problemlage, ein Kommentar,
+  # wenn sie sich ändert, und zu, wenn alles behoben ist
+  # (festivalfinder/werkzeug/meldung.py). Bis Dezember 2026 war das der letzte
+  # Schritt von `build`. Scheiterte danach das Veröffentlichen, erfuhr es
+  # niemand, und ein offenes Issue war schon geschlossen. Deshalb ein eigener
+  # Auftrag, der läuft, wenn die anderen fertig sind, gleich wie sie ausgingen.
+  #
+  # Zugewiesen wird das Issue dem Besitzer des Projekts: Das erste am
+  # 14.12.2026, noch im Vorgängerprojekt, gehörte niemandem und erreichte
+  # deshalb auch niemanden - wer das Projekt nicht beobachtet, ist sonst nicht
+  # beteiligt. Ob daraus eine Mail wird, entscheidet seine Einstellung unter
+  # Notifications für „Participating".
+  #
+  # In der Mail zur Zuweisung steht nur eine Zeile, Kommentare verschickt GitHub
+  # im Wortlaut. Ein neues Issue bekommt seinen Text deshalb gleich noch einmal
+  # als Kommentar. Die Minute davor ist Vorsicht: Ab wann GitHub den Zugewiesenen
+  # als beteiligt führt, ist nicht beschrieben, und in der Probe vom 24.12.2026
+  # lag eine Minute dazwischen.
+  meldung:
+    needs: [wachhalten, build, deploy]
+    if: always() && github.event_name != 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      # Wer sich meldet, zugleich das Etikett des Issues. Die kurzen Läufe haben
+      # ein eigenes: Sie prüfen anderes, und im selben schlösse der eine Lauf,
+      # was der andere gerade geöffnet hat.
+      WER: ${{ github.event.schedule == '17 3 * * 4,6' && 'wachhalten' || 'lauf' }}
+      STATUS: ${{ github.event.schedule == '17 3 * * 4,6' && needs.wachhalten.result || needs.build.result }}
+    steps:
+      # Mit dem ganzen Verlauf: Gesucht wird unten der letzte Commit, den ein
+      # Mensch geschrieben hat
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.ref }}
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Abhängigkeiten
+        run: pip install -r requirements.txt
+
+      - name: Laufbericht holen
+        if: env.WER == 'lauf'
+        continue-on-error: true
+        uses: actions/download-artifact@v5
+        with:
+          name: laufbericht
+          path: data
+
+      # Das offene Issue wird ohne --label gesucht: Damit fragte gh den
+      # Suchindex, und dem kann ein frisches Issue noch fehlen. Seine Texte
+      # kommen mit dem Namen dessen, der sie schrieb - kommentieren darf hier
+      # jeder, zählen soll nur, was der Lauf selbst schrieb.
+      #
+      # Beim letzten Commit zählen die des Laufs nicht mit: Ob GitHub sie als
+      # Lebenszeichen gelten lässt, steht nirgends. Bis Dezember 2026 zählten sie,
+      # und mit jeder Chronikzeile sah ein verlassenes Projekt wieder lebendig aus.
+      - name: Meldung
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh label create lauf --color B60205 \
-            --description "Meldungen des wöchentlichen Laufs" 2>/dev/null || true
+          gh label create "$WER" --color B60205 \
+            --description "Meldungen des Laufs auf GitHub" 2>/dev/null || true
           nr=$(gh issue list --state open --limit 100 --json number,labels \
-            --jq '[.[] | select(any(.labels[]; .name == "lauf"))][0].number // empty')
-          : > /tmp/vorher.txt
+            --jq "[.[] | select(any(.labels[]; .name == \"$WER\"))][0].number // empty")
+          : > /tmp/vorher.json
           offen=""
           if [ -n "$nr" ]; then
-            gh issue view "$nr" --json body,comments --jq '.body, .comments[].body' > /tmp/vorher.txt
+            issue="repos/$GITHUB_REPOSITORY/issues/$nr"
+            { gh api "$issue"; gh api --paginate "$issue/comments?per_page=100"; } > /tmp/vorher.json
             offen="--offen"
           fi
-          aktion=$(python -m festivalfinder meldung --status "${{ job.status }}" $offen \
-            --vorher /tmp/vorher.txt --ordner /tmp/meldung \
+          mensch=$(git log --format='%cI %an' | grep -v ' github-actions\[bot\]$' | head -1 | cut -d' ' -f1)
+          aktion=$(python -m festivalfinder meldung "$WER" --status "$STATUS" $offen \
+            --ausliefern "${{ needs.deploy.result }}" --chronik "${{ needs.build.outputs.chronik }}" \
+            --stand "${{ needs.wachhalten.outputs.stand }}" --letzter-commit "$mensch" \
+            --vorher /tmp/vorher.json --ordner /tmp/meldung \
             --lauf-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID")
           echo "Meldung: $aktion"
+          cat /tmp/meldung/text.md >> "$GITHUB_STEP_SUMMARY"
           if [ "$aktion" = oeffnen ]; then
-            url=$(gh issue create --label lauf --title "$(cat /tmp/meldung/titel)" \
+            url=$(gh issue create --label "$WER" --title "$(cat /tmp/meldung/titel)" \
               --body-file /tmp/meldung/text.md)
             echo "$url"
             nr="${url##*/}"
@@ -437,13 +527,3 @@ jobs:
             schliessen)   gh issue comment "$nr" --body-file /tmp/meldung/kommentar.md \
                             && gh issue close "$nr" ;;
           esac
-
-  deploy:
-    needs: build
-    runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - id: deployment
-        uses: actions/deploy-pages@v5

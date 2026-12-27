@@ -26,6 +26,12 @@ auch über neuere. Jetzt reisen sie gepackt, und beim Auspacken gilt:
   die seitdem kein Lauf mehr anfasste, gehen beim Packen (beides über
   `python -m festivalfinder gedaechtnis`).
 
+Ortsverzeichnis und Kartengrenzen reisen daneben, als einzelne Dateien im
+Zwischenspeicher. Der legt sie weiterhin über die des Projekts, und das soll er
+auch: Der Lauf baut sie montags neu, und der nächste Push soll nicht wieder die
+alten zeigen. Hat sie seitdem jemand im Projekt erneuert, holt der Lauf sie von
+dort zurück (`aus_dem_projekt`).
+
 Kommt gar keines zurück, endet der Lauf auf GitHub, bevor er sammelt oder baut
 (`python -m festivalfinder gedaechtnis pruefen`): Finge er von vorn an, verdeckte
 sein neues Gedächtnis das gute, das vielleicht nur gerade nicht zu erreichen war.
@@ -53,9 +59,11 @@ from pathlib import Path
 
 from ..pfade import DATA, lies_json, schreib_bytes, schreib_json
 
+#: Name → Fassung des Projekts, die es gab, als der Lauf die Datei zuletzt baute
+PROJEKTSTAND = "projektstand.json"
 #: Einzelne Dateien in data/, die der nächste Lauf braucht
 DATEIEN = ("festivals.json", "lauf.json", "datenstand.json", "quellen_stand.json",
-           "preis_verlauf.json", "bestand_verlauf.json", "geo.json")
+           "preis_verlauf.json", "bestand_verlauf.json", "geo.json", PROJEKTSTAND)
 #: Der Stand je Quelle
 SCHNAPPSCHUSS = re.compile(r"^schnappschuss/[a-z0-9]+\.json\.gz$")
 #: Das Inhaltsverzeichnis: im Archiv und, nach dem Packen, neben den Daten
@@ -204,6 +212,46 @@ def auspacken(datei: Path, daten: Path = DATA,
     if neuer:
         schreib_json(daten / VERZEICHNIS, verzeichnis)
     return was
+
+
+def _fassungen(git, namen) -> dict[str, str]:
+    """Name → Kennung der Fassung im Projekt. Was nicht mitversioniert ist, fehlt."""
+    zeilen = git("ls-tree", "HEAD", "--", *(f"data/{n}" for n in namen)).stdout.splitlines()
+    return {pfad.removeprefix("data/"): kennung
+            for _rechte, _art, kennung, pfad in (z.split(maxsplit=3) for z in zeilen)}
+
+
+def _projektstand() -> dict[str, str]:
+    stand = lies_json(DATA / PROJEKTSTAND)
+    return stand if isinstance(stand, dict) else {}
+
+
+def aus_dem_projekt(git, namen) -> list[str]:
+    """Zurückholen, was im Projekt neuer ist als das, was der Lauf zuletzt baute.
+
+    Bis Dezember 2026 sah, wer das Ortsverzeichnis berichtigte, nach dem Push
+    noch bis Montag das alte. Ein Gedächtnis von damals kennt keinen
+    Projektstand; dann bleibt alles, wie es ist.
+    """
+    if not (gebaut := _projektstand()):
+        return []
+    neuer = [n for n, kennung in _fassungen(git, namen).items()
+             if n in gebaut and gebaut[n] != kennung]
+    if not neuer or git("checkout", "HEAD", "--", *(f"data/{n}" for n in neuer)).returncode:
+        return []
+    # Leer heißt: Dagegen sind die Downloads des Laufs veraltet
+    schreib_json(DATA / PROJEKTSTAND, {**gebaut, **dict.fromkeys(neuer, "")})
+    return neuer
+
+
+def downloads_veraltet(namen) -> bool:
+    gebaut = _projektstand()
+    return any(gebaut.get(n) == "" for n in namen)
+
+
+def gebaut_merken(git, namen) -> None:
+    """Der Lauf hat diese Dateien gerade neu gebaut."""
+    schreib_json(DATA / PROJEKTSTAND, {**_projektstand(), **_fassungen(git, namen)})
 
 
 def _vorher(tag) -> bool:

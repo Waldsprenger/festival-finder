@@ -17,6 +17,7 @@ import pytest
 
 from festivalfinder.ausgabe import pwa
 from festivalfinder.pfade import BASE, DATA, SITE
+from festivalfinder.werkzeug import gazetteer
 
 DATENSCHUTZ = (SITE / "datenschutz.html").read_text(encoding="utf-8")
 
@@ -59,31 +60,26 @@ def test_die_genannten_ortsnamen_gibt_es_auch():
 def test_das_nachgeladene_verzeichnis_steht_im_text():
     """Was nachgeladen wird, gehört genannt — auch wenn es vom eigenen Server kommt.
 
-    Die Verzeichnisse für die Wohnortsuche werden nicht mitversioniert; ohne sie
-    lässt sich nur prüfen, dass der Text sie überhaupt erwähnt.
+    Das Verzeichnis selbst liegt nicht im Projekt, nur seine vier Zahlen. Bis
+    Dezember 2026 fehlten auch die, und auf GitHub fiel dieser Test still aus.
     """
-    assert "nach" in DATENSCHUTZ and "Verzeichnis" in DATENSCHUTZ, \
-        "das nachgeladene Verzeichnis kommt im Text nicht vor"
+    wirklich = json.loads((DATA / "wohnort_zahlen.json").read_text(encoding="utf-8"))
+    assert genannte_zahl(r"Postleitzahlen aus (\d+) Ländern") == wirklich.pop("laender")
+    muster = {"gebiete": r"zu rund ([\d.]+) Gebieten",
+              "orte": r"sowie rund ([\d.]+)\s+Ortsnamen weltweit",
+              "zweitnamen": r"rund ([\d.]+)\s+Zweitnamen"}
+    assert set(wirklich) == set(muster)
+    for was, zahl in wirklich.items():
+        genannt = genannte_zahl(muster[was])
+        assert nah_dran(genannt, zahl), f"{was}: genannt {genannt}, wirklich {zahl}"
 
-    wohnort_datei = DATA / "wohnort.json"
-    if not wohnort_datei.exists():
-        pytest.skip("wohnort.json liegt nicht vor (wird nicht mitversioniert)")
 
-    wohnort = json.loads(wohnort_datei.read_text(encoding="utf-8"))
-    plz_fern = wohnort.get("plz") or {}
-    gebiete = sum(len(v) for v in plz_fern.values())
-
-    genannt_laender = genannte_zahl(r"Postleitzahlen aus (\d+) Ländern")
-    assert genannt_laender == len(plz_fern), \
-        f"genannt {genannt_laender} Länder, wirklich {len(plz_fern)}"
-
-    genannt_gebiete = genannte_zahl(r"zu rund ([\d.]+) Gebieten")
-    assert nah_dran(genannt_gebiete, gebiete), f"genannt {genannt_gebiete}, wirklich {gebiete}"
-
-    for muster, schluessel in ((r"sowie rund ([\d.]+)\s*\n?\s*Ortsnamen weltweit", "orte"),
-                               (r"rund ([\d.]+)\s*\n?\s*Zweitnamen", "zweitnamen")):
-        genannt, wirklich = genannte_zahl(muster), len(wohnort.get(schluessel) or [])
-        assert nah_dran(genannt, wirklich), f"{schluessel}: genannt {genannt}, wirklich {wirklich}"
+def test_die_kleine_datei_passt_zum_verzeichnis():
+    """Zu prüfen nur dort, wo es gebaut wurde: am eigenen Rechner."""
+    if not (datei := DATA / "wohnort.json").exists():
+        pytest.skip("wohnort.json liegt nicht im Projekt")
+    assert gazetteer.wohnort_zahlen(json.loads(datei.read_text(encoding="utf-8"))) == \
+        json.loads((DATA / "wohnort_zahlen.json").read_text(encoding="utf-8"))
 
 
 def test_kein_versprechen_von_nur_dach():

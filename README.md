@@ -161,7 +161,8 @@ python -m festivalfinder alles --frist 240    # nach vier Stunden nichts mehr ab
 Rechner — weder die Quellen noch Nominatim. Damit lässt sich eine Änderung am
 Code gegen genau dieselben Seiten prüfen, ohne die Quellen ein zweites Mal zu
 belasten. Ortsverzeichnis und Kartengrenzen überspringt `alles` von selbst,
-solange ihre Dateien vollständig da sind; die Schrift gehört nicht mehr zum
+solange ihre Dateien vollständig da sind; nur mit `--frisch` baut es sie immer
+neu, aus den vorhandenen Downloads. Die Schrift gehört nicht mehr zum
 regelmäßigen Lauf, sie liegt fertig im Projekt.
 
 Die Webseite braucht keinen Server; `site/index.html` lässt sich per
@@ -169,23 +170,27 @@ Doppelklick öffnen.
 
 ## Die Quellen
 
-| Quelle | Weg zu den Adressen | Seiten | Einträge |
-|---|---|---:|---:|
-| festivism.com | Sitemap; ein Nachschlagewerk ohne Termine | 5.206 | 4.847 |
-| festivalsunited.com | Sitemap je Jahrgang **und** alle Länderseiten | 3.235 | 2.755 |
-| festivalabroad.com | Sitemap; Titel, wo das Datenblatt fehlt | 3.261 | 3.223 |
-| festivalplaner.de | Sitemap, ohne vergangene Ausgaben und Testeinträge; seit Dezember 2026 | 2.667 | – |
-| wannafest.com | `sitemaps/festivals-1.xml` | 2.113 | 1.072 |
-| festivalfinder.eu | Trefferliste der European Festivals Association, geblättert | 2.072 | 413 |
-| festivalticker.de | alle Listenseiten: Jahres-, Monats-, Länder- und Statusarchive; angehalten seit dem 24. Dezember 2026 | 1.971 | 1.966 |
-| festival-alarm.com | Jahresseiten **und** die Regionsseiten je Land | 935 | 930 |
-| festivalhopper.de | `sitemap-festivals.xml`, Jahrgang steht in der Adresse | 746 | 705 |
-| festileaks.com | die Liste der Agenda, 20 Festivals je Seite; seit Dezember 2026 | 21 | 409 |
-| festivalflyer.com | die Startseite, mehr ist nicht erreichbar; ruht seit Oktober 2026 | 12 | 1 |
-| festivalinfo.nl | 13 Monatsseiten, je Festival ein Datenblatt; ruht bis zur Zustimmung | 13 | – |
-| technoairlines.com | Festivalkarten der Sitemap, Jahrgang steht in der Adresse; ruht bis zur Zustimmung | 892 | – |
-| touslesfestivals.com | die Agenda Seite für Seite, je Festival ein Datenblatt; ruht bis zur Zustimmung | rund 120 | – |
-| thatfestivalsite.com | Sitemap ohne brauchbares Änderungsdatum, nur alle vier Wochen; ruht bis zur Zustimmung | 1.699 | – |
+| Quelle | Weg zu den Adressen | Seiten (2026) |
+|---|---|---:|
+| festivism.com | Sitemap; ein Nachschlagewerk ohne Termine | 5.206 |
+| festivalsunited.com | Sitemap je Jahrgang **und** alle Länderseiten | 3.235 |
+| festivalabroad.com | Sitemap; Titel, wo das Datenblatt fehlt | 3.261 |
+| festivalplaner.de | Sitemap, ohne vergangene Ausgaben und Testeinträge; seit Dezember 2026 | 2.667 |
+| wannafest.com | `sitemaps/festivals-1.xml` | 2.113 |
+| festivalfinder.eu | Trefferliste der European Festivals Association, geblättert | 2.072 |
+| festivalticker.de | alle Listenseiten: Jahres-, Monats-, Länder- und Statusarchive; angehalten seit dem 24. Dezember 2026 | 1.971 |
+| festival-alarm.com | Jahresseiten **und** die Regionsseiten je Land | 935 |
+| festivalhopper.de | `sitemap-festivals.xml`, Jahrgang steht in der Adresse | 746 |
+| festileaks.com | die Liste der Agenda, 20 Festivals je Seite; seit Dezember 2026 | 21 |
+| festivalflyer.com | die Startseite, mehr ist nicht erreichbar; ruht seit Oktober 2026 | 12 |
+| festivalinfo.nl | 13 Monatsseiten, je Festival ein Datenblatt; ruht bis zur Zustimmung | 13 |
+| technoairlines.com | Festivalkarten der Sitemap, Jahrgang steht in der Adresse; ruht bis zur Zustimmung | 892 |
+| touslesfestivals.com | die Agenda Seite für Seite, je Festival ein Datenblatt; ruht bis zur Zustimmung | rund 120 |
+| thatfestivalsite.com | Sitemap ohne brauchbares Änderungsdatum, nur alle vier Wochen; ruht bis zur Zustimmung | 1.699 |
+
+Wie viele Festivals jede Quelle zuletzt beigetragen hat, steht hier nicht, denn das
+ändert sich mit jedem Lauf. Es steht im veröffentlichten Laufbericht
+`/daten/lauf.json` unter `quellen`.
 
 Die zweiten Wege sind nachgemessen, nicht geraten: Über die Länderseiten von
 festivalsunited sind 30 Detailseiten erreichbar, die in der Sitemap fehlen —
@@ -1232,7 +1237,7 @@ wenn sich das Verzeichnis wirklich ändert. Die Seite zeichnet die Liste, bevor
 `geo.js` da ist, und holt sie im Leerlauf nach — Karte und Wohnortsuche warten
 darauf, die Liste nicht.
 
-Der Code liegt in zwölf Teilen: `karte.js` zeichnet die Landkarte und kennt vom
+Der Code liegt in mehreren Teilen: `karte.js` zeichnet die Landkarte und kennt vom
 Rest nur vier Handgriffe (`start`, `zeichnen`, `setzePins`, `zentrieren`), die
 übrigen teilen sich `FF` als einzigen Namensraum. Deutsche Texte stehen ausschließlich in
 `i18n.js` — auch die Hilfetexte hinter den Fragezeichen, die früher zusätzlich
@@ -1596,7 +1601,7 @@ unter **Settings → Pages → Source** *GitHub Actions* wählen.
 | Wann | Was |
 |---|---|
 | montags 03:17 UTC | `alles --frisch --frist 240`: jede Seite neu abrufen, die sich geändert haben kann, danach verwaisten Cache löschen |
-| donnerstags und samstags 03:17 UTC | nur den Zwischenspeicher zurückholen, damit GitHub ihn nicht löscht |
+| donnerstags und samstags 03:17 UTC | nur den Zwischenspeicher zurückholen, damit GitHub ihn nicht löscht, und nachsehen, von wann das Gedächtnis darin ist |
 | bei jedem Push auf `main` | `alles --ohne-sammeln`: aus dem Bestand des letzten Laufs neu erzeugen und veröffentlichen |
 | von Hand unter *Actions* | wie montags, aber ohne die Quellen, die in dieser Woche schon geantwortet haben |
 
@@ -1616,6 +1621,13 @@ abgeleitet wird: `data.js`, `geo.js`, `orte.js`, `plz.js`, die Einzelseite.
 Fehlt der Bestand, bricht der Lauf ab, und die Seite bleibt, wie sie ist: Ein
 Push fragt keine Quelle, auch nicht, wenn der Zwischenspeicher einmal nicht
 antwortet. Gesammelt wird montags oder von Hand.
+
+**Einer nach dem anderen.** Läuft schon ein Lauf, wartet der nächste: Ein Push
+während des Sammelns baut danach mit dem neuen Bestand. Warten kann bei GitHub
+aber nur einer, ein späterer verdrängt ihn. Kommen am Montagmorgen zwei Pushs kurz
+nacheinander, kann so der Montagslauf ausfallen, ohne dass einer seiner Schritte
+beginnt. Das bemerkt der kurze Lauf am Donnerstag: Ist das Gedächtnis älter als
+acht Tage, hat seitdem niemand gesammelt, und er meldet sich.
 
 Neu gefragt wird jede Seite, die sich geändert haben kann, weil die Quellen
 still korrigieren: Ein verschobener Termin käme sonst erst an, wenn die Seite
@@ -1644,9 +1656,8 @@ Workflow mitbringen, und der dürfte ihn lesen. Bei jemandem, von dem hier noch
 nichts übernommen wurde, startet er erst nach einer Freigabe durch den Besitzer
 des Projekts. Fremde Workflows also ansehen, bevor man sie freigibt.
 
-Beim Zurückholen wird nichts einfach darübergelegt, sondern zusammengeführt —
-bis Dezember 2026 legte der Zwischenspeicher seine Dateien über die des
-Projekts, auch über neuere:
+Beim Zurückholen wird zusammengeführt. Bis Dezember 2026 legte der
+Zwischenspeicher seine Dateien einfach über die des Projekts, auch über neuere:
 
 * Eine Datei aus dem Gedächtnis gilt nur, wenn es neuer ist als das, was schon
   da ist, oder wenn sie fehlt.
@@ -1655,6 +1666,13 @@ Projekts, auch über neuere:
 * Beim Stand je Quelle gewinnt der jüngere. Den von festivalticker brachte bis
   zum 24. Dezember 2026 ein Lauf von zu Hause ins Projekt — der ältere aus dem
   Zwischenspeicher durfte ihn nicht schlagen.
+* Ortsverzeichnis, Postleitzahlen und Kartengrenzen liegen einzeln im
+  Zwischenspeicher, nicht im Archiv. Der Montagslauf baut sie neu, und der nächste
+  Push übernimmt sie von ihm. Hat sie seit dem letzten Montag jemand im Projekt
+  berichtigt, gilt sofort die Fassung aus dem Projekt. Am nächsten Montag lädt der
+  Lauf dann auch die Grunddaten neu (GeoNames, Natural Earth), denn aus seinen
+  alten Downloads entstünde wieder der alte Stand. Bis Dezember 2026 fehlte das:
+  Eine berichtigte Datei wäre nach dem Push nicht angekommen.
 * Aus dem Archiv kommt nur, was nach `data/` gehört, und nur, was sich lesen
   lässt. Eine halbe Datei bleibt draußen, und der Lauf endet.
 * Was noch von den drei Quellen stammen kann, die im Dezember 2026 herausfielen,
@@ -1667,7 +1685,9 @@ GitHub löscht, was im Zwischenspeicher sieben Tage lang niemand angefasst hat.
 Bei einem Lauf je Woche wäre das zu knapp; deshalb holt ihn donnerstags und
 samstags ein kurzer Lauf zurück, ohne eine einzige Anfrage bei den Quellen.
 Zweimal, weil auch ein Montag ausfallen kann: Von Donnerstag zu Donnerstag wären
-es genau sieben Tage. Ginge das Gedächtnis doch verloren, begännen Preis- und
+es genau sieben Tage. Kommt dabei nichts Lesbares zurück, schlägt er an. Bis
+Dezember 2026 blieb er auch dann grün, und erst der nächste Montagslauf wäre
+gescheitert. Ginge das Gedächtnis doch verloren, begännen Preis- und
 Bestandsverlauf von vorn, vergangene Ausgaben, die keine Quelle mehr führt,
 fehlten ganz, und für einen Lauf fehlte der Stand der Quellen, die gerade nicht
 antworten. Der von festivalticker käme gar nicht wieder, denn dort fragt kein Lauf
@@ -1736,11 +1756,17 @@ Seite nie gezeigt hat.
 ### Wenn der Lauf Hilfe braucht
 
 Steht im Bericht eine Warnung, ist ein Schritt gescheitert, der Bestand
-zurückgehalten oder das Gedächtnis nicht zurückgekommen, öffnet der Lauf ein
-Issue mit dem Label `lauf` und weist es dem Besitzer des Projekts zu
-([werkzeug/meldung.py](festivalfinder/werkzeug/meldung.py)).
+zurückgehalten, das Gedächtnis nicht zurückgekommen oder die fertige Seite nicht
+veröffentlicht, öffnet der Lauf ein Issue mit dem Label `lauf` und weist es dem
+Besitzer des Projekts zu ([werkzeug/meldung.py](festivalfinder/werkzeug/meldung.py)).
 Das gilt für Läufe, die sammeln sollten; scheitert ein Push, etwa weil das
-Gedächtnis fehlt, steht es nur unter *Actions*.
+Gedächtnis fehlt, steht es nur unter *Actions*. Die kurzen Läufe donnerstags und
+samstags haben ein eigenes Issue mit dem Label `wachhalten`. Es geht auf, wenn der
+Zwischenspeicher leer ist oder seit mehr als acht Tagen kein Lauf gesammelt hat.
+
+Gemeldet wird in einem eigenen Auftrag, wenn alles andere fertig ist. Bis Dezember
+2026 kam die Meldung vor dem Veröffentlichen: Scheiterte das, stand es nirgends,
+und ein offenes Issue war da schon als erledigt geschlossen.
 
 Erst die Zuweisung macht den Besitzer zum Beteiligten: Das erste Issue, im
 Probelauf vom 14. Dezember 2026 noch im Vorgängerprojekt, gehörte niemandem und
@@ -1759,6 +1785,12 @@ bestehen, bleibt es offen und still; ändert sich die Lage, folgt ein Kommentar;
 ist alles behoben, schließt es der Lauf selbst. Was „dieselben Probleme" sind,
 steht unsichtbar am Ende jeder Meldung — die Art jedes Problems, nicht seine
 Zahlen: Ob wannafest 700 oder 690 statt 1.000 Funde liefert, ist dieselbe Lage.
+Eine Ausnahme gibt es: Hält die Schranke den Bestand zurück, erinnert der Lauf alle
+vier Wochen daran, denn so lange veraltet die Seite.
+
+Gelesen wird dafür nur, was der Lauf selbst ins Issue schrieb. Kommentieren darf dort
+jeder, und bis Dezember 2026 hätte ein fremder Kommentar mit der passenden Zeile die
+nächste Meldung verhindert.
 
 ### Am 24. Dezember 2026: das Projekt neu angelegt
 
@@ -1799,18 +1831,25 @@ der Bestand über die Jahre gewachsen, kam festivalticker je wieder? Dass ihr
 Commit nebenbei den Zeitplan am Leben hält, ist die Folge davon und kein
 Kunstgriff. Ein leerer Commit täte es technisch auch und wäre genau das: leer.
 
-Zwei Dinge, die dabei zu beachten sind:
+Drei Dinge, die dabei zu beachten sind:
 
+* **Die Zeile hält die Seite nicht auf.** Eingereicht wird sie erst, wenn die neue
+  Seite hochgeladen ist. Kam während des Laufs ein Commit dazu, weist GitHub sie ab;
+  dann setzt der Lauf sie auf den neuen Stand und versucht es noch einmal. Klappt
+  auch das nicht, steht es im Issue. Bis Dezember 2026 wäre in diesem Fall die ganze
+  Seite nicht hinausgegangen.
 * **Keine Schleife.** Der Workflow hört auch auf `push`. Ein Push mit dem
   `GITHUB_TOKEN` löst aber keinen Workflow aus — das verhindert GitHub, um
   genau diese Rekursion zu unterbinden. Wer das später auf einen persönlichen
   Token umstellt, baut sich eine.
 * **Der Lauf prüft sich selbst.** Ob ein Commit der Actions-Kennung wirklich
-  als „Aktivität" zählt, sagt GitHub nirgends verbindlich zu. Deshalb rechnet
-  jeder Lauf außer denen am Donnerstag und Samstag aus, wie lange der letzte
-  Schreibvorgang her ist, und meldet es in der Zusammenfassung; über 40 Tagen
-  wird daraus eine Warnung. GitHub kündigt die Abschaltung zwar auch per E-Mail
-  an, aber die liest man leicht weg.
+  als „Aktivität" zählt, sagt GitHub nirgends verbindlich zu. Deshalb zählt der
+  Lauf seine eigenen nicht mit: Er rechnet aus, wie lange der letzte Commit eines
+  Menschen her ist, und ab 40 Tagen steht im Issue, was zu tun ist — eine kleine
+  Änderung genügt. Bis Dezember 2026 zählte er die eigenen mit. Weil die Chronik
+  jeden Monat schreibt, wären 40 Tage nie zusammengekommen, und gestanden hätte es
+  nur in der Zusammenfassung des Laufs. GitHub kündigt die Abschaltung zwar auch
+  per E-Mail an, aber die liest man leicht weg.
 
 Was daran hängt, ist mehr als der Bestand einer Woche: Steht der Zeitplan,
 fasst niemand mehr den Zwischenspeicher an, und nach sieben Tagen verschwindet
@@ -1925,7 +1964,7 @@ einmal falsch in den Daten:
 | `tests/netz/test_lesen.py` | Datenblatt und Sitemap: jede Form, die vorkommt, was keine ist, und kaputter Text, an dem früher ein Suchmuster hängen blieb |
 | `tests/netz/test_robots.py` | robots.txt nach RFC 9309: Sterne, Dollar, längste Regel, eigene Gruppe, angeglichene Schreibweise |
 | `tests/netz/test_unveraendert.py` | was gleich blieb, bleibt liegen: Stand der Quelle, bedingte Anfrage (304), Frist von vier bis sechs Wochen, Aufräumen |
-| `tests/quellen/test_korpus.py` | die Leser an 20 echten, eingefrorenen Seiten, fünf davon gekürzt |
+| `tests/quellen/test_korpus.py` | die Leser an eingefrorenen Seiten: Termin, Ort, Preis und Acts wie auf der Seite; aus einer kaputten wird kein Festival |
 | `tests/quellen/test_eigenheiten.py` | was einzelne Quellen anders machen als alle anderen |
 | `tests/bund/test_stufen.py` | die neun Stufen, jede mit ihrer Sicherung |
 | `tests/bund/test_termine.py` | über den Zeitraum abstimmen, zwei Ausgaben eines Jahres, Feste über Silvester |
@@ -1945,12 +1984,12 @@ einmal falsch in den Daten:
 | `tests/test_sperrliste.py` | gesperrte Links und Festivals, und dass ein Tippfehler in der Liste keine Sperre aufhebt |
 | `tests/test_werkzeug.py` | Preisgeschichte und der Stand je Quelle |
 | `tests/test_heimlauf.py` | der wöchentliche Heimlauf: dass er zurzeit steht, Takt bis zum Samstag, Ruhe nach einer Absage, nur der Stand wird veröffentlicht, die Aufgabe |
-| `tests/test_gedaechtnis.py` | das Gedächtnis des Serverlaufs: der neuere Stand gewinnt, nichts landet außerhalb von `data/`, was von den drei entfernten Quellen stammen kann, geht, ein gescheitertes Packen lässt das letzte liegen, und ohne Gedächtnis endet der Lauf |
-| `tests/test_workflow.py` | der Ablauf auf GitHub: Das Gedächtnis wird geprüft, bevor gesammelt oder gebaut wird; fehlt es, legt der Lauf auch keines ab und meldet sich |
-| `tests/test_meldung.py` | ein Issue je Problemlage: öffnen, kommentieren, schließen |
+| `tests/test_gedaechtnis.py` | das Gedächtnis des Serverlaufs: der neuere Stand gewinnt, auch ein berichtigtes Ortsverzeichnis im Projekt, nichts landet außerhalb von `data/`, was von den drei entfernten Quellen stammen kann, geht, ein gescheitertes Packen lässt das letzte liegen, und ohne Gedächtnis endet der Lauf |
+| `tests/test_workflow.py` | der Ablauf auf GitHub: Das Gedächtnis wird geprüft, bevor gesammelt oder gebaut wird; fehlt es, legt der Lauf auch keines ab und meldet sich; was nebenbei scheitert, hält die Seite nicht auf; gemeldet wird erst nach dem Veröffentlichen |
+| `tests/test_meldung.py` | ein Issue je Problemlage: öffnen, kommentieren, schließen; was die kurzen Läufe melden; fremde Kommentare zählen nicht |
 | `tests/test_neuheiten.py` | seit wann wir was kennen — und wann das schweigt: anderer Name, andere Schreibweise, eine Quelle weniger |
 | `tests/test_chronik.py` | genau eine Zeile je Monat, auch nach einer Pause |
-| `tests/test_werkzeug_netz.py` | Ausfall des Kartendienstes ist kein „Ort unbekannt"; Postleitzahlen der Welt verdichten |
+| `tests/test_werkzeug_netz.py` | Ausfall des Kartendienstes ist kein „Ort unbekannt" und hält den Lauf nicht auf; Postleitzahlen der Welt verdichten |
 | `tests/test_dateien.py` | JSON schreiben und lesen, auch bei Abbruch mittendrin |
 | `tests/test_statisch.py` | pyflakes über den Quelltext — Namen, die erst zur Laufzeit auffielen |
 | `tests/test_dokumentation.py` | das README gegen das Projekt, das es wirklich gibt |
@@ -1960,15 +1999,39 @@ auffallen, bevor er sich in die veröffentlichten Daten schreibt.
 
 **An echten Seiten statt an Schnipseln.** Handgeschriebene Testschnipsel halten
 fest, was gemeint war — nicht, was die Quellen schicken. Genau dort sassen die
-letzten Fehler. In `tests/seiten/` liegen deshalb je Quelle ein bis zwei echte
-Seiten, eingefroren und gepackt (zusammen 0,3 MB). Die der sechs Quellen vom
-Dezember 2026 sind auf das gekürzt, was ihr Leser braucht; von festivalticker,
-das angehalten ist, liegt keine mehr bei. Jede wird gelesen und das Ergebnis
-gegen dieselben Regeln geprüft, die auch der Lauf anlegt; dazu kommt jede Seite
-noch einmal leer, abgeschnitten, ohne Auszeichnung und als bloßer Satz. Ein
-Leser darf dann nichts finden — abstürzen oder etwas erfinden darf er nicht.
+letzten Fehler. In `tests/seiten/` liegen deshalb von jeder Quelle, die gelesen
+wird, ein bis zwei echte Seiten, eingefroren und gepackt (zusammen 0,3 MB). Die
+von festivalplaner und festileaks sind auf das gekürzt, was ihr Leser braucht.
+
+Geprüft wird dreierlei:
+
+- **Findet der Leser, was da steht?** `verzeichnis.json` nennt zu jeder Seite
+  Termin, Stadt, Land, Preis, Zahl der Acts, einen Bandnamen, die Größe und ob
+  es abgesagt ist, von der Seite selbst abgelesen. Verliert oder erfindet ein Leser
+  eines davon, wird der Test rot.
+- **Hält sich das Ergebnis an die Regeln,** die auch der Lauf anlegt?
+- **Was macht der Leser aus einer kaputten Seite?** Jede kommt noch einmal leer,
+  abgeschnitten, ohne Auszeichnung und als bloßer Satz. Ein Leser darf dann
+  nichts finden — abstürzen oder etwas erfinden darf er nicht. Bricht die Seite
+  erst hinter den Angaben ab, darf weniger dastehen, aber nichts anderes.
+
 Die Listen von festivalinfo und festileaks tragen viele Festivals je Seite;
 geprüft werden sie deshalb für sich, in `test_eigenheiten.py`.
+
+**Fünf Probeseiten sind erfunden:** die von festivalinfo, technoairlines,
+touslesfestivals, thatfestivalsite und festivalflyer. Der Aufbau ist der ihrer
+Quelle, die Festivals und Bands darauf gibt es nicht. Diese Quellen ruhen. Vier
+von ihnen verlangen für jede Nutzung eine Zustimmung; dann gehört auch keine
+Kopie ihrer Seiten in ein öffentliches Projekt, und dem Leser genügt der Aufbau.
+Kommt eine Zustimmung, gehört vor dem ersten Lauf eine echte Seite dazu, denn
+von jeder Quelle, die gelesen wird, verlangt der Test eine; die Zustimmung sollte
+das einschließen. Von festivalticker, das angehalten ist, liegt gar keine bei.
+
+**Sagt ein Betreiber ab,** gehören auch seine Probeseiten weg: durch eine
+erfundene ersetzen (in `verzeichnis.json` mit `"erfunden": true`) oder samt
+Eintrag löschen. Der Testlauf erinnert daran, wird davon aber nicht rot. So
+verschwinden die Einträge des Betreibers sofort von der Seite, auch wenn die
+Probeseite noch einen Tag liegen bleibt.
 
 ## Wenn eine Quelle sich ändert
 
@@ -2029,9 +2092,9 @@ unter „Am 24. Dezember 2026: das Projekt neu angelegt" steht.
 
 ### Die Prüfstelle für alle Quellen
 
-Jeder Fund geht durch `datensatz()` — und damit durch dieselbe Plausibilitäts-
-prüfung. Das ist Absicht: Was jeder Leser einzeln beachten müsste, beachtet
-keiner zuverlässig.
+Jeder Fund geht durch `fund()` in [kern/fund.py](festivalfinder/kern/fund.py) —
+und damit durch dieselbe Plausibilitätsprüfung. Das ist Absicht: Was jeder Leser
+einzeln beachten müsste, beachtet keiner zuverlässig.
 
 | Feld | Regel | Anlass |
 |---|---|---|
@@ -2171,8 +2234,10 @@ und eine Selbstprüfung, die ein Nullwort in einem Textfeld meldet.
 `new Date().toISOString().slice(0,10)` liefert in Neuseeland zwölf Stunden lang
 und in Deutschland zwischen Mitternacht und zwei Uhr den Vortag. Die
 Voreinstellung „ab heute" zeigte dann Festivals, die gestern zu Ende gegangen
-sind. `FF.heute()` liest jetzt Jahr, Monat und Tag nach der Uhr des Betrachters;
-ein Test hält fest, dass in den Skripten der Seite kein `toISOString` mehr steht.
+sind. `FF.heute()` liest jetzt Jahr, Monat und Tag nach der Uhr des Betrachters,
+und ein Test sucht in den Skripten der Seite nach `toISOString`. Erlaubt ist es an
+einer Stelle, die nur prüft, ob es einen Tag gibt (`gueltigerTag` in
+`site/js/wunsch.js`).
 
 **Ein Festival, das gerade läuft, verschwand.** Der Datumsfilter verglich nur
 den Beginn; die Vorgabe lautet „ab heute". An einem beliebigen Tag fielen damit
@@ -2295,9 +2360,9 @@ Und schneller wurde, was nicht jeden Tag neu sein muss:
   nicht mehr las: die Erdteile und die Höchstwerte der Schieberegler, die es
   seit der Umstellung auf ein Eingabefeld nicht mehr gibt.
 * **Unveränderte Schritte laufen nicht.** Ortsverzeichnis und Kartengrenzen
-  werden nur gebaut, wenn ihre Dateien fehlen; Dateien werden nur geschrieben,
-  wenn sich ihr Inhalt geändert hat, und App-Symbole nur gezeichnet, wenn es
-  sie nicht gibt.
+  werden nur gebaut, wenn ihre Dateien fehlen, und mit `--frisch`, also montags;
+  Dateien werden nur geschrieben, wenn sich ihr Inhalt geändert hat, und
+  App-Symbole nur gezeichnet, wenn es sie nicht gibt.
 * **Die Seite rechnet einmal statt sechsmal**: Die Restzahl je Schritt kommt
   aus einem Durchlauf über alle Festivals, Entfernungen werden je Wohnort
   einmal gerechnet und gemerkt.
@@ -2327,8 +2392,7 @@ und ohne Befund:
 ## Wenn etwas mittendrin abbricht
 
 Ein Lauf kann jederzeit enden: Stromausfall, geschlossener Deckel, ein
-abgebrochener Prozess. Vier Stellen sind darauf vorbereitet, weil an ihnen
-etwas hängt, das sich nicht wiederbeschaffen lässt.
+abgebrochener Prozess. Fünf Stellen sind darauf vorbereitet.
 
 * **JSON wird erst daneben geschrieben und dann an seinen Platz gerückt.**
   Ohne das bliebe eine halbe Datei zurück — bei `preis_verlauf.json` wäre die
@@ -2341,10 +2405,23 @@ etwas hängt, das sich nicht wiederbeschaffen lässt.
   sobald sie fertig ist, und das Gedächtnis wird auch nach einem Fehlschlag
   gepackt. Bis Dezember 2026 war nach einem Abbruch alles verloren, was der
   Lauf bis dahin gesammelt hatte.
+* **Ein Schritt nebenbei hält die Seite nicht auf.** Gescheitert ist ein Lauf
+  nur, wenn das Sammeln oder der Bau der Webseite scheitert. Fallen
+  Ortsverzeichnis, Ortskoordinaten, Kartengrenzen oder Tabellen aus, geht die
+  Seite trotzdem hinaus, mit deren Ergebnis vom letzten Mal; gemeldet wird der
+  Ausfall im Laufbericht, in der Zusammenfassung und im Issue. Bis Dezember 2026
+  hätte ein gescheiterter Download der Kartengrenzen genügt, damit Stunden an
+  Sammelarbeit eine Woche lang liegen bleiben. Gibt es ein solches Ergebnis noch
+  gar nicht, etwa nach einem Neuanfang, bleibt die alte Seite stehen.
 * **Der Lauf hat eine Frist.** Auf GitHub wird nach vier Stunden nichts mehr
   abgerufen; der Datenlauf darf 320 Minuten dauern, der ganze Auftrag 350.
   GitHub bricht nach sechs Stunden ab, und davor soll Zeit bleiben, zu sichern,
-  zu melden und zu veröffentlichen.
+  zu melden und zu veröffentlichen. Der Kartendienst Nominatim ist davon
+  ausgenommen, denn gefragt wird er erst nach dem Sammeln. Für ihn gilt seit
+  Dezember 2026 eine eigene Grenze: höchstens 20 Minuten, und vorher ist Schluss,
+  sobald er abweist (403 oder 429) oder fünf Orte in Folge ohne Antwort bleiben.
+  Vorher hätten hundert offene Orte bei einem Ausfall 107 Minuten gekostet, und
+  so lange hätte die Seite gewartet. Was offen bleibt, kommt im nächsten Lauf dran.
 
 Dazu zwei Fälle, in denen ein Ausfall sonst dauerhaft würde: Ein Festival, das
 in einem Lauf fehlt, behält seine Preisgeschichte noch zwei Monate — sonst
@@ -2354,7 +2431,7 @@ Preisänderung: Ein Preis, der ein halbes Jahr gleich bleibt, ist der Normalfall
 — gälte sein Alter, fielen genau die Einträge zuerst heraus, die die Frist
 schützen soll. Und ein Ort, den der Kartendienst gerade nicht beantwortet, gilt
 nicht als „unbekannt": Nur eine echte Fehlanzeige kommt in den Cache, ein
-Ausfall wird morgen erneut gefragt.
+Ausfall wird im nächsten Lauf erneut gefragt.
 
 ## Bekannte Grenzen
 
@@ -2397,7 +2474,7 @@ Ausfall wird morgen erneut gefragt.
 - Bei reinen Akronymen kann die Mehrheitsregel danebengreifen (`GANS` → `Gans`).
 - Die Geokodierung fragt zuerst mit dem Land aus der Quelle. Fehlt es, sucht
   sie weltweit — und dann kann „Newark" in New Jersey statt in England landen.
-  Das Ortsverzeichnis fängt den Normalfall vorher ab; offen bleiben rund 850
+  Das Ortsverzeichnis fängt den Normalfall vorher ab; offen bleiben nur wenige
   Orte je Lauf.
 - Gibt es einen Ort im selben Land mehrmals und nennt die Quelle weder
   Postleitzahl noch Koordinate, steht das Festival im größten dieses Namens.

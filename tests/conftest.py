@@ -6,7 +6,7 @@ Testdateien brauchen — allen voran ein Abrufer, der nichts abruft.
 """
 
 import gzip
-import json
+import re
 from pathlib import Path
 
 import pytest
@@ -52,12 +52,16 @@ def netz():
     return StillerAbrufer()
 
 
-@pytest.fixture(scope="session")
-def verzeichnis():
-    """Was in tests/seiten/ liegt: echte, eingefrorene Seiten je Quelle."""
-    return json.loads((SEITEN / "verzeichnis.json").read_text(encoding="utf-8"))
-
-
 def seite(datei: str) -> str:
     """Eine eingefrorene Seite auspacken."""
     return gzip.decompress((SEITEN / datei).read_bytes()).decode("utf-8", "replace")
+
+
+#: Was statt einer Seite ankommen kann. Das meiste fängt schon der Abrufer ab;
+#: kommt es doch bis zum Leser, darf daraus kein Festival werden.
+KAPUTT = {
+    "leer": lambda html: "",
+    "abgeschnitten": lambda html: html[:len(html) // 20],
+    "ohne Auszeichnung": lambda html: re.sub(r"<[^>]*>", " ", html),
+    "bloßer Satz": lambda html: "<html><body><p>Wir sind gleich zurück.</p></body></html>",
+}

@@ -16,7 +16,7 @@ Für den Lauf auf GitHub (nicht für zu Hause: das Packen räumt den Seitencache
 
     python -m festivalfinder gedaechtnis packen|auspacken DATEI
     python -m festivalfinder gedaechtnis pruefen
-    python -m festivalfinder meldung --status success --ordner meldung
+    python -m festivalfinder meldung lauf|wachhalten --status success --ordner meldung
 """
 
 import argparse
@@ -435,16 +435,25 @@ def _melden(warnung: str) -> None:
             schreib_json(DATA / "lauf.json", {**bericht, "warnungen": [*warnungen, warnung]})
 
 
-def befehl_bauen(args) -> int:
+def _ohne_bestand() -> int:
+    print("data/festivals.json ist leer - erst sammeln.", file=sys.stderr)
+    return 1
+
+
+def befehl_webseite(args) -> int:
+    """Alles, was veröffentlicht wird, und sonst nichts."""
     if not (festivals := _festivals_lesen()):
-        print("data/festivals.json ist leer - erst sammeln.", file=sys.stderr)
-        return 1
+        return _ohne_bestand()
     for fehler in sperrliste.lesen().fehler:
         _melden(fehler)
-
-    ausgabe.dateien.tabellen(festivals)
-    z = ausgabe.uebersicht.bauen(festivals)
-    print(f"uebersicht.html  ({z['mb']:.1f} MB, {z['festivals']} Festivals)")
+    # Scheitern Ortsverzeichnis oder Karte, gilt ihr Ergebnis vom letzten Mal.
+    # Gibt es keines - nach einem Neuanfang -, ginge eine Seite hinaus, die
+    # Postleitzahlen nur noch aus DE/AT/CH kennt. Dann bleibt besser die alte.
+    if (fehlt := [n for n in (*gazetteer.ERGEBNISSE, *weltkarte.ERGEBNISSE)
+                  if not (DATA / n).exists()]):
+        print(f"Es fehlt {', '.join(fehlt)} - erst verzeichnis und karte laufen lassen.",
+              file=sys.stderr)
+        return 1
 
     z = ausgabe.daten_js.bauen(festivals)
     print(f"data.js   ({z['data_js_mb']:.1f} MB)  geo.js ({z['geo_js_mb']:.1f} MB, "
@@ -480,9 +489,37 @@ def befehl_bauen(args) -> int:
     return 0
 
 
+def befehl_tabellen(args) -> int:
+    """Die CSV-Tabellen und die Übersicht. Veröffentlicht werden sie nicht,
+    deshalb kommen sie nach der Webseite: Bis Dezember 2026 entstanden sie davor,
+    und ein Fehler hier hätte die Seite gekostet."""
+    if not (festivals := _festivals_lesen()):
+        return _ohne_bestand()
+    ausgabe.dateien.tabellen(festivals)
+    z = ausgabe.uebersicht.bauen(festivals)
+    print(f"uebersicht.html  ({z['mb']:.1f} MB, {z['festivals']} Festivals)")
+    return 0
+
+
+def befehl_bauen(args) -> int:
+    return befehl_webseite(args) or befehl_tabellen(args)
+
+
 # --------------------------------------------------------------------------
 # Werkzeuge
 # --------------------------------------------------------------------------
+
+def _neu_bauen(werkzeug, args) -> dict:
+    """Ortsverzeichnis oder Kartengrenzen aus ihren Downloads bauen, die der Lauf
+    sonst für immer behält. Hat jemand das Ergebnis im Projekt erneuert, gehen sie
+    vorher: Aus ihnen entstünde wieder der alte Stand."""
+    if gedaechtnis.downloads_veraltet(werkzeug.ERGEBNISSE):
+        for datei in werkzeug.ORDNER.glob("*"):
+            datei.unlink()
+    zahlen = werkzeug.bauen(_netz(args))
+    gedaechtnis.gebaut_merken(heimlauf.git_in(BASE), werkzeug.ERGEBNISSE)
+    return zahlen
+
 
 def befehl_verzeichnis(args) -> int:
     if (weg := gazetteer.aufraeumen()):
@@ -490,7 +527,7 @@ def befehl_verzeichnis(args) -> int:
     if gazetteer.aktuell() and not args.frisch:
         print("Ortsverzeichnis aktuell - nichts zu tun.")
         return 0
-    z = gazetteer.bauen(_netz(args))
+    z = _neu_bauen(gazetteer, args)
     print(f"laender.json ({z['laender']}) | gazetteer.json ({z['orte_klein']} Orte) | "
           f"laender_rahmen.json ({z['rahmen']}) | plz.json ({z['plz_dach']})")
     print(f"verortung.json: {z['plz_welt']} Postleitzahlen, {z['orte_fein']} Orte")
@@ -503,7 +540,7 @@ def befehl_karte(args) -> int:
     if weltkarte.vorhanden() and not args.frisch:
         print("Kartengrenzen vorhanden - nichts zu tun.")
         return 0
-    for name, z in weltkarte.bauen(_netz(args)).items():
+    for name, z in _neu_bauen(weltkarte, args).items():
         print(f"{name:<16} {z['was']:<18} {z['mb']:>5.2f} MB, "
               f"{z['ringe']:>5} Ringe, {z['punkte']:>7} Punkte")
     return 0
@@ -550,6 +587,9 @@ def befehl_gedaechtnis(args) -> int:
         return 1
     for name, wie in ergebnis.items():
         print(f"  {name:<38} {wie}")
+    for name in gedaechtnis.aus_dem_projekt(
+            heimlauf.git_in(BASE), (*gazetteer.ERGEBNISSE, *weltkarte.ERGEBNISSE)):
+        print(f"  {name:<38} aus dem Projekt, dort ist es neuer")
     _spuren_tilgen()
     return 1 if "unlesbar" in ergebnis.values() else 0
 
@@ -607,16 +647,26 @@ def _alte_seiten_tilgen() -> None:
 
 
 def befehl_meldung(args) -> int:
-    """Das Issue zum Lauf vorbereiten: Aktion, Titel, Text und Kommentar in
-    `--ordner`."""
+    """meldung lauf | meldung wachhalten: das Issue zum Lauf vorbereiten, also
+    Aktion, Titel, Text und Kommentar in `--ordner`."""
+    if (kurz := args.ziel == ["wachhalten"]):
+        liste = meldung.probleme_beim_wachhalten(args.status, args.stand)
+    elif args.ziel in ([], ["lauf"]):
+        liste = meldung.probleme(
+            lies_json(DATA / "lauf.json", {}) or {}, lies_json(SCHRITTE, {}) or {},
+            args.status, ausliefern=args.ausliefern, chronik=args.chronik,
+            datenstand=(lies_json(DATENSTAND, {}) or {}).get("stand", ""),
+            letzter_commit=args.letzter_commit)
+    else:
+        print("Aufruf: meldung lauf | meldung wachhalten", file=sys.stderr)
+        return 2
     ordner = Path(args.ordner)
     ordner.mkdir(parents=True, exist_ok=True)
-    vorher = Path(args.vorher).read_text(encoding="utf-8") if args.vorher else ""
-    liste = meldung.probleme(lies_json(DATA / "lauf.json", {}) or {},
-                             lies_json(SCHRITTE, {}) or {}, args.status)
+    vorher = (meldung.eigene_texte(Path(args.vorher).read_text(encoding="utf-8"))
+              if args.vorher else "")
     was = meldung.aktion(liste, vorher, args.offen)
     schreib_text(ordner / "aktion", was)
-    schreib_text(ordner / "titel", meldung.titel())
+    schreib_text(ordner / "titel", meldung.titel(kurz=kurz))
     schreib_text(ordner / "text.md", meldung.text(liste, args.lauf_url))
     schreib_text(ordner / "kommentar.md", meldung.kommentar(was, liste, args.lauf_url))
     print(was)
@@ -629,7 +679,9 @@ def befehl_orte(args) -> int:
         return 0
     z = geokodieren.auffuellen(_festivals_lesen())
     print(f"fertig: {z['mit_koordinaten']}/{z['im_cache']} Orte mit Koordinaten")
-    return 0
+    # Eine Absage soll jemand erfahren: Dann bleiben neue Orte ohne Punkt auf der
+    # Karte, bis geklärt ist, warum. Schweigt der Dienst nur, genügt nächste Woche.
+    return 1 if z["abgewiesen"] else 0
 
 
 # --------------------------------------------------------------------------
@@ -644,8 +696,11 @@ ALLES = [
     ("Ortsverzeichnis", befehl_verzeichnis),
     ("Ortskoordinaten", befehl_orte),
     ("Kartengrenzen", befehl_karte),
-    ("Webseite", befehl_bauen),
+    ("Webseite", befehl_webseite),
+    ("Tabellen", befehl_tabellen),
 ]
+#: Ohne diese beiden gibt es nichts zu veröffentlichen
+NOETIG = ("Festivaldaten", "Webseite")
 
 
 def befehl_alles(args) -> int:
@@ -655,7 +710,12 @@ def befehl_alles(args) -> int:
     # Der Lauf auf GitHub legt sein Gedächtnis nur dann auch ins Release, wenn
     # das Sammeln durchkam; bricht er mittendrin ab, fehlt der Eintrag — und ein
     # alter gälte nicht, weil die Datei zu Beginn geleert wird.
-    fehler = 0
+    #
+    # Gescheitert ist der Lauf nur, wenn einer der Schritte in `NOETIG`
+    # scheitert, denn danach veröffentlicht GitHub nichts. Fällt ein anderer aus,
+    # gilt sein Ergebnis vom letzten Mal, und eine Meldung reicht. Bis Dezember
+    # 2026 hätte ein ausgefallener Download der Kartengrenzen genügt, damit
+    # Stunden an Sammelarbeit eine Woche lang liegen bleiben.
     schritte: dict[str, str] = {}
     schreib_json(SCHRITTE, schritte)
     for name, funktion in ALLES:
@@ -670,15 +730,17 @@ def befehl_alles(args) -> int:
             # Ein Schritt, der scheitert, hält die übrigen nicht auf: Der
             # Bestand des letzten Laufs ist besser als kein Bestand.
             print(f"[{name}] FEHLER: {exc.__class__.__name__}: {exc}", file=sys.stderr)
-            fehler += 1
             schritte[name] = "fehler"
             schreib_json(SCHRITTE, schritte)
             continue
-        fehler += bool(code)
         schritte[name] = "fehler" if code else "ok"
         schreib_json(SCHRITTE, schritte)
         print(f"[{name}] {'ok' if not code else 'FEHLER'} nach {time.time() - t0:.0f}s")
-    return 1 if fehler else 0
+    # Auch in den veröffentlichten Bericht, aber nur in den dieses Laufs: Nach
+    # einem Push liegt dort noch der vom Montag
+    if schritte.get("Festivaldaten") == "ok" and (bericht := lies_json(DATA / "lauf.json")):
+        schreib_json(DATA / "lauf.json", {**bericht, "schritte": schritte})
+    return 1 if any(schritte.get(name) == "fehler" for name in NOETIG) else 0
 
 
 def main(argv=None) -> int:
@@ -712,8 +774,15 @@ def main(argv=None) -> int:
                     help="Ausgaben an diese Datei anhängen statt auf die Konsole")
     # Nur für `meldung`, das der Lauf auf GitHub aufruft
     ap.add_argument("--status", default="success", help="Ausgang des Laufs")
+    ap.add_argument("--ausliefern", default="success", help="Ausgang des Veröffentlichens")
+    ap.add_argument("--chronik", default="success", help="Ausgang der Chronikzeile")
+    ap.add_argument("--letzter-commit", default="",
+                    help="wann zuletzt ein Mensch ins Projekt schrieb")
+    ap.add_argument("--stand", default="", help="für wachhalten: Stand des Gedächtnisses")
     ap.add_argument("--lauf-url", default="", help="Adresse des Protokolls")
-    ap.add_argument("--vorher", default="", help="Datei mit den bisherigen Meldungen")
+    ap.add_argument("--vorher", default="",
+                    help="Datei mit dem offenen Issue und seinen Kommentaren, wie "
+                         "GitHub sie liefert (JSON)")
     ap.add_argument("--offen", action="store_true", help="ein Issue ist schon offen")
     ap.add_argument("--ordner", default="meldung", help="wohin Aktion, Titel, Text und Kommentar")
     befehle = {"alles": befehl_alles, "sammeln": befehl_sammeln,
@@ -723,7 +792,8 @@ def main(argv=None) -> int:
                "gedaechtnis": befehl_gedaechtnis, "meldung": befehl_meldung}
     ap.add_argument("befehl", nargs="?", default="alles", choices=list(befehle))
     ap.add_argument("ziel", nargs="*",
-                    help="für gedaechtnis: packen|auspacken DATEI oder pruefen")
+                    help="für gedaechtnis: packen|auspacken DATEI oder pruefen; "
+                         "für meldung: lauf oder wachhalten")
     args = ap.parse_args(argv)
     if args.protokoll:
         heimlauf.protokoll_umleiten(Path(args.protokoll), drehen=args.woechentlich)
