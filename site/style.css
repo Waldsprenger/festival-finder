@@ -303,6 +303,9 @@ button.small { padding: .3rem .6rem; font-size: .8rem; }
   color: var(--fg);
 }
 
+.wahl button:disabled { opacity: .45; cursor: not-allowed; }
+.wahl button:disabled:hover { border-color: var(--line); color: var(--fg); }
+
 .wahl-inhalt { margin-bottom: .4rem; }
 
 /* Größe: drei Haken untereinander — die Wahl selbst, deutlicher als die
@@ -327,22 +330,15 @@ button.small { padding: .3rem .6rem; font-size: .8rem; }
 /* Seit es nur noch eine Obergrenze gibt, steht das Feld allein in der Zeile.
    Es darf den Platz nehmen, bleibt aber schmal genug, dass „bis 250 km" als
    ein Stück lesbar bleibt. */
-.field.spanne input[type=number] {
+.field.spanne input[type=text] {
   flex: 1 1 7rem;
+  width: auto;
+  min-width: 0;
   max-width: 12rem;
-  padding: .65rem .75rem;
-  background: var(--bg2);
-  border: 1px solid var(--line);
-  border-radius: 2px;
-  color: var(--fg);
-  font: inherit;
   font-variant-numeric: tabular-nums;
 }
 
-.field.spanne input[type=number]:focus {
-  outline: 2px solid var(--amber);
-  outline-offset: 1px;
-}
+.field.spanne input[aria-invalid="true"] { border-color: #ff7a70; }
 
 .field.spanne .einheit { color: var(--mut); font-size: .9rem; }
 
@@ -384,6 +380,30 @@ button.small { padding: .3rem .6rem; font-size: .8rem; }
 .hint.err { color: #ff7a70; }
 .hint.warn { color: var(--amber); }
 .hint:empty { margin: 0; }
+
+/* Eine Rückfrage samt Knöpfen: „Meintest du einen anderen Ort?" */
+.nachfrage { margin-top: .6rem; }
+.nachfrage .hint { margin: 0; color: var(--fg); }
+.nachfrage-knoepfe { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .6rem; }
+.nachfrage-knoepfe:empty { margin: 0; }
+.nachfrage-knoepfe button { font-weight: 400; text-align: left; }
+
+/* Nur für Vorleseprogramme. `display: none` verschwiege es auch ihnen. */
+.nur-vorlesen {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Hierher springt der Fokus nach einer Antwort, damit Vorleseprogramme die
+   nächste Frage nennen. Einen Rahmen braucht nur, wer mit der Tastatur
+   unterwegs ist. */
+h2:focus:not(:focus-visible), .hint:focus:not(:focus-visible) { outline: none; }
+h2:focus-visible, .hint:focus-visible { outline: 2px solid var(--amber); outline-offset: 4px; }
 
 /* Infofeld der Fragezeichen - auf Touchgeräten der einzige Weg zum Hilfetext */
 .help-box {

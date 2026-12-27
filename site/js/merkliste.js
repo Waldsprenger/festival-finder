@@ -234,7 +234,7 @@
                        : t('fav.taken', { n: zahl(dazu) }),
                      voll ? t('fav.full', { n: zahl(HOECHSTENS) }) : ''].join(' ').trim();
     zeichnen();
-    if (liste.length) $('s-merkliste').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    if (liste.length) $('s-merkliste').scrollIntoView({ block: 'start' });
   }
 
   async function teilen(ev) {

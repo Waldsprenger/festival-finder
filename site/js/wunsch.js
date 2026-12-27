@@ -340,7 +340,7 @@
       knopf('lists.open', () => {
         anwenden(l);
         FF.zeichnen();
-        $('s-ergebnis').scrollIntoView({ behavior: 'smooth', block: 'start' });
+        FF.hin($('s-ergebnis'));
       }),
       knopf('lists.share', async (ev) => {
         try {
@@ -454,7 +454,7 @@
   }
 
   Object.assign(FF, {
-    wunsch: { start, zeichnen, alle, merken, loeschen, gesehen, anwenden,
+    wunsch: { start, zeichnen, alle, merken, loeschen, gesehen, einpacken, anwenden,
               alsLink, ausLink, treffer, tagNr, verfuegbar, NEU, HOECHSTENS },
   });
 })();

@@ -484,10 +484,11 @@
   /** Alle Orte, die mit `text` gemeint sein können, der höchste Wert zuerst.
 
       `listen` sind Verzeichnisse, jedes mit seinem Rang (1 für Hauptnamen,
-      0,5 für Zweitnamen) und ob auch der Anfang eines Namens zählt. `zusatz` sind Wörter, die sonst noch dastanden: Bei
-      „Neustadt Weinstraße" gewinnt unter allen Neustadts das, in dessen Namen
-      die Weinstraße vorkommt. Mit `angefangen` zählen auch Namen, von denen
-      erst der Anfang dasteht: „Veitshöch". */
+      0,5 für Zweitnamen) und der Angabe, ob auch der Anfang eines Namens
+      zählt. `zusatz` sind Wörter, die sonst noch dastanden: Bei „Neustadt
+      Weinstraße" gewinnt unter allen Neustadts das, in dessen Namen die
+      Weinstraße vorkommt. Mit `angefangen` zählen auch Namen, von denen erst
+      der Anfang dasteht: „Veitshöch". */
   function ortskandidaten(text, listen, heimat, zusatz = [], angefangen = false) {
     const f = ohneAmtliches(schluesselVon(text));
     if (!f) return [];
@@ -755,17 +756,26 @@
 
   const alsWohnort = (o) => ({ lat: o.lat, lon: o.lon, land: o.cc, label: bezeichnung(o) });
 
-  /** Die nächste Stadt ab 50.000 Einwohnern. „Bernau (DE)" allein verrät
-      nicht, ob das im Schwarzwald liegt oder bei Berlin. */
+  // geo.js nennt vier Städte englisch. Und Eisenzicken im Burgenland ist ein
+  // Weiler, dem GeoNames 54.000 Einwohner zuschreibt.
+  const STADTNAME = { Vienna: 'Wien', Munich: 'München', Nuremberg: 'Nürnberg', Geneva: 'Genève',
+                      Eisenzicken: '' };
+
+  /** Eine bekannte Stadt in der Nähe: die nächste ab 100.000 Einwohnern im
+      Umkreis von 40 km, sonst die nächste ab 50.000. „Bernau (DE)" allein
+      verrät nicht, ob das im Schwarzwald liegt oder am Chiemsee. */
   function stadtBei(o, geo) {
     if (o.ew >= 50) return '';
-    let naechste = null;
+    let gross = null, naechste = null;
     for (const e of geo.places || []) {
       if (e[4] < 50) break;              // die Liste ist nach Einwohnern sortiert
-      const d = e[3] === o.cc ? km(o, { lat: e[1], lon: e[2] }) : Infinity;
-      if (d < (naechste ? naechste.d : 100)) naechste = { name: e[0], d };
+      const name = STADTNAME[e[0]] ?? e[0];
+      if (e[3] !== o.cc || !name) continue;
+      const d = km(o, { lat: e[1], lon: e[2] });
+      if (e[4] >= 100 && d < (gross ? gross.d : 40)) gross = { name, d };
+      if (d < (naechste ? naechste.d : 100)) naechste = { name, d };
     }
-    return naechste ? naechste.name : '';
+    return (gross || naechste || { name: '' }).name;
   }
 
   /** Wie heißt die Gegend einer Postleitzahl? Der größte Ort in acht
@@ -889,7 +899,8 @@
       return { ...mitStadt(gefunden.ort), offen: true, andere: gefunden.andere.map(mitStadt) };
     }
     if (fehlt) return { ladefehler: true };
-    const plz = z.plz.find((k) => k.rang <= 1);
+    // Kürzer als drei Zeichen ist keine: Die 17 in „Hofstatt 17" ist eine Hausnummer
+    const plz = z.plz.find((k) => k.rang <= 1 && k.schluessel.length > 2);
     return { notFound: plz ? plz.roh : '', draussen: !einzelseite() };
   }
 

@@ -34,7 +34,10 @@
       case 'entfernung': {
         const e = state.entfernung;
         if (!e.an) return aus(t('s3.sumOff'));
-        return an(t('s3.sum', { bis: e.bis === null ? '∞' : zahl(e.bis) }));
+        const bis = e.bis === null ? '∞' : zahl(e.bis);
+        // Ohne Wohnort filtert die Grenze nichts. Sie bleibt stehen und gilt
+        // wieder, sobald einer da ist.
+        return state.home ? an(t('s3.sum', { bis })) : aus(t('s3.sumNoHome', { bis }));
       }
       case 'preis': {
         const p = state.preis;
@@ -63,6 +66,38 @@
     }
   }
 
+  /** Zu einem Abschnitt springen. Der Fokus kommt auf die Überschrift: Der
+      gedrückte Knopf ist mit seinem Schritt zugeklappt, Vorleseprogramme
+      nennen so die neue Frage, und in einem Textfeld ginge am Handy die
+      Tastatur auf. Ob die Seite dabei gleitet, sagt `scroll-behavior` im Stil;
+      `behavior: 'smooth'` überginge, wer sich Bewegung verbeten hat. */
+  function hin(ziel) {
+    const titel = ziel.querySelector('h2');
+    titel.tabIndex = -1;
+    titel.focus({ preventScroll: true });
+    ziel.scrollIntoView({ block: 'start' });
+  }
+
+  /** Einen Schritt aufklappen, auch einen beantworteten. */
+  function oeffnen(name) {
+    state.offen = name;
+    FF.zeichnen();
+    hin(sektion(name));
+  }
+
+  /** Eine Knopfliste neu bauen, ohne dass der gerade gedrückte Knopf den Fokus
+      verliert: Wer mit der Tastatur mehrere Genres wählt, stand sonst nach
+      jedem wieder am Anfang der Seite. */
+  function fokusHalten(liste, bauen) {
+    const knoepfe = () => [...liste.querySelectorAll('button')];
+    const nr = knoepfe().indexOf(document.activeElement);
+    bauen();
+    if (nr < 0) return;
+    const neu = knoepfe();
+    if (!neu.length) liste.tabIndex = -1;
+    (neu[nr] || neu[neu.length - 1] || liste).focus({ preventScroll: true });
+  }
+
   /** Die Kurzzeile eines zusammengeklappten Schritts, samt „Ändern". */
   function kurzzeile(sec, name) {
     let kurz = sec.querySelector('.kurz');
@@ -73,11 +108,7 @@
       const knopf = document.createElement('button');
       knopf.type = 'button';
       knopf.className = 'ghost small';
-      knopf.addEventListener('click', () => {
-        state.offen = name;
-        FF.zeichnen();
-        sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      });
+      knopf.addEventListener('click', () => oeffnen(name));
       kurz.append(text, knopf);
       sec.querySelector('h2').append(kurz);
     }
@@ -88,6 +119,36 @@
     knopf.textContent = t('s.change');
     knopf.title = t('s.changeTitle');
     return kurz;
+  }
+
+  /** Kein Treffer: Woran liegt es? Am ersten Schritt, nach dem nichts mehr
+      übrig ist. Die danach zu lockern, brächte nichts zurück. */
+  function ohneTrefferZeichnen(rest) {
+    const nr = KETTE.findIndex((name) => !rest[name]);
+    // -1: Es gibt Treffer. 0: Der Bestand selbst ist leer.
+    $('ohne-treffer').hidden = nr < 1;
+    if (nr < 1) return;
+    $('ohne-treffer-grund').textContent = t('res.noneStep', {
+      nr: nr + 1, kurz: zusammenfassung(KETTE[nr]).text, n: zahl(rest[KETTE[nr - 1]]),
+    });
+    const knopf = $('ohne-treffer-knopf');
+    knopf.textContent = t('res.changeStep', { nr: nr + 1 });
+    knopf.onclick = () => oeffnen(KETTE[nr]);
+  }
+
+  /** Sagt Vorleseprogrammen, wie viele Festivals übrig sind: im Ergebnis oder
+      unter dem offenen Schritt. Erst nach einer Pause, sonst kämen beim Tippen
+      von „150" drei Zahlen. Beim Laden der Seite gibt es noch nichts zu melden. */
+  let ansageUhr = null, angesagt = null;
+  function ansagen() {
+    clearTimeout(ansageUhr);
+    ansageUhr = setTimeout(() => {
+      const orte = $('s-ergebnis').hidden ? [sektion(state.offen).querySelector('[data-rest]')]
+        : [$('result-stat'), !$('ohne-treffer').hidden && $('ohne-treffer-grund')];
+      const text = orte.filter(Boolean).map((el) => el.textContent).join(' ');
+      if (angesagt !== null && text !== angesagt) $('ansage').textContent = text;
+      angesagt = text;
+    }, 800);
   }
 
   /** Baut die Kette neu auf: was sichtbar ist, was offen, was zugeklappt.
@@ -115,17 +176,30 @@
       }
       davorBeantwortet = davorBeantwortet && beantwortet;
     }
+    // Ohne Wohnort misst keine Entfernung: „Ja" geht dann nicht, und darüber
+    // steht, warum.
+    $('entfernung-ohne-ort').hidden = !!state.home;
+    document.querySelector('[data-wahl="entfernung"][data-wert="ja"]').disabled = !state.home;
+
     $('s-ergebnis').hidden = !KETTE.every((n) => state.antwort[n]);
+    ohneTrefferZeichnen(rest);
+    ansagen();
   }
 
   /** Eine Frage ist beantwortet: den nächsten offenen Schritt aufklappen. */
   function beantworten(name) {
+    // Eine langsame Ortssuche kommt an, während jemand schon einen anderen
+    // Schritt ausfüllt: Der bleibt offen.
+    if (state.antwort[name] && state.offen !== name) {
+      FF.zeichnen();
+      return;
+    }
     state.antwort[name] = true;
     const naechster = KETTE.find((n) => !state.antwort[n]);
     state.offen = naechster || null;
     FF.zeichnen();
     const ziel = naechster ? sektion(naechster) : $('s-ergebnis');
-    if (ziel && !ziel.hidden) ziel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    if (ziel && !ziel.hidden) hin(ziel);
   }
 
   /** Ja oder Nein auf eine der Filterfragen. */
@@ -149,5 +223,6 @@
     }
   }
 
-  Object.assign(FF, { ketteZeichnen: zeichnen, beantworten, wahlSetzen, sektion, groessenname });
+  Object.assign(FF, { ketteZeichnen: zeichnen, beantworten, wahlSetzen, sektion, groessenname,
+                      hin, fokusHalten });
 })();

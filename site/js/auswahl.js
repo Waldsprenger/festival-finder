@@ -188,7 +188,7 @@
       w.title = t(gewicht === 2 ? 'bands.weightDouble' : 'bands.weightSingle');
       w.addEventListener('click', () => {
         state.bands.auswahl.set(i, gewicht === 2 ? 1 : 2);
-        bandauswahlZeichnen(); FF.zeichnen();
+        FF.fokusHalten(liste, bandauswahlZeichnen); FF.zeichnen();
       });
 
       const x = document.createElement('button');
@@ -197,7 +197,7 @@
       x.title = t('bands.remove');
       x.addEventListener('click', () => {
         state.bands.auswahl.delete(i);
-        bandauswahlZeichnen(); bandtrefferZeichnen(); FF.zeichnen();
+        FF.fokusHalten(liste, bandauswahlZeichnen); bandtrefferZeichnen(); FF.zeichnen();
       });
 
       li.append(name, w, x);
@@ -237,7 +237,7 @@
       btn.addEventListener('click', () => {
         if (state.genre.auswahl.has(i)) state.genre.auswahl.delete(i);
         else state.genre.auswahl.add(i);
-        genresZeichnen();
+        FF.fokusHalten(liste, genresZeichnen);
         FF.zeichnen();
       });
       li.append(btn);

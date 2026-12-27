@@ -363,7 +363,7 @@
     const karteNeu = neu && eintragZeigen(neu.eintragId);
     if (!karteNeu) {
       // Ohne die Band passt das Festival nicht mehr: zum Anfang der Liste.
-      $('s-ergebnis').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      FF.hin($('s-ergebnis'));
       return;
     }
     karteNeu.querySelector('details.lineup').open = true;
