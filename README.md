@@ -1186,19 +1186,23 @@ jedem Regler, Installation als App mit Offline-Betrieb und Rückmeldung per
 `mailto`. Besuche zählt die Seite nicht. Bis Weihnachten 2026 meldete sie jeden
 Aufruf an GoatCounter; seither fragt sie nur noch einen fremden Server,
 Nominatim, und auch den nur, wenn kein eigenes Verzeichnis den gesuchten Ort
-kennt.
+kennt. Ohne JavaScript tut kein Knopf etwas; dann sagt die Seite auf Deutsch und
+Englisch, dass sie es braucht.
 
 **Welche Sprachen.** Genau die Landessprachen der zwanzig Länder mit den
 meisten Festivals (Oktober 2026: DE, US, GB, NL, FR, ES, AU, CH, CA, BE, IT,
 AT, PL, CZ, FI, NO, SE, PT, BR, HR): Deutsch, Englisch, Französisch, Spanisch,
 Italienisch, Niederländisch, Polnisch, Portugiesisch, Tschechisch, Finnisch,
-Schwedisch, Norwegisch (Bokmål) und Kroatisch. Russisch und Türkisch sind
-dafür entfallen — Russland steht mit 112 Festivals auf Platz 21, die Türkei
-weiter hinten. Nicht dabei ist Rätoromanisch: Es ist Landessprache der
-Schweiz, aber gesprochen von einem halben Prozent, das durchweg auch Deutsch
-kann. Die Seite wählt beim ersten Besuch die Sprache des Browsers, sofern sie
-sie kennt, sonst Deutsch; Norwegisch erkennt sie als „nb", „no" und „nn".
-Wer früher Russisch oder Türkisch gewählt hatte, bekommt ebenfalls die
+Schwedisch, Norwegisch (Bokmål) und Kroatisch. Russisch und Türkisch sind dafür
+entfallen — Russland steht mit 112 Festivals auf Platz 21, die Türkei weiter
+hinten. Nicht dabei ist Rätoromanisch: Es ist Landessprache der Schweiz, aber
+gesprochen von einem halben Prozent, das durchweg auch Deutsch kann. Beim
+ersten Besuch geht die Seite die eingestellten Sprachen des Browsers der Reihe
+nach durch und nimmt die erste, die sie kennt, sonst Englisch; Norwegisch
+erkennt sie als „nb", „no" und „nn". Bis Weihnachten 2026 war Deutsch der
+Rückfall, auch für Besucher aus Dänemark oder Japan. An der Auswahl steht eine
+Weltkugel, damit sie auch findet, wer das Wort daneben nicht versteht. Wer
+früher Russisch oder Türkisch gewählt hatte, bekommt ebenfalls die
 Browsersprache. Die Adresssuche versteht Ländernamen weiter auch auf Russisch
 und Türkisch.
 
@@ -1682,7 +1686,7 @@ einmal falsch in den Daten:
 | `tests/ausgabe/test_verorten.py` | vier Ränge auf dem Weg zur Koordinate |
 | `tests/seite/test_sprachdatei.py` | Anführungszeichen, dreizehn Sprachen, Platzhalter, Schlüssel |
 | `tests/seite/test_aufbau.py` | Kette, Felder, Sortierung, Karte, Module, Faltung |
-| `tests/seite/test_merken.py` | Merkliste und gemerkte Suchen: ein zweiter Tab liest nur, Kilometer ab dem neuen Wohnort, Such-Link ohne Browserspeicher, Wohnort im Link, die im Datenschutztext genannten Knöpfe |
+| `tests/seite/test_merken.py` | Merkliste und gemerkte Suchen: ein zweiter Tab liest nur, Kilometer ab dem neuen Wohnort, Such-Link ohne Browserspeicher, Wohnort im Link, die im Datenschutztext genannten Knöpfe; dazu die Sprachwahl und der Hinweis ohne JavaScript |
 | `tests/seite/test_rechtstexte.py` | Datenschutz, Fußnote und Impressum gegen das, was die Seite wirklich tut: Daten und Quellen, fremde Server und was an sie geht, was auf dem Gerät bleibt, wer sie ausliefert |
 | `tests/test_sammeln.py` | der Ablauf des Laufs: alle Quellen zugleich, Parsefehler, Schweigen, Zwischenspeicher, letzter guter Stand, Takt |
 | `tests/test_pruefung.py` | Selbstprüfung, Einbruchsmeldung, Schranke vor dem Veröffentlichen |

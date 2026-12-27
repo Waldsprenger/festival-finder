@@ -5,8 +5,8 @@
 
 (() => {
   'use strict';
-  if (FF.keineDaten) return;
 
+  // Auch ohne Festivaldaten: Die Meldung darüber braucht die Sprache
   const I18N = window.I18N || { SPRACHEN: { de: 'Deutsch' }, TEXTE: {} };
   const SPEICHER = 'ff.sprache';
 
@@ -15,14 +15,16 @@
       const gemerkt = localStorage.getItem(SPEICHER);
       if (gemerkt && I18N.SPRACHEN[gemerkt]) return gemerkt;
     } catch (_) { /* Speicher gesperrt - dann eben die Browsersprache */ }
-    // Norwegisch meldet sich als „nb", „no" oder „nn" — alle lesen Bokmål
+    // Alle eingestellten Sprachen der Reihe nach. Norwegisch meldet sich als
+    // „nb", „no" oder „nn" — alle lesen Bokmål. Verglichen wird das ganze
+    // Kürzel: „fil" (Filipino) begann wie „fi" und bekam Finnisch.
     const GLEICH = { no: 'nb', nn: 'nb' };
-    for (const wunsch of (navigator.languages || [navigator.language || 'de'])) {
-      let kurz = String(wunsch).slice(0, 2).toLowerCase();
-      kurz = GLEICH[kurz] || kurz;
-      if (I18N.SPRACHEN[kurz]) return kurz;
+    for (const wunsch of [...(navigator.languages || []), navigator.language]) {
+      const kurz = String(wunsch).split('-')[0].toLowerCase();
+      if (I18N.SPRACHEN[GLEICH[kurz] || kurz]) return GLEICH[kurz] || kurz;
     }
-    return 'de';
+    // Wer Dänisch oder Japanisch eingestellt hat, kommt mit Englisch weiter
+    return 'en';
   }
 
   let sprache = startSprache();

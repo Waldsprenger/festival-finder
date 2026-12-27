@@ -23,7 +23,9 @@
     <div class="mast-top">
       <h1><span class="bolt">⚡</span>Festival<span class="hl">Finder</span></h1>
       <div class="lang">
-        <label for="lang" data-i18n="app.language">Sprache</label>
+        <!-- Die Weltkugel erkennt auch, wer das Wort daneben nicht lesen kann -->
+        <label for="lang"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2c-6 6-6 14 0 20M12 2c6 6 6 14 0 20"/></svg>
+          <span data-i18n="app.language">Sprache</span></label>
         <select id="lang" data-i18n-title="app.languageTitle"></select>
       </div>
     </div>
@@ -38,6 +40,12 @@
 </header>
 
 <main>
+
+  <!-- Ohne Skripte tut hier kein Knopf etwas -->
+  <noscript>
+    <p class="panel">Diese Seite braucht JavaScript: Schalte es im Browser ein und lade sie neu.<br>
+      <span lang="en">This page needs JavaScript: turn it on in your browser and reload.</span></p>
+  </noscript>
 
   <!-- ============ Gemerkte Suchen ============
        Steht vor der Kette, weil man sie öffnen will, bevor man sieben Fragen

@@ -83,12 +83,17 @@ body {
 .lang { display: flex; align-items: center; gap: .5rem; padding-top: .6rem; }
 
 .lang label {
+  display: flex;
+  align-items: center;
+  gap: .4rem;
   font-size: .72rem;
   text-transform: uppercase;
   letter-spacing: .1em;
   color: var(--mut);
   font-weight: 700;
 }
+
+.lang svg { width: 1.15rem; height: 1.15rem; fill: none; stroke: currentColor; stroke-width: 1.7; }
 
 .lang select { width: auto; padding: .35rem .5rem; font-size: .85rem; }
 

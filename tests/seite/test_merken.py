@@ -1,4 +1,4 @@
-"""Merkliste und gemerkte Suchen: was sich ohne Browser prüfen lässt.
+"""Merkliste, gemerkte Suchen, Sprache und Hilfe: was ohne Browser zu prüfen ist.
 
 Wie sich die Seite verhält, zeigt nur ein Browser. Hier stehen die Stellen, an
 denen ein harmlos aussehender Handgriff einen alten Fehler zurückholt.
@@ -6,6 +6,7 @@ denen ein harmlos aussehender Handgriff einen alten Fehler zurückholt.
 
 import re
 
+from .test_aufbau import SEITE
 from .test_rechtstexte import DATENSCHUTZ, skript
 from .test_sprachdatei import texte
 
@@ -76,6 +77,23 @@ class TestGemerkteSuchen:
     def test_die_meldung_folgt_der_sprache(self):
         """„Gemerkt als …" blieb nach einem Sprachwechsel deutsch stehen."""
         assert "textContent" not in rumpf("wunsch.js", "function speichern() {")
+
+
+class TestKopfUndHilfe:
+    def test_unbekannte_browsersprachen_bekommen_englisch(self):
+        """Dänische und japanische Browser bekamen Deutsch, und Filipino („fil")
+        bekam Finnisch, weil nur die ersten zwei Buchstaben zählten."""
+        start = rumpf("sprache.js", "function startSprache() {")
+        assert "navigator.languages" in start and start.rstrip().endswith("return 'en';")
+        assert "slice(" not in start, "verglichen wird das ganze Kürzel vor dem Bindestrich"
+        assert "FF.t('app.noData')" in skript("daten.js"), \
+            "die Meldung ohne Daten sucht sich ihre Sprache wieder selbst"
+
+    def test_ohne_javascript_sagt_die_seite_was_fehlt(self):
+        """Jeder Knopf hängt an einem Skript. Ohne Skripte stand die Seite da,
+        als wäre sie kaputt."""
+        hinweis = re.search(r"<noscript>(.*?)</noscript>", SEITE, re.S)
+        assert hinweis and hinweis[1].count("JavaScript") == 2 and '<span lang="en">' in hinweis[1]
 
 
 def test_die_knoepfe_aus_dem_datenschutztext_gibt_es():
