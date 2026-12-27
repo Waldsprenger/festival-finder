@@ -1656,12 +1656,12 @@ einmal falsch in den Daten:
 | `tests/test_pruefung.py` | Selbstprüfung, Einbruchsmeldung, Schranke vor dem Veröffentlichen |
 | `tests/test_werkzeug.py` | Preisgeschichte und der Stand je Quelle |
 | `tests/test_heimlauf.py` | der wöchentliche Heimlauf: dass er zurzeit steht, Takt bis zum Samstag, Ruhe nach einer Absage, nur der Stand wird veröffentlicht, die Aufgabe |
-| `tests/test_gedaechtnis.py` | das Gedächtnis des Serverlaufs: der neuere Stand gewinnt, nichts landet außerhalb von `data/`, was von den drei entfernten Quellen stammen kann, geht, ein gescheitertes Packen lässt das letzte liegen, und ohne Gedächtnis endet der Lauf |
-| `tests/test_workflow.py` | der Ablauf auf GitHub: Das Gedächtnis wird geprüft, bevor gesammelt oder gebaut wird; fehlt es, legt der Lauf auch keines ab und meldet sich |
-| `tests/test_meldung.py` | ein Issue je Problemlage: öffnen, kommentieren, schließen |
+| `tests/test_gedaechtnis.py` | das Gedächtnis des Serverlaufs: der neuere Stand gewinnt, auch ein berichtigtes Ortsverzeichnis im Projekt, nichts landet außerhalb von `data/`, was von den drei entfernten Quellen stammen kann, geht, ein gescheitertes Packen lässt das letzte liegen, und ohne Gedächtnis endet der Lauf |
+| `tests/test_workflow.py` | der Ablauf auf GitHub: Das Gedächtnis wird geprüft, bevor gesammelt oder gebaut wird; fehlt es, legt der Lauf auch keines ab und meldet sich; was nebenbei scheitert, hält die Seite nicht auf; gemeldet wird erst nach dem Veröffentlichen |
+| `tests/test_meldung.py` | ein Issue je Problemlage: öffnen, kommentieren, schließen; was die kurzen Läufe melden; fremde Kommentare zählen nicht |
 | `tests/test_neuheiten.py` | seit wann wir was kennen — und wann das schweigt |
 | `tests/test_chronik.py` | genau eine Zeile je Monat, auch nach einer Pause |
-| `tests/test_werkzeug_netz.py` | Ausfall des Kartendienstes ist kein „Ort unbekannt"; Postleitzahlen der Welt verdichten |
+| `tests/test_werkzeug_netz.py` | Ausfall des Kartendienstes ist kein „Ort unbekannt" und hält den Lauf nicht auf; Postleitzahlen der Welt verdichten |
 | `tests/test_dateien.py` | JSON schreiben und lesen, auch bei Abbruch mittendrin |
 | `tests/test_statisch.py` | pyflakes über den Quelltext — Namen, die erst zur Laufzeit auffielen |
 | `tests/test_dokumentation.py` | das README gegen das Projekt, das es wirklich gibt |
@@ -1847,8 +1847,10 @@ und eine Selbstprüfung, die ein Nullwort in einem Textfeld meldet.
 `new Date().toISOString().slice(0,10)` liefert in Neuseeland zwölf Stunden lang
 und in Deutschland zwischen Mitternacht und zwei Uhr den Vortag. Die
 Voreinstellung „ab heute" zeigte dann Festivals, die gestern zu Ende gegangen
-sind. `FF.heute()` liest jetzt Jahr, Monat und Tag nach der Uhr des Betrachters;
-ein Test hält fest, dass in den Skripten der Seite kein `toISOString` mehr steht.
+sind. `FF.heute()` liest jetzt Jahr, Monat und Tag nach der Uhr des Betrachters,
+und ein Test sucht in den Skripten der Seite nach `toISOString`. Erlaubt ist es an
+einer Stelle, die nur prüft, ob es einen Tag gibt (`gueltigerTag` in
+`site/js/wunsch.js`).
 
 **Ein Festival, das gerade läuft, verschwand.** Der Datumsfilter verglich nur
 den Beginn; die Vorgabe lautet „ab heute". An einem beliebigen Tag fielen damit

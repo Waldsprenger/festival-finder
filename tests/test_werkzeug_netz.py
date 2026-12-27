@@ -191,6 +191,19 @@ class TestNominatimSchonen:
         assert cli.main(["orte"]) == code
 
 
+class TestBauDesVerzeichnisses:
+    def test_die_zahlen_fuer_den_datenschutztext_kommen_mit(self, tmp_path, monkeypatch):
+        wohnort = {"plz": {"FR": [1, 2], "IT": [3]}, "orte": [0] * 4, "zweitnamen": [0] * 5}
+        monkeypatch.setattr(gazetteer, "DATA", tmp_path)
+        for teil, liefert in (("laendertabelle", {}), ("orte_sammeln", {}),
+                              ("postleitzahlen", []), ("wohnort_daten", wohnort)):
+            monkeypatch.setattr(gazetteer, teil, lambda *_, liefert=liefert: liefert)
+        gazetteer.bauen(None)
+        assert {p.name for p in tmp_path.iterdir()} == set(gazetteer.ERGEBNISSE)
+        assert json.loads((tmp_path / "wohnort_zahlen.json").read_text(encoding="utf-8")) == {
+            "laender": 2, "gebiete": 3, "orte": 4, "zweitnamen": 5}
+
+
 class TestPostleitzahlenDerWelt:
     """Die Postleitzahlen der Wohnortsuche: so genau wie nötig, so klein wie möglich."""
 

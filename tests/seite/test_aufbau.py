@@ -7,8 +7,11 @@ still: Das Skript bricht ab, und die Seite bleibt leer.
 
 import re
 
+from festivalfinder.ausgabe import daten_js
 from festivalfinder.ausgabe.seitenteile import skripte, stile, vorrat
 from festivalfinder.pfade import SITE
+
+from .test_rechtstexte import KOMMENTAR
 
 SEITE = (SITE / "index.html").read_text(encoding="utf-8")
 JS = {p: (SITE / p).read_text(encoding="utf-8") for p in skripte()
@@ -122,11 +125,19 @@ class TestZeit:
         """`toISOString()` rechnet nach UTC um und liefert östlich davon den
         halben Tag lang das Datum von gestern: in Neuseeland zwölf Stunden
         lang, in Deutschland zwischen Mitternacht und zwei. Die Voreinstellung
-        „ab heute" zeigte dort Festivals, die gestern zu Ende gegangen sind."""
-        ohne_kommentar = re.compile(r"/\*.*?\*/|//.*", re.S)
+        „ab heute" zeigte dort Festivals, die gestern zu Ende gegangen sind.
+
+        Bis Dezember 2026 hielt der Test alles nach dem ersten „//" für einen
+        Kommentar: Von zustand.js sah er zwei Prozent."""
+        # Die eine Stelle, die darf: Sie prüft, ob es einen Tag gibt, und legt
+        # ihn dafür selbst in UTC an
+        darf = ("const d = new Date(x + 'T00:00:00Z');\n    return !Number.isNaN(d.getTime()) "
+                "&& d.toISOString().slice(0, 10) === x")
+        assert darf in JS["js/wunsch.js"]
         for name, inhalt in JS.items():
-            code = ohne_kommentar.sub("", inhalt)
-            assert "toISOString" not in code, \
+            code = KOMMENTAR.sub("", inhalt)
+            assert inhalt.splitlines()[-1] in code, f"{name}: nicht bis zum Ende gelesen"
+            assert "toISOString" not in code.replace(darf, ""), \
                 f"{name}: rechnet ein Datum über UTC"
         assert "function heute()" in JS["js/text.js"]
         assert "FF.heute()" in JS["js/start.js"]
@@ -169,15 +180,14 @@ class TestFaltung:
 
     def test_die_spalten_stehen_an_beiden_stellen_gleich(self):
         """Python schreibt die Zeilen, die Seite liest sie über Spaltennummern.
-        Die neueste Spalte muss an beiden Stellen dieselbe Nummer tragen, und
-        die Seite darf keine kennen, die Python nicht schreibt."""
-        from festivalfinder.ausgabe import daten_js
+        Verglichen wird jede: Bis Dezember 2026 waren es nur zwei, und mit
+        vertauschtem Längen- und Breitengrad wäre alles grün geblieben."""
         m = re.search(r"const SPALTE = \{(.*?)\};", JS["js/daten.js"], re.S)
         assert m, "daten.js kennt keine SPALTE"
         nummern = {k: int(v) for k, v in re.findall(r"(\w+):\s*(\d+)", m.group(1))}
+        in_python = {"STADT": "ORT", "ORT": "VENUE", "EUR": "EURO", "PREIS": "PREIS_TEXT"}
+        assert nummern == {k: getattr(daten_js, in_python.get(k, k)) for k in nummern}
         assert sorted(nummern.values()) == list(range(daten_js.SPALTEN))
-        assert nummern["BESUCHER"] == daten_js.BESUCHER
-        assert nummern["PREIS_START"] == daten_js.PREIS_START
 
     def test_die_regeln_reisen_mit(self):
         quelle = (SITE.parent / "festivalfinder" / "ausgabe" / "daten_js.py") \

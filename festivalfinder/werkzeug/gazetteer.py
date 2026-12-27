@@ -373,12 +373,23 @@ def _zweitnamen(r: list[str]) -> list[list]:
     return namen
 
 
+def wohnort_zahlen(wohnort: dict) -> dict[str, int]:
+    """Die vier Zahlen, die der Datenschutztext über `wohnort.json` nennt.
+
+    Die Datei selbst ist zu groß fürs Projekt. Ihre Zahlen kommen mit, damit ein
+    Test den Text auch auf GitHub prüfen kann.
+    """
+    return {"laender": len(wohnort["plz"]),
+            "gebiete": sum(len(v) for v in wohnort["plz"].values()),
+            "orte": len(wohnort["orte"]), "zweitnamen": len(wohnort["zweitnamen"])}
+
+
 #: Was dieser Schritt aus dem Netz holt — und damit alles, was in ORDNER liegen darf
 QUELLEN = (["countryInfo.txt", "zip_allCountries.zip", "dump_cities15000.zip",
             "dump_cities1000.zip"] + [f"dump_{cc}.zip" for cc in FEIN_BAU])
 #: Was er schreibt
 ERGEBNISSE = ["laender.json", "gazetteer.json", "laender_rahmen.json", "plz.json",
-              "verortung.json", "wohnort.json"]
+              "verortung.json", "wohnort.json", "wohnort_zahlen.json"]
 
 
 def aktuell() -> bool:
@@ -407,7 +418,7 @@ def aufraeumen() -> list[str]:
 
 
 def bauen(netz: Abrufer) -> dict:
-    """Alle fünf Dateien erzeugen; gibt die Kennzahlen zurück."""
+    """Alle Dateien aus `ERGEBNISSE` erzeugen; gibt die Kennzahlen zurück."""
     laender = laendertabelle(netz)
     schreib_json(DATA / "laender.json", laender)
 
@@ -444,10 +455,11 @@ def bauen(netz: Abrufer) -> dict:
     print("Wohnortsuche: Postleitzahlen verdichten, Zweitnamen", flush=True)
     wohnort = wohnort_daten(netz, fein, orte)
     schreib_json(DATA / "wohnort.json", wohnort, kompakt=True)
+    zahlen = wohnort_zahlen(wohnort)
+    schreib_json(DATA / "wohnort_zahlen.json", zahlen)
 
     return {"laender": len(laender), "orte_klein": len(schlank),
             "rahmen": len(rahmen), "plz_dach": len(plz_dach),
             "plz_welt": len(plz_welt), "orte_fein": len(fein),
-            "plz_laender": len(wohnort["plz"]),
-            "plz_verdichtet": sum(len(v) for v in wohnort["plz"].values()),
-            "zweitnamen": len(wohnort["zweitnamen"])}
+            "plz_laender": zahlen["laender"], "plz_verdichtet": zahlen["gebiete"],
+            "zweitnamen": zahlen["zweitnamen"]}
