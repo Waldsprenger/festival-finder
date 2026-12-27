@@ -236,6 +236,17 @@ def valid_band(name: str) -> bool:
     return not (len(n.split()) >= 6 and _SATZWORT.search(n))
 
 
+#: Ein gemeinsamer Auftritt: „Cloudy b2b Ki/Ki", zu dritt „b3b". Nur diese
+#: Schreibweise ist eindeutig, „vs", „x" und „&" stehen auch in Bandnamen.
+_GEMEINSAM = re.compile(r"\s+b[2-9]b\s+", re.I)
+
+
+def einzelne(name: str) -> list[str]:
+    """Wer hinter einem gemeinsamen Auftritt steckt; leer, wenn es keiner ist."""
+    teile = _GEMEINSAM.split(name)
+    return [t for t in teile if valid_band(t)] if len(teile) > 1 else []
+
+
 def canonical_band(varianten: list[str]) -> str:
     """Die häufigste, bei Gleichstand die längste und sauberste Schreibweise."""
     zaehler: dict[str, int] = {}

@@ -45,14 +45,19 @@ window.FF = window.FF || {};
     NAME: 0, VON: 1, BIS: 2, STADT: 3, LAND: 4, ORT: 5,
     EUR: 6, PREIS: 7, WEB: 8, LAT: 9, LON: 10, LINEUP: 11,
     HINWEIS: 12, ABGESAGT: 13, GENRES: 14, PREIS_START: 15, BESUCHER: 16,
+    EINZELN: 17,
   };
 
   const F = D.festivals;
   const BANDS = D.bands;
   const GENRES = D.genres || [];
 
+  /* „Cloudy b2b Ki/Ki" steht im Lineup als ein Auftritt und zählt auf der Karte
+     einmal. Wer daran teilnimmt, steht in EINZELN: Die Suche findet auch ihn. */
+  const einzeln = (r) => r[SPALTE.EINZELN] || [];
+
   // Lineups als Set: „spielt Band X hier?" fällt beim Filtern ständig an
-  const sets = F.map((r) => new Set(r[SPALTE.LINEUP]));
+  const sets = F.map((r) => new Set([...r[SPALTE.LINEUP], ...einzeln(r)]));
 
   // Wie oft jede Band und jedes Genre vorkommt — gezählt nur im gewählten
   // Zeitraum, von `FF.zaehlen()` in zustand.js, sobald er sich ändert.
@@ -67,6 +72,8 @@ window.FF = window.FF || {};
   const festSeit = new Map(NEU.feste);              // Zeile → Tag
   const bandSeit = new Map();                       // Zeile → [[Band, Tag], …]
   for (const [i, b, tag] of NEU.bands) {
+    // Die Marke „Lineup +1" meint den Auftritt; NEU.bands nennt beide
+    if (einzeln(F[i]).includes(b)) continue;
     if (!bandSeit.has(i)) bandSeit.set(i, []);
     bandSeit.get(i).push([b, tag]);
   }

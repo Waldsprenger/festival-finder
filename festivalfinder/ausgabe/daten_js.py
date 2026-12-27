@@ -28,7 +28,7 @@ from ..kern.festival import Festival
 from ..kern.genres import OBERBEGRIFFE, oberbegriffe
 from ..kern.geld import KURSE, WAEHRUNG_LAND, in_euro
 from ..kern.orte import FEINRAHMEN, ISO_CODES
-from ..kern.text import REGELN
+from ..kern.text import REGELN, band_key, einzelne
 from ..pfade import DATA, SITE, lies_json, schreib_text
 from ..quellen import BAUPLAN
 from ..werkzeug import neuheiten
@@ -36,8 +36,8 @@ from .verorten import Verorter
 
 #: Spalten einer Festivalzeile — dieselbe Reihenfolge steht in site/js/daten.js
 NAME, VON, BIS, ORT, LAND, VENUE, EURO, PREIS_TEXT, WEB, LAT, LON, \
-    LINEUP, HINWEIS, ABGESAGT, GENRES, PREIS_START, BESUCHER = range(17)
-SPALTEN = 17
+    LINEUP, HINWEIS, ABGESAGT, GENRES, PREIS_START, BESUCHER, EINZELN = range(18)
+SPALTEN = 18
 #: Eine fehlerhafte Zeile bleibt weg. Ist es mehr als jede hundertste, liegt es
 #: nicht an den Daten, und der Bau bricht ab: Dann bleibt die Seite, wie sie ist.
 HOECHSTENS_FEHLERHAFT = 0.01
@@ -108,7 +108,7 @@ def pruefe(z: list, bands: list, genres: list) -> None:
         raise ValueError(f"{len(z)} statt {SPALTEN} Spalten")
     if not isinstance(z[NAME], str) or not z[NAME]:
         raise ValueError("ohne Namen")
-    if any(not 0 <= b < len(bands) for b in z[LINEUP]):
+    if any(not 0 <= b < len(bands) for b in (*z[LINEUP], *z[EINZELN])):
         raise ValueError("Bandnummer außerhalb der Liste")
     if any(not 0 <= g < len(genres) for g in z[GENRES]):
         raise ValueError("Genrenummer außerhalb der Liste")
@@ -151,13 +151,28 @@ def schreiben_wenn_neu(name: str, inhalt: str) -> str:
     return kennung
 
 
-def neuigkeiten(festivals: list[Festival], band_nr: dict[str, int]) -> dict:
+def gemeinsame_auftritte(festivals: list[Festival]) -> dict[str, list[str]]:
+    """„Cloudy b2b Ki/Ki" → Cloudy, Ki/Ki: wer dahintersteckt, je Auftritt.
+
+    Ohne das gilt das Paar als eigene Band: Wer Ki/Ki suchte, bekam die Time Warp
+    nicht. Geschrieben wird jeder so, wie er allein im Bestand steht.
+    """
+    schreibweise = {band_key(b): b for f in festivals for b in f.lineup}
+    return {b: [schreibweise.setdefault(band_key(n), n) for n in namen]
+            for f in festivals for b in f.lineup if (namen := einzelne(b))}
+
+
+def neuigkeiten(festivals: list[Festival], band_nr: dict[str, int],
+                paare: dict[str, list[str]]) -> dict:
     """Seit wann wir was kennen — als Teil von `data.js`, nicht als eigene Datei.
 
     Die Angaben zeigen mit Zeilen- und Bandnummern in `data.js` hinein, die
     jeder Bau neu vergibt; zwei getrennte Dateien könnten aus zwei Läufen
     stammen. Nur, was es heute noch gibt. Die Daten sind Tagesnummern ab
     `beginn`: aus „2027-03-14" wird eine dreistellige Zahl.
+
+    Mit einem gemeinsamen Auftritt kam auch jeder dazu, der daran teilnimmt —
+    außer er stand schon da, allein oder in einem anderen.
     """
     zustand = neuheiten.lesen()
     if not (beginn := zustand["beginn"]):
@@ -170,6 +185,11 @@ def neuigkeiten(festivals: list[Festival], band_nr: dict[str, int]) -> dict:
         seit, dazu = neuheiten.zugaenge(zustand, f.kennung)
         if seit:
             feste.append([n, nr(seit)])
+        schon = {x for b in f.lineup if b not in dazu for x in (b, *paare.get(b, ()))}
+        for paar, datum in list(dazu.items()):
+            for name in paare.get(paar, ()):
+                if name not in schon:
+                    dazu[name] = min(datum, dazu.get(name, datum))
         for name, datum in sorted(dazu.items()):
             if (b := band_nr.get(name)) is not None:
                 bands.append([n, b, nr(datum)])
@@ -213,6 +233,7 @@ def bauen(festivals: list[Festival]) -> dict:
 
     verorten = Verorter(festivals, geo, verortung, gazetteer, plz,
                         wohnort.get("staatorte_gross", []) + wohnort.get("staatorte", []))
+    paare = gemeinsame_auftritte(festivals)
     zeilen: list[list] = []
     gebaut: list[Festival] = []          # zu jeder Zeile ihr Festival
     ausgelassen: list[str] = []
@@ -227,6 +248,10 @@ def bauen(festivals: list[Festival]) -> dict:
                 [genre_ix[k] for k in oberbegriffe(f.genre)],
                 f.preis_start,
                 besucher(f),
+                # Wer nur in einem gemeinsamen Auftritt steht. In einer eigenen
+                # Spalte, denn auf der Karte zählt der Auftritt, und zwar einmal
+                sorted({band_nr(n) for b in f.lineup for n in paare.get(b, ())
+                        if n not in f.lineup}),
             ]
             pruefe(zeile, bands, genre_keys)
         except Exception as exc:
@@ -298,7 +323,7 @@ def bauen(festivals: list[Festival]) -> dict:
         "waehrungLand": dict(sorted(WAEHRUNG_LAND.items())),
         # Die Faltungsregeln der Namenssuche, dieselben wie im Sammler
         "faltung": REGELN,
-        "neu": neuigkeiten(gebaut, band_ix),
+        "neu": neuigkeiten(gebaut, band_ix, paare),
         # Welcher Stand der Geodaten zu diesen Daten gehört
         "versionen": {"geo": schreiben_wenn_neu("geo.js", geo_js),
                       "orte": schreiben_wenn_neu("orte.js", orte_js),
