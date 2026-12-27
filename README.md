@@ -911,6 +911,12 @@ Ein einzelnes elektronisches Wort kippt dabei nichts: Das StuStaCulum nennt
 achtzehn Stile, siebzehn davon mit Band und eines „Deep House" — dort bleibt
 der Hardcore der Punk.
 
+**„Warehouse" ist kein House.** festivalabroad hängt an jedes Fest auch einen
+Veranstaltungsstil, oft „Underground/Warehouse". Bis Dezember 2026 las das
+Stichwort „house" darin Tanzmusik: Rund 140 kommende Rock-, Punk- und Folkfeste
+standen unter „Elektro, Techno & Dance", darunter das Rockharz und das Rebellion
+Festival.
+
 ## Koordinaten und Preise
 
 Das Ortsverzeichnis ist zweimal fein aufgelöst, weil die beiden Zwecke

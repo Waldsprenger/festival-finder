@@ -65,7 +65,9 @@ SPEZIAL: list[tuple[str, tuple[str, ...]]] = [
     (r"musik kabarett|kunst & kultur|kabarett", ("buehne",)),
 ]
 
-# Ein Stichwort je Oberbegriff. Alle passenden zaehlen.
+# Ein Stichwort je Oberbegriff. Alle passenden zaehlen. "Warehouse" ist kein
+# House: festivalabroad haengt "Underground/Warehouse" als Veranstaltungsstil an,
+# auch an Punk- und Folkfeste.
 STICHWORTE: dict[str, str] = {
     "rock": r"rock|n roll|billy\b|grunge|britpop|shoegaze|gazepunk|doomgaze|"
             r"kraut|stoner|psychedelic|\bpsych\b|\bgarage\b|\bsurf\b|"
@@ -79,7 +81,7 @@ STICHWORTE: dict[str, str] = {
            r"\bpink\b|spice girls",
     "hiphop": r"hip.?hop|trip.?hop|\brap\b|rapcore|\btrap\b|\bgrime\b|"
               r"beatbox|\burban\b|\bcrunk\b|\bdrill\b|freestyle|spoken word",
-    "electronic": r"techno|house|trance|electro|elektro|\bedm\b|\bdance\b|"
+    "electronic": r"techno|(?<!ware)house|trance|electro|elektro|\bedm\b|\bdance\b|"
                   r"eurodance|\brave\b|\bgoa\b|\bpsy|dubstep|psydub|"
                   r"drum ?& ?bass|\bdnb\b|\bidm\b|\bjungle\b|breakbeat|bass|"
                   r"minimal|ambient|downtempo|downbeat|chill|\bsynth|tronic|"

@@ -41,6 +41,16 @@ class TestZuordnung:
     def test_irrefuehrende_woerter(self, text, erwartet):
         assert oberbegriffe(text) == erwartet
 
+    @pytest.mark.parametrize("text,erwartet", [
+        ("Punk, Underground/Warehouse, Spring", ["punk"]),        # Pouzza Fest
+        ("Underground/Warehouse, Summer", []),
+        ("Deep House, Underground/Warehouse", ["electronic"]),
+        ("Techhouse", ["electronic"]),
+    ])
+    def test_ein_lagerhaus_ist_kein_house(self, text, erwartet):
+        """festivalabroad nennt so den Stil der Veranstaltung, nicht die Musik."""
+        assert oberbegriffe(text) == erwartet
+
     def test_sammelkategorie_nur_wenn_nichts_anderes_passt(self):
         assert oberbegriffe("Multi-Genre") == ["gemischt"]
         # Sobald eine Richtung erkennbar ist, fällt die Sammelkiste weg
