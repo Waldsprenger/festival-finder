@@ -7,15 +7,22 @@
    ist Straße und Hausnummer und spielt für einen Umkreis in Kilometern keine
    Rolle. Dann wird sie gegen die Verzeichnisse gelegt:
 
-   1. geo.js: Postleitzahlen von DE/AT/CH, Orte ab 15.000 Einwohnern.
+   1. geo.js: Postleitzahlen und alle Orte von DE/AT/CH, sonst Orte ab 15.000
+      Einwohnern.
    2. orte.js: Orte ab 1.000 Einwohnern, Zweitnamen großer Städte
       („Warszawa", „Москва", „東京").
    3. plz.js: Postleitzahlen aus 117 Ländern, auf fünf Kilometer verdichtet.
-   4. Erst wenn nichts davon passt: Nominatim.
 
-   Die ersten drei laufen im Browser; die Eingabe verlässt das Gerät dabei
-   nicht. orte.js und plz.js werden nur geholt, wenn die Eingabe sie braucht —
-   wer „97209" eingibt, lädt keine von beiden. */
+   Alle drei laufen im Browser; die Eingabe verlässt das Gerät dabei nicht.
+   orte.js und plz.js werden nur geholt, wenn die Eingabe sie braucht — wer
+   „97209" eingibt, lädt keine von beiden.
+
+   Passt ein Name auf mehrere Orte, entscheidet eine Wertung (siehe
+   „Ortsnamen"), und ist sie knapp, nennt das Ergebnis die anderen mit.
+
+   Erst wenn nichts davon passt, hilft Nominatim. Von selbst fragt die Suche
+   dort nicht: Die Eingabe geht dabei an OpenStreetMap, also fragt die Seite
+   vorher und ruft dann `wohnortDraussen`. */
 
 (() => {
   'use strict';
@@ -25,9 +32,14 @@
 
   /* ---------------- Nachladen ---------------- */
 
-  /* In der Einzelseite gibt es die Dateien nicht; dort bleibt es bei geo.js. */
+  /* Die gebündelte Einzelseite trägt geo.js in sich, die beiden großen
+     Dateien nicht, und Anfragen nach draußen sind dort gesperrt. Zu erkennen
+     ist sie an den Rechtstexten, die nur dort in der Seite selbst stehen. */
+  const einzelseite = () => !!document.querySelector('section#impressum');
+
   const geladen = {};
   function nachladen(datei, name) {
+    if (einzelseite()) return Promise.resolve(null);
     if (!geladen[datei]) {
       const stand = (D.versionen || {})[datei];
       geladen[datei] = new Promise((fertig) => {
@@ -41,6 +53,11 @@
         };
         const ohne = () => laden(`${datei}.js`, () => fertig(null));
         if (stand) laden(`${datei}.js?v=${stand}`, ohne); else ohne();
+      }).then((inhalt) => {
+        // Ein Aussetzer im Netz gilt nicht für immer: Der nächste Versuch
+        // lädt neu.
+        if (!inhalt) delete geladen[datei];
+        return inhalt;
       });
     }
     return geladen[datei];
@@ -74,20 +91,24 @@
     'ivory coast': 'CI', burma: 'MM', vatican: 'VA', macedonia: 'MK', swaziland: 'SZ',
   };
   let landNamen = null;
-  function laenderNamen() {
-    if (landNamen) return landNamen;
-    landNamen = new Map();
+  const sprachenOffen = [...SPRACHEN];
+  /** Alle Ländernamen; mit `eine` nur ein Stück weiter, siehe `vorbereiten`. */
+  function laenderNamen(eine = false) {
     const setze = (name, cc) => {
       const f = fold(name);
       if (f && !landNamen.has(f)) landNamen.set(f, cc);
     };
-    for (const [name, cc] of Object.entries(LAND_NEBENNAMEN)) setze(name, cc);
-    for (const sprache of SPRACHEN) {
+    if (!landNamen) {
+      landNamen = new Map();
+      for (const [name, cc] of Object.entries(LAND_NEBENNAMEN)) setze(name, cc);
+    }
+    while (sprachenOffen.length) {
       let namen;
-      try { namen = new Intl.DisplayNames([sprache], { type: 'region' }); } catch (_) { continue; }
+      try { namen = new Intl.DisplayNames([sprachenOffen.shift()], { type: 'region' }); } catch (_) { continue; }
       for (const cc of ISO) {
         try { const n = namen.of(cc); if (n && n !== cc) setze(n, cc); } catch (_) { /* unbekannt */ }
       }
+      if (eine) break;
     }
     return landNamen;
   }
@@ -105,15 +126,50 @@
     no: 'NO', fi: 'FI', cs: 'CZ', sk: 'SK', hu: 'HU', ro: 'RO', el: 'GR', uk: 'UA', he: 'IL',
     bg: 'BG', hr: 'HR', sl: 'SI', lt: 'LT', lv: 'LV', et: 'EE', is: 'IS', th: 'TH', vi: 'VN',
     id: 'ID' };
+  //: Von diesen Ländern kennt geo.js jeden Ort und jede Postleitzahl
+  const DACH = ['DE', 'AT', 'CH'];
   function heimatLaender() {
     const liste = [];
-    for (const tag of [...(navigator.languages || [navigator.language || '']), FF.sprache()]) {
-      const [sprache, ...rest] = String(tag || '').split('-');
-      const region = rest.find((t) => /^[A-Za-z]{2}$/.test(t));
-      const cc = region ? region.toUpperCase() : SPRACHLAND[sprache.toLowerCase()];
+    let deutsch = false;
+    [...(navigator.languages || [navigator.language || '']), FF.sprache()].forEach((tag, i) => {
+      const [sprache, ...rest] = String(tag || '').toLowerCase().split('-');
+      // „en-US" steht als Ausweichsprache in fast jedem Browser. Etwas über
+      // das Land verrät es nur an erster Stelle.
+      if (i && sprache === 'en') return;
+      const region = rest.find((t) => /^[a-z]{2}$/.test(t));
+      const cc = region ? region.toUpperCase() : SPRACHLAND[sprache];
       if (cc && !liste.includes(cc)) liste.push(cc);
-    }
+      deutsch = deutsch || sprache === 'de';
+    });
+    // Wer Deutsch liest, wohnt in einem von drei Ländern
+    if (deutsch) for (const cc of DACH) if (!liste.includes(cc)) liste.push(cc);
     return liste;
+  }
+
+  /* Schweizer hängen den Kanton an: „Buchs SG", „Wil (SG)", „Baden AG". Als
+     Landeskürzel gelesen läge das in Singapur und auf Antigua. */
+  const KANTONE = new Set(('AG AI AR BE BL BS FR GE GL GR JU LU NE NW OW SG SH SO SZ TG TI UR '
+    + 'VD VS ZG ZH').split(' '));
+  /** Die Länder, die ein Kürzel aus zwei Buchstaben meinen kann. */
+  const laenderZu = (kuerzel) => [ISO.has(kuerzel) ? kuerzel : '', KANTONE.has(kuerzel) ? 'CH' : '']
+    .filter(Boolean);
+
+  /** Wie nah liegt ein Land? Das eigene zählt zehnfach — das des Browsers und
+      das des schon gesetzten Wohnorts —, weitere Heimatländer fünffach, die
+      übrigen ein- bis dreifach, je nachdem, wie viele Festivals es dort gibt:
+      Gemeint ist eher Valencia in Spanien als das in Venezuela. */
+  let festivalsJeLand = null;
+  function landWert(cc, heimat) {
+    if (cc === heimat[0] || (FF.state.home && FF.state.home.land === cc)) return 10;
+    if (heimat.includes(cc)) return 5;
+    if (!festivalsJeLand) {
+      festivalsJeLand = new Map();
+      for (const r of FF.F) {
+        const land = r[FF.SPALTE.LAND];
+        festivalsJeLand.set(land, (festivalsJeLand.get(land) || 0) + 1);
+      }
+    }
+    return 1 + Math.min(2, (festivalsJeLand.get(cc) || 0) / 50);
   }
 
   /* ---------------- Bundesstaaten ---------------- */
@@ -184,6 +240,8 @@
       for (const m of gross.matchAll(re)) dazu(m[0], m[1], nurIn, 0, m.index);
     }
     for (const m of gross.matchAll(VIER_ZWEI)) {
+      // „1052 Le Mont", „9434 Au": So schreibt man ein Wort, kein Kürzel
+      if (/^\p{Lu}\p{Ll}$/u.test(text.slice(m.index, m.index + m[0].length).slice(-2))) continue;
       if (ISO.has(m[2])) {
         laender.push(m[2]);
         dazu(m[1], m[1], [m[2]], 0, m.index, true);
@@ -250,76 +308,298 @@
     return bester && gemeinsam(bester) >= 2 ? tabelle[bester] : null;
   }
 
-  /* ---------------- Ortsnamen ---------------- */
+  /* ---------------- Ortsnamen ----------------
+     Einen Namen tragen oft viele Orte, und im Alltag schreibt kaum jemand den
+     ganzen: „Landau" heißt Landau in der Pfalz und ist zugleich ein Weiler in
+     Hessen, „Straßburg" liegt im Elsass und steht außerdem für ein Dorf im
+     Odenwald. Deshalb gewinnt nicht der erste Treffer, sondern der höchste
+     Wert:
 
-  /* Gefaltete Namen je Verzeichnis, einmal berechnet: name → Einträge. */
+       Einwohner in Tausend (mindestens 0,5)
+       × Name     Hauptname 1, Zweitname 0,5, Kurzform siehe `kurzform`
+       × Land     das eigene 10, weitere Heimatländer 5, andere 1 bis 3
+       × Schrift  20, wenn auch die Akzente stimmen: Wer „Åbo" schreibt, meint
+                  Turku und nicht das „Abo" in Osttimor. */
+
+  // „St. Gallen" steht im Verzeichnis als „Sankt Gallen", „St. Étienne" als
+  // „Saint-Étienne": Für den Vergleich ist alles ein „st".
+  const mitSt = (s) => s.replace(/\b(?:sankt|saint|sainte|sint|ste)\b/g, 'st');
+  const schluesselVon = (name) => mitSt(fold(name));
+  /** Dieselben Buchstaben samt Akzenten. „ß" und „ss" gelten als gleich,
+      Bindestrich und Leerzeichen auch. */
+  const schreibweise = (name) => name.normalize('NFC').toLowerCase().replace(/ß/g, 'ss')
+    .replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+
+  // Amtliche Zusätze, die niemand mitspricht: „Hansestadt Stade", „Ostseebad
+  // Binz", „Universitäts- und Hansestadt Greifswald", „Eisleben Lutherstadt"
+  const ZUSATZ = 'hansestadt|lutherstadt|universit[aä]tsstadt|landeshauptstadt';
+  const AMTLICH = new RegExp(`^(?:(?:universit[aä]ts [au]nd )?(?:${ZUSATZ})|stadt|gemeinde|heilbad`
+    + `|(?:luft)?kurort|(?:ost|nord)?seebad) (?=\\S)| (?:${ZUSATZ})$`, 'g');
+  const ohneAmtliches = (name) => name.replace(AMTLICH, '');
+
+  // Dahinter steht nur noch die Lage: „Marburg an der Lahn", „Weil am Rhein".
+  // Als letztes Wort eines Namens taugt keines davon.
+  const BINDEWOERTER = new Set(('am im an in auf bei vor zu zum zur ob unter der die das den dem a b d '
+    + 'i o u v de du des del della di da do dos of on upon by op aan sur sous les lez en aux sul nad pod')
+    .split(' '));
+
+  // In `staatOrte` steht der Bundesstaat vor den Einwohnern
+  const staatVon = (e) => (typeof e[4] === 'string' ? e[4] : '');
+  const einwohner = (e) => (staatVon(e) ? e[5] : e[4]) || 0;
+
+  /** Was zählt ein Ort, von dessen Namen nur der Anfang dasteht? In DE/AT/CH
+      lässt man bei Städten die Lage weg („Marburg") und sagt oft nur die
+      vordere Hälfte („Villingen"), bei Dörfern seltener. Anderswo ist der
+      volle Name der übliche: „Dana" ist nicht Dana Point. */
+  function kurzform(e, naechstes) {
+    if (!DACH.includes(e[3])) return 0.05;
+    if (einwohner(e) < 5) return 0.2;
+    return BINDEWOERTER.has(naechstes) ? 1 : 0.5;
+  }
+
+  /* Gefaltete Namen je Verzeichnis, einmal berechnet. `namen` führt vom ganzen
+     Namen zu den Einträgen, `auch` von dem, was man stattdessen schreibt,
+     `lange` vom ersten Wort zu den Namen aus mehreren Wörtern. */
   const verzeichnisse = new WeakMap();
-  function register(liste) {
+  /** Das Register zu einem Verzeichnis; mit `stueck` nur so viele Einträge
+      weiter, siehe `vorbereiten`. */
+  function register(liste, stueck = liste.length) {
     let reg = verzeichnisse.get(liste);
     if (!reg) {
-      reg = new Map();
-      for (const e of liste) {
-        const f = fold(e[0]);
-        if (!f) continue;
-        if (!reg.has(f)) reg.set(f, []);
-        reg.get(f).push(e);
-      }
+      reg = { bis: 0, namen: new Map(), auch: new Map(), lange: new Map() };
       verzeichnisse.set(liste, reg);
+    }
+    for (const ende = Math.min(liste.length, reg.bis + stueck); reg.bis < ende; reg.bis++) {
+      eintragen(reg, liste[reg.bis]);
     }
     return reg;
   }
 
+  function eintragen({ namen, auch, lange }, e) {
+    const merke = (karte, name, wert) => {
+      const da = karte.get(name);
+      if (da) da.push(wert); else karte.set(name, [wert]);
+      return !da;
+    };
+    const ganz = schluesselVon(e[0]);
+    if (!ganz) return;
+    const luecke = ganz.indexOf(' ');
+    if (merke(namen, ganz, e) && luecke > 0) merke(lange, ganz.slice(0, luecke), ganz);
+    const weitere = luecke > 0 ? [ohneAmtliches(ganz)] : [];
+    // „Tuebingen": mit fremder Tastatur oder aus Gewohnheit umschrieben
+    if (/[äöü]/i.test(e[0])) {
+      weitere.push(schluesselVon(e[0].replace(/ä/gi, 'ae').replace(/ö/gi, 'oe').replace(/ü/gi, 'ue')));
+    }
+    // „Halle (Saale)", „Neukirch/Lausitz": dahinter steht die Gegend. Nur
+    // außerhalb Deutschlands ist es ein zweiter Name: „Biel/Bienne".
+    if (/[/(]/.test(e[0])) {
+      const stuecke = e[0].split(/[/(]/);
+      weitere.push(ohneAmtliches(schluesselVon(stuecke[0])));
+      if (e[3] !== 'DE' && e[0].includes('/')) weitere.push(schluesselVon(stuecke[1]));
+    }
+    for (const name of new Set(weitere)) if (name && name !== ganz) merke(auch, name, [e, 1]);
+    // „Kissingen" sagt mancher zu Bad Kissingen
+    if (ganz.startsWith('bad ')) merke(auch, ganz.slice(4), [e, 0.25]);
+  }
+
+  /* Namen, die den Verzeichnissen fehlen. GeoNames-Zweitnamen kommen erst ab
+     100.000 Einwohnern mit, und auch das nur in orte.js; Venedig, Luxemburg
+     und Meran sind kleiner. Lage und Größe stehen in geo.js, hier nur, wie
+     der Ort sonst noch heißt. */
+  const AUCH_GENANNT = {
+    DE: { Freiburg: 'Freiburg im Breisgau, Freiburg i. Br.', 'Mülheim': 'Mülheim an der Ruhr',
+          Offenbach: 'Offenbach am Main' },
+    CH: { Sitten: 'Sion', Fribourg: 'Freiburg', 'Neuchâtel': 'Neuenburg', 'Delémont': 'Delsberg' },
+    IT: { Venice: 'Venedig, Venezia, Venise, Venecia, Veneza, Venetië, Wenecja, Benátky, Venetsia, Venecija',
+          Merano: 'Meran', Bressanone: 'Brixen' },
+    LU: { Luxembourg: 'Luxemburg, Luxemburgo, Lussemburgo, Luksemburg, Lucemburk' },
+    BE: { Ostend: 'Ostende, Oostende', Mechelen: 'Mecheln, Malines' },
+    FR: { Dunkirk: 'Dünkirchen, Dunkerque', Colmar: 'Kolmar', Nancy: 'Nanzig' },
+    DK: { 'Sønderborg': 'Sonderburg', Haderslev: 'Hadersleben', Aabenraa: 'Apenrade' },
+    CZ: { 'Karlovy Vary': 'Karlsbad', 'České Budějovice': 'Budweis', Olomouc: 'Olmütz',
+          'Hradec Králové': 'Königgrätz' },
+    HU: { Sopron: 'Ödenburg' },
+    PL: { Lodz: 'Lodsch' },
+    MD: { Chisinau: 'Kischinau' },
+    SI: { Maribor: 'Marburg an der Drau' },
+  };
+  /** Aus einem Verzeichnis ein weiteres ableiten, einmal je geo.js. */
+  const einmal = (bauen) => {
+    const gebaut = new WeakMap();
+    return (geo) => {
+      if (!gebaut.has(geo)) gebaut.set(geo, bauen(geo, register(geo.places || []).namen));
+      return gebaut.get(geo);
+    };
+  };
+  const weitereNamen = einmal((geo, namen) => {
+    const liste = [];
+    for (const [cc, orte] of Object.entries(AUCH_GENANNT)) {
+      for (const [haupt, andere] of Object.entries(orte)) {
+        const e = (namen.get(schluesselVon(haupt)) || []).find((x) => x[3] === cc);
+        if (e) for (const name of andere.split(', ')) liste.push([name, ...e.slice(1)]);
+      }
+    }
+    return liste;
+  });
+
+  /* Von gleichnamigen Orten eines Landes führt geo.js nur den größten:
+     Reichenbach gibt es viermal. Und Gemeinden aus lauter Dörfern fehlen ganz,
+     Waldbronn etwa. Die Post kennt sie, mit „Buchs AG" und „Buchs SG" auch die
+     Schweizer Doppelgänger. Wie groß sie sind, steht dort nicht: Gerechnet
+     wird mit 3.000 Einwohnern, höchstens so vielen, wie der größte hat. Zum
+     Unterscheiden kommt die Postleitzahl mit. */
+  const postOrte = einmal((geo, namen) => {
+    const liste = [];
+    const bekannt = new Map();
+    for (const [code, name, lat, lon, cc] of geo.plz || []) {
+      const f = schluesselVon(name);
+      if (!bekannt.has(cc + f)) {
+        const da = (namen.get(f) || []).filter((e) => e[3] === cc);
+        bekannt.set(cc + f, { ew: da.length ? Math.min(3, einwohner(da[0])) : 3,
+                              lagen: da.map((e) => ({ lat: e[1], lon: e[2] })) });
+      }
+      const { ew, lagen } = bekannt.get(cc + f);
+      if (lagen.some((p) => km(p, { lat, lon }) < 15)) continue;
+      lagen.push({ lat, lon });
+      liste.push([name, lat, lon, cc, ew, code]);
+    }
+    return liste;
+  });
+
+  /* Wörter, die allein keinen Ort nennen. Beim Kürzen bleibt nie nur ein
+     solches übrig: „Bad Homburg" landete sonst in „Bad", 302 km entfernt. */
+  const VORWOERTER = new Set(('bad sankt st gross grosse klein kleine neu neue neuen neues alt alte '
+    + 'alten altes ober obere oberes unter untere unteres nieder hohen hoch mittel vorder hinter '
+    + 'markt kloster stadt gemeinde insel dorf schloss kurort seebad ostseebad heilbad hansestadt '
+    + 'lutherstadt san santa santo sant sao new old north south east west upper lower great little '
+    + 'port fort mount mt lake cape point saint the los las les el la le lo den het ter grand grande '
+    + 'petit petite mont monte val puerto villa ville vila nova novo nueva nuevo castel castello '
+    + 'nowy nowa nowe stary stara stare nove novy velke velka mala male stora lilla norra sodra').split(' '));
+  const nurVorwort = (woerter) => woerter.map(fold)
+    .every((w) => VORWOERTER.has(w) || BINDEWOERTER.has(w));
+
   // Schriften ohne Leerzeichen zwischen den Wörtern: „東京都千代田区"
   const OHNE_LEERZEICHEN = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\p{Script=Thai}]/u;
 
-  /** Alle Orte eines Namens, ohne Doppelte. Vorn steht, was auch mit
-      Akzenten gleich geschrieben ist — wer „Åbo" schreibt, meint Turku, nicht
-      das „Abo" in Osttimor —, dann der größere: „München" ist die Stadt mit
-      1,5 Millionen Einwohnern, nicht das Dorf in Brandenburg. */
-  function orteNamens(text, listen) {
-    const f = fold(text);
+  /** Alle Orte, die mit `text` gemeint sein können, der höchste Wert zuerst.
+
+      `listen` sind Verzeichnisse, jedes mit seinem Rang (1 für Hauptnamen,
+      0,5 für Zweitnamen) und ob auch der Anfang eines Namens zählt. `zusatz` sind Wörter, die sonst noch dastanden: Bei
+      „Neustadt Weinstraße" gewinnt unter allen Neustadts das, in dessen Namen
+      die Weinstraße vorkommt. Mit `angefangen` zählen auch Namen, von denen
+      erst der Anfang dasteht: „Veitshöch". */
+  function ortskandidaten(text, listen, heimat, zusatz = [], angefangen = false) {
+    const f = ohneAmtliches(schluesselVon(text));
     if (!f) return [];
-    const genau = text.normalize('NFC').toLocaleLowerCase();
-    const ordnen = (roh) => {
-      const orte = roh.map((e) => ({ name: e[0], lat: e[1], lon: e[2], cc: e[3], ew: e[4] || 0 }));
-      orte.sort((a, b) => ((b.name.toLocaleLowerCase() === genau) - (a.name.toLocaleLowerCase() === genau))
-                          || b.ew - a.ew);
-      const ergebnis = [];
-      for (const o of orte) if (!ergebnis.some((x) => x.cc === o.cc && km(x, o) < 5)) ergebnis.push(o);
-      return ergebnis;
+    // „St." lässt offen, ob Sankt oder Saint gemeint ist; wer „Saint" tippt,
+    // meint nicht Sankt Agnes in Kärnten
+    const geschrieben = ohneAmtliches(schreibweise(text));
+    const gleichen = /\bst\b/.test(geschrieben) ? mitSt : (s) => s;
+    // Lage → Ort. Derselbe steht oft mehrfach da, unter Haupt- und Zweitnamen,
+    // einmal mit und einmal ohne Bundesstaat: Einer bleibt.
+    const orte = new Map();
+    const dazu = (e, rang, art, genau) => {
+      const staat = staatVon(e);
+      const o = { name: e[0], lat: e[1], lon: e[2], cc: e[3], staat, code: (!staat && e[5]) || '',
+                  ew: einwohner(e), genau, voll: false, fremd: false,
+                  gleich: ` ${gleichen(schreibweise(e[0]))} `.includes(` ${gleichen(geschrieben)} `) };
+      o.wert = Math.max(o.ew, 0.5) * rang * art * landWert(o.cc, heimat) * (o.gleich ? 20 : 1);
+      if (zusatz.length) {
+        const woerter = schluesselVon(o.name).split(' ');
+        const passend = zusatz.filter((z) => woerter.some((w) => w.startsWith(z)
+          || (w.length > 3 && z.startsWith(w)))).length;
+        o.voll = passend === zusatz.length;
+        // „Halle Westfalen" ist nicht Halle (Saale)
+        o.fremd = !passend && woerter.length > f.split(' ').length;
+        o.wert *= o.voll ? 100 : o.fremd ? 0.05 : 1 + 10 * passend / zusatz.length;
+      }
+      const lage = `${o.lat} ${o.lon}`;
+      const da = orte.get(lage);
+      if (da) {
+        o.staat = da.staat = da.staat || o.staat;
+        if (o.fremd !== da.fremd && !o.voll && !da.voll ? da.fremd : da.wert >= o.wert) return;
+      }
+      orte.set(lage, o);
     };
-    const treffer = listen.flatMap((liste) => register(liste).get(f) || []);
-    if (treffer.length || !OHNE_LEERZEICHEN.test(f)) return ordnen(treffer);
-    // Japanisch, Chinesisch, Koreanisch, Thai: Die Adresse beginnt mit dem
-    // größten Gebiet — der längste bekannte Anfang ist der Ort.
-    for (const wort of f.split(' ')) {
-      for (let n = wort.length; n >= 2; n--) {
-        const anfang = listen.flatMap((liste) => register(liste).get(wort.slice(0, n)) || []);
-        if (anfang.length) return ordnen(anfang);
+    for (const [liste, rang, auchAnfang] of listen) {
+      const { namen, auch, lange } = register(liste);
+      for (const e of namen.get(f) || []) dazu(e, rang, 1, true);
+      for (const [e, art] of auch.get(f) || []) dazu(e, rang, art, art === 1);
+      const anfang = `${f} `;
+      // Nicht bei Zweitnamen: „Monaco di Baviera" ist München
+      for (const name of (auchAnfang && lange.get(f.split(' ')[0])) || []) {
+        if (!name.startsWith(anfang)) continue;
+        const naechstes = name.slice(anfang.length).split(' ')[0];
+        for (const e of namen.get(name)) dazu(e, rang, kurzform(e, naechstes), false);
+      }
+      if (!angefangen || f.length < 3) continue;
+      for (const [name, eintraege] of namen) {
+        if (name.startsWith(f) && name.length > f.length && name[f.length] !== ' ') {
+          for (const e of eintraege) dazu(e, rang, 0.1, false);
+        }
       }
     }
-    return [];
+    if (!orte.size && OHNE_LEERZEICHEN.test(f)) {
+      // Japanisch, Chinesisch, Koreanisch, Thai: Die Adresse beginnt mit dem
+      // größten Gebiet — der längste bekannte Anfang ist der Ort.
+      for (const wort of f.split(' ')) {
+        for (let n = wort.length - 1; n >= 2; n--) {
+          const anfang = ortskandidaten(wort.slice(0, n), listen, heimat);
+          if (anfang.length) return anfang;
+        }
+      }
+    }
+
+    // Der Ort und sein gleichnamiger Kern gelten als einer. „San" beginnt
+    // Tausende Namen, mehr als die besten 200 braucht niemand.
+    const ergebnis = [];
+    for (const o of [...orte.values()].sort((a, b) => b.wert - a.wert).slice(0, 200)) {
+      if (!ergebnis.some((x) => x.cc === o.cc && km(x, o) < 5)) ergebnis.push(o);
+    }
+    return ergebnis;
   }
 
-  /** Bei einem Namen, der mehrfach vorkommt: das genannte Land, sonst der
-      Ort, der dem genannten Bundesstaat am nächsten liegt, sonst der größte. */
-  function auswaehlen(orte, hinweise) {
-    if (!orte.length) return null;
-    let auswahl = orte;
-    const imLand = orte.filter((o) => hinweise.laender.includes(o.cc));
-    if (imLand.length) auswahl = imLand;
-    let bester = null;
-    for (const s of hinweise.staaten) {
-      for (const o of auswahl) {
-        if (o.cc !== s.cc) continue;
-        const d = km(o, s);
-        if (!bester || d < bester.d) bester = { o, d, s };
-      }
+  //: Ist der Zweite so nah dran, fragt die Seite nach
+  const KNAPP = 5;
+  //: So viele andere Orte stehen zur Wahl
+  const HOECHSTENS = 4;
+
+  const bezeichnung = (o) => `${o.code ? o.code + ' ' : ''}${o.name}${o.staat ? ', ' + o.staat : ''} (${o.cc})`;
+
+  /** Welcher Kandidat ist gemeint, und ist das sicher? Ein genanntes Land oder
+      ein Bundesstaat sortiert die übrigen aus. */
+  function entscheiden(orte, hinweise, gekuerzt) {
+    const { laender, staaten, wortlaut } = hinweise;
+    const imStaat = orte.filter((o) => staaten.some((s) => s.cc === o.cc && s.kuerzel === o.staat));
+    const imLand = orte.filter((o) => laender.includes(o.cc));
+    // Den Ort kennt niemand in diesem Bundesstaat: wenigstens das Land stimmt
+    const nebenan = orte.filter((o) => staaten.some((s) => s.cc === o.cc));
+    const auswahl = [imStaat, imLand, nebenan, orte].find((l) => l.length);
+    // „Paris, TN (US)": Paris in Texas liegt zwar in den USA, gemeint ist es
+    // nicht. „Toronto, CA" dagegen passt, das CA heißt hier Kanada.
+    const passt = auswahl === imStaat || !(laender.length || staaten.length)
+      || (auswahl === imLand && !staaten.some((s) => laender.includes(s.cc)));
+    // Wer die eigene Beschriftung noch einmal eingibt, meint genau diesen Ort:
+    // „Halle (DE)" liegt in Westfalen, nicht an der Saale.
+    const selbst = auswahl.findIndex((o) => bezeichnung(o) === wortlaut);
+    if (selbst > 0) auswahl.unshift(...auswahl.splice(selbst, 1));
+    const [ort, zweiter] = auswahl;
+    const genannt = new Set([bezeichnung(ort)]);
+    const andere = [];
+    for (const o of auswahl.slice(1)) {
+      if (andere.length === HOECHSTENS || o.wert * 200 < ort.wert) break;
+      if (genannt.has(bezeichnung(o))) continue;
+      genannt.add(bezeichnung(o));
+      andere.push(o);
     }
-    // Nur der nächstgelegene — ob er wirklich im Staat liegt, weiß hier keiner;
-    // das Kürzel bekommt nur ein Treffer aus `ortImStaat`.
-    if (bester) return { ...bester.o, weitere: 0 };
-    return { ...auswahl[0], weitere: imLand.length ? 0 : auswahl.length - 1 };
+    // „Ludwigshafen" ist nur der Anfang von Ludwigshafen am Rhein. In DE/AT/CH
+    // kennt geo.js jeden Ort: Heißt keiner sonst so, gibt es nichts zu fragen.
+    const ganz = ort.genau || (!andere.length && DACH.includes(ort.cc));
+    return {
+      ort, kandidaten: orte, passt, gekuerzt: gekuerzt && !ort.voll, andere,
+      sicher: passt && (gekuerzt ? ort.voll : ganz)
+        && !(zweiter && zweiter.wert * KNAPP > ort.wert),
+    };
   }
 
   /* ---------------- Zerlegen ---------------- */
@@ -333,6 +613,8 @@
     + 'ulica|ul|laan|straat|plein|utca|ulitsa|gate|vei|cesta|trg)\\b'
     + '|(?:strasse|str|weg|gasse|platz|allee|gatan|vagen|vej|gade|katu|tie|gata|veien|vegen)\\b', 'u');
 
+  const HAUSNUMMER = /\d ?[a-z]? (\p{L}.*)$/u;
+
   /** Land oder Bundesstaat? Ein ganzes Stück oder seine letzten Wörter.
       Kürzel zählen am Ende nur in Großbuchstaben: „Austin TX", aber nicht
       das „de" in „Rio de Janeiro". */
@@ -340,16 +622,22 @@
     const f = fold(roh);
     const gefunden = { laender: [], staaten: [] };
     const kurz = /^[A-Za-z]{2,3}$/.test(roh) && (ganz || roh === roh.toUpperCase());
-    const land = laenderNamen().get(f) || (kurz && ISO.has(roh.toUpperCase()) ? roh.toUpperCase() : '');
+    const land = laenderNamen().get(f);
     if (land) gefunden.laender.push(land);
+    else if (kurz) gefunden.laender.push(...laenderZu(roh.toUpperCase()));
     const staaten = staatenTabelle(geo);
     gefunden.staaten.push(...(staaten.get(`n:${f}`) || []));
     if (kurz) gefunden.staaten.push(...(staaten.get(`k:${roh.toUpperCase()}`) || []));
     return gefunden.laender.length || gefunden.staaten.length ? gefunden : null;
   }
 
-  /** Eine Eingabe in ihre Teile: Postleitzahlen, Ortsangaben, Hinweise. */
-  function zerlegen(eingabe, geo) {
+  /** Eine Eingabe in ihre Teile: Postleitzahlen, Ortsangaben, Hinweise.
+      `listen` sind die Verzeichnisse, die schon geladen sind. */
+  function zerlegen(eingabe, geo, listen) {
+    const bekannt = (text) => listen.some(([liste]) => register(liste).namen.has(schluesselVon(text)));
+    // „Neustadt an der Weinstraße" klingt nur wie eine Straße
+    const klingtNachStrasse = (text) => STRASSE.test(fold(text)) && !bekannt(text);
+    const istStrasse = (text) => /\d/.test(text) || klingtNachStrasse(text);
     const hinweise = { laender: [], staaten: [] };
     const merke = (h) => {
       for (const cc of h.laender) if (!hinweise.laender.includes(cc)) hinweise.laender.push(cc);
@@ -363,9 +651,13 @@
       for (const k of kuerzel) { const h = hinweisVon(k, true, geo); if (h) merke(h); }
       // In einer Straße ist eine kurze Zahl die Hausnummer — „Avenida Paulista
       // 1578" liegt nicht in Sydney —, ebenso die Zahl vorn („1600 Pennsylvania
-      // Ave"). Postleitzahlen stehen meist hinter einem Komma.
-      if (STRASSE.test(fold(stueck))) {
-        kandidaten = kandidaten.filter((k) => k.rang === 0 || k.rang === 3
+      // Ave"), es sei denn, dahinter steht ihr Ort: „67433 Neustadt/Weinstr.".
+      // Postleitzahlen stehen meist hinter einem Komma.
+      if (klingtNachStrasse(stueck.replace(/\d+/g, ' ').trim())) {
+        const woerter = fold(stueck).split(' ');
+        const mitOrt = (k) => (geo.plz || []).some((p) => p[0] === k.schluessel
+          && woerter.includes(fold(p[1]).split(' ')[0]));
+        kandidaten = kandidaten.filter((k) => k.rang === 0 || k.rang === 3 || mitOrt(k)
           || (k.schluessel.length > 4 && !(k.index === 0 && /\d\s+\p{L}/u.test(stueck))));
       }
       plz.push(...kandidaten);
@@ -382,18 +674,24 @@
         const h = hinweisVon(text, true, geo);
         if (h) { merke(h); orte.push({ text, nr, hinweis: true, plz: kandidaten.length > 0 }); return; }
       }
-      // Hinweise am Ende: „Sydney NSW", „Paris France", „Portland Maine"
+      // „Marienplatz 1 München": Hinter der Hausnummer steht der Ort
+      if (istStrasse(text)) {
+        const [, dahinter] = text.match(HAUSNUMMER) || stueck.match(HAUSNUMMER) || [];
+        if (dahinter && !istStrasse(dahinter)) text = dahinter;
+      }
+      // Hinweise am Ende: „Sydney NSW", „Paris France", „Portland Maine".
+      // Aber nicht, wenn ein Ort als Ganzes so heißt („Buchs AG", „New Egypt")
+      // oder davor nur ein Vorwort steht.
       let woerter = text.split(' ');
-      for (let ende = true; ende && woerter.length > 1;) {
+      for (let ende = !bekannt(text); ende;) {
         ende = false;
         for (let n = Math.min(4, woerter.length - 1); n >= 1; n--) {
-          const h = hinweisVon(woerter.slice(-n).join(' '), false, geo);
+          const h = !nurVorwort(woerter.slice(0, -n)) && hinweisVon(woerter.slice(-n).join(' '), false, geo);
           if (h) { merke(h); woerter = woerter.slice(0, -n); ende = true; break; }
         }
       }
       text = woerter.join(' ');
-      orte.push({ text, nr, strasse: /\d/.test(text) || STRASSE.test(fold(text)),
-                  plz: kandidaten.length > 0 });
+      orte.push({ text, nr, strasse: istStrasse(text), plz: kandidaten.length > 0 });
     });
     // Der Ort steht meist neben der Postleitzahl, die Straße davor
     const reihe = (o) => (o.hinweis ? 3 : o.strasse ? 2 : o.plz ? 0 : 1);
@@ -403,45 +701,71 @@
 
   /* ---------------- Suchen ---------------- */
 
-  /** Den Ort zur Eingabe finden: jedes Stück, dann ohne die letzten Wörter. */
-  function ortFinden(teile, hinweise, listen) {
-    for (const teil of teile) {
-      const woerter = teil.text.split(' ');
-      for (let n = woerter.length; n >= 1; n--) {
-        const text = woerter.slice(0, n).join(' ');
-        const kandidaten = orteNamens(text, listen);
-        if (kandidaten.length) return { kandidaten, ort: auswaehlen(kandidaten, hinweise), text };
-        if (teil.strasse) break;      // in einer Straße steckt kein Ortsname
+  /** Den Ort zur Eingabe finden: erst ein Stück als Ganzes, dann ohne die
+      letzten Wörter. Die weggelassenen helfen beim Auswählen. */
+  function ortFinden(teile, hinweise, listen, heimat, angefangen) {
+    const suche = (stuecke) => {
+      // „Frankfurt, Oder", „Misato, Saitama": Das Komma kann zum Namen gehören
+      const alles = stuecke.filter((o) => !o.strasse).sort((a, b) => a.nr - b.nr)
+        .map((o) => o.text).join(' ');
+      for (const text of new Set([alles, ...stuecke.map((o) => o.text)])) {
+        const orte = ortskandidaten(text, listen, heimat);
+        if (orte.length) return { text, ...entscheiden(orte, hinweise, false) };
       }
-    }
-    return null;
-  }
-
-  /** „Springfield, IL": unter den Orten mit Bundesstaat der genannte. */
-  function ortImStaat(teile, hinweise, listen) {
-    if (!hinweise.staaten.length) return null;
-    for (const teil of teile) {
-      const woerter = teil.text.split(' ');
-      for (let n = woerter.length; n >= 1; n--) {
-        const f = fold(woerter.slice(0, n).join(' '));
-        for (const liste of listen) {
-          const e = (register(liste).get(f) || [])
-            .find((x) => hinweise.staaten.some((s) => s.cc === x[3] && s.kuerzel === x[4]));
-          if (e) {
-            const ort = { name: e[0], lat: e[1], lon: e[2], cc: e[3], staat: e[4], weitere: 0 };
-            return { kandidaten: [ort], ort };
-          }
+      if (angefangen && stuecke.length === 1 && !stuecke[0].strasse) {
+        const orte = ortskandidaten(stuecke[0].text, listen, heimat, [], true);
+        if (orte.length) return { text: stuecke[0].text, ...entscheiden(orte, hinweise, true) };
+      }
+      for (const teil of stuecke) {
+        const woerter = teil.text.split(/[\s/-]+/).filter(Boolean);
+        for (let n = woerter.length - 1; n >= 1 && !nurVorwort(woerter.slice(0, n)); n--) {
+          if (BINDEWOERTER.has(fold(woerter[n - 1]))) continue;        // „Freiburg im"
+          const text = woerter.slice(0, n).join(' ');
+          const rest = fold(woerter.slice(n).join(' ')).split(' ').filter(Boolean);
+          const zusatz = rest.filter((w) => !BINDEWOERTER.has(w));
+          // In einer Straße steckt kein Ort, außer der Zusatz klingt nur so:
+          // „Neustadt Weinstraße". Und außerhalb von DE/AT/CH wären eine
+          // Kurzform und dazu ein unbekanntes Wort zweimal geraten.
+          const orte = ortskandidaten(text, listen, heimat, zusatz.length ? zusatz : rest.slice(-1))
+            .filter((o) => o.voll || (!teil.strasse && (o.genau || DACH.includes(o.cc))));
+          if (orte.length) return { text, ...entscheiden(orte, hinweise, true) };
         }
-        if (teil.strasse) break;
       }
-    }
-    return null;
+      return null;
+    };
+    // Was auch ein Land oder Staat sein kann, zuletzt: „Washington, DC"
+    return suche(teile.filter((o) => !o.hinweis)) || suche(teile.filter((o) => o.hinweis));
   }
 
-  /** Ein Ort, der zu den Hinweisen passt — oder es gibt keine Hinweise. */
-  function passtZuHinweisen(ort, hinweise) {
-    if (!hinweise.laender.length && !hinweise.staaten.length) return true;
-    return hinweise.laender.includes(ort.cc) || hinweise.staaten.some((s) => s.cc === ort.cc);
+  /** Genügt, was geo.js weiß? Es kennt alle Orte in DE/AT/CH und anderswo die
+      ab 15.000 Einwohnern; orte.js (4,8 MB) soll nur laden, wer es braucht. */
+  function reicht(gefunden, heimat) {
+    if (!gefunden || !gefunden.passt || gefunden.gekuerzt) return false;
+    const { ort } = gefunden;
+    const daheim = DACH.includes(heimat[0]) && DACH.includes(ort.cc);
+    // „Landau" genügt, „Nizza" nicht: geo.js kennt nur Nizza Millefonti, einen
+    // Stadtteil von Turin
+    if (!ort.genau) return daheim && ort.ew >= 5;
+    if (daheim && ort.gleich) return true;
+    // Kann ein Ort, den nur orte.js kennt, noch mehr zählen? „Åre" steht in
+    // geo.js nicht, wohl aber ein „Are".
+    const fremd = Math.max(3, ...heimat.filter((cc) => !DACH.includes(cc)).map((cc) => landWert(cc, heimat)));
+    return ort.wert > 15 * fremd * 20;
+  }
+
+  const alsWohnort = (o) => ({ lat: o.lat, lon: o.lon, land: o.cc, label: bezeichnung(o) });
+
+  /** Die nächste Stadt ab 50.000 Einwohnern. „Bernau (DE)" allein verrät
+      nicht, ob das im Schwarzwald liegt oder bei Berlin. */
+  function stadtBei(o, geo) {
+    if (o.ew >= 50) return '';
+    let naechste = null;
+    for (const e of geo.places || []) {
+      if (e[4] < 50) break;              // die Liste ist nach Einwohnern sortiert
+      const d = e[3] === o.cc ? km(o, { lat: e[1], lon: e[2] }) : Infinity;
+      if (d < (naechste ? naechste.d : 100)) naechste = { name: e[0], d };
+    }
+    return naechste ? naechste.name : '';
   }
 
   /** Wie heißt die Gegend einer Postleitzahl? Der größte Ort in acht
@@ -457,135 +781,148 @@
     return naechster ? naechster.name : '';
   }
 
+  /** Der Ort zur Eingabe: { lat, lon, land, label }, dazu `andere` Orte, die
+      auch gemeint sein können, und `offen`, wenn der Treffer nicht sicher ist;
+      dann steht bei kleinen Orten in `nahe` eine Stadt in der Nähe.
+
+      Ohne Treffer: { ladefehler } — ein Verzeichnis kam nicht an, ein zweiter
+      Versuch lohnt —, sonst { notFound } mit der erkannten Postleitzahl und
+      `draussen`, wenn man bei OpenStreetMap weitersuchen kann. */
   async function suchen(eingabe) {
     const q = eingabe.trim();
     if (!q) return null;
-    const geo = (await FF.geo()) || {};
+    const geo = await FF.geo();
+    if (!geo) return { ladefehler: true };
     formenTabelle = geo.plzFormen || {};
-    const z = zerlegen(q, geo);
+    // Das Land in Klammern gehört nicht zum Namen. So steht es in der eigenen
+    // Beschriftung: „Springfield, IL (US)".
+    const [, ohneLand, kuerzel] = q.match(/^(.*\S)\s*\(([A-Za-z]{2})\)$/) || [];
+    const genannt = kuerzel ? laenderZu(kuerzel.toUpperCase()) : [];
     const heimat = heimatLaender();
+    let fehlt = false;                 // ein Verzeichnis ließ sich nicht laden
 
-    // Was als Land oder Staat erkannt ist, kann trotzdem der Ort sein —
-    // „Washington, DC", „New York, NY" —, wird aber zuletzt gesucht. Kürzel
-    // nur, wenn sonst nichts dasteht: Das „AU" in „2000 AU" ist kein Ort,
-    // obwohl es in Österreich Orte namens Au gibt.
-    let teile = z.orte.filter((o) => !o.hinweis || o.text.length > 3);
-    if (!teile.length && !z.plz.some((k) => k.rang <= 1)) teile = z.orte;
-
-    // Ort: zuerst im kleinen Verzeichnis, das große nur bei Bedarf
-    let gefunden = ortImStaat(teile, z.hinweise, [geo.staatOrte || []])
-      || ortFinden(teile, z.hinweise, [geo.places || [], geo.zweitnamen || []]);
-    // „Paris, TN" ist zu klein für geo.js — erst orte.js kennt es. „Toronto,
-    // CA" dagegen ist schon gefunden: CA ist hier Kanada, nicht Kalifornien.
-    const staatOffen = z.hinweise.staaten.length && !(gefunden && (gefunden.ort.staat
-      || z.hinweise.laender.includes(gefunden.ort.cc)));
-    // „Göteborg" passt in der kleinen Liste nur als „Goteborg" — die richtige
-    // Schreibweise steht unter den Zweitnamen im großen Verzeichnis.
-    const nurOhneAkzente = gefunden && gefunden.text && /[^\x00-\x7F]/.test(gefunden.text)
-      && !gefunden.kandidaten.some((o) => o.name.toLocaleLowerCase()
-                                          === gefunden.text.toLocaleLowerCase());
-    if (teile.length && (!gefunden || staatOffen || nurOhneAkzente
-                         || !passtZuHinweisen(gefunden.ort, z.hinweise))) {
-      const welt = await grossesVerzeichnis();
-      if (welt) {
-        const gross = ortImStaat(teile, z.hinweise, [geo.staatOrte || [], welt.staatOrte || []])
-          || ortFinden(teile, z.hinweise,
-                       [geo.places || [], geo.zweitnamen || [], welt.orte || [], welt.zweitnamen || []]);
-        if (gross && (!gefunden || gross.ort.staat || passtZuHinweisen(gross.ort, z.hinweise))) {
-          gefunden = gross;
-        }
-      }
-    }
+    let listen = [[geo.staatOrte || [], 1, true], [geo.places || [], 1, true], [postOrte(geo), 1],
+                  [geo.zweitnamen || [], 0.5], [weitereNamen(geo), 0.5]];
+    let z, gefunden;
+    const ortSuchen = (angefangen) => {
+      z = zerlegen(genannt.length ? ohneLand : q, geo, listen);
+      if (genannt.length) Object.assign(z.hinweise, { laender: genannt, wortlaut: q });
+      // Was als Land oder Staat erkannt ist, kann trotzdem der Ort sein —
+      // „Washington, DC", „New York, NY". Kürzel nur, wenn sonst nichts
+      // dasteht: Das „AU" in „2000 AU" ist kein Ort, obwohl es in Österreich
+      // Orte namens Au gibt.
+      let teile = z.orte.filter((o) => !o.hinweis || o.text.length > 3);
+      if (!teile.length && !z.plz.some((k) => k.rang <= 1)) teile = z.orte;
+      gefunden = teile.length ? ortFinden(teile, z.hinweise, listen, heimat, angefangen) : null;
+    };
 
     // Postleitzahl: in welchen Ländern es sie gibt, und welches gemeint ist
-    const vorzug = [...z.hinweise.laender, ...z.hinweise.staaten.map((s) => s.cc), ...heimat,
-                    'DE', 'AT', 'CH'];
-    const rangVon = (cc) => { const i = vorzug.indexOf(cc); return i < 0 ? 999 : i; };
-    const amOrt = (t) => !!gefunden && gefunden.kandidaten.some((o) => o.cc === t.cc && km(o, t) < 40);
+    const eingegeben = ` ${fold(q)} `;
+    /** Passt der genannte Ort dazu? 2: Er heißt bei der Post genau so,
+        1: Er liegt in der Nähe. „8501 Frauenfeld" ist der Thurgau, auch wenn
+        es bei 8501 in der Steiermark einen Weiler gleichen Namens gibt. */
+    const amOrt = (t) => (t.ort && eingegeben.includes(` ${fold(t.ort)} `) ? 2
+      : gefunden && gefunden.kandidaten.some((o) => o.cc === t.cc && km(o, t) < 40) ? 1 : 0);
     const imOrtsland = (t) => !!gefunden && gefunden.kandidaten.some((o) => o.cc === t.cc);
-    const ordnen = (liste) => liste.sort((a, b) =>
-      (amOrt(b) - amOrt(a)) || (imOrtsland(b) - imOrtsland(a)) || (a.k.rang - b.k.rang)
-      || (rangVon(a.cc) - rangVon(b.cc)) || (b.k.teil - a.k.teil) || (b.k.index - a.k.index)
-      || a.cc.localeCompare(b.cc));
+    const plzSuchen = (welt) => {
+      const rangVon = (cc) => { const i = vorzug().indexOf(cc); return i < 0 ? 999 : i; };
+      return z.plz.flatMap((k) => plzNachschlagen(k, geo, welt)).sort((a, b) =>
+        (amOrt(b) - amOrt(a)) || (imOrtsland(b) - imOrtsland(a)) || (a.k.rang - b.k.rang)
+        || (rangVon(a.cc) - rangVon(b.cc)) || (b.k.teil - a.k.teil) || (b.k.index - a.k.index)
+        || (landWert(b.cc, heimat) - landWert(a.cc, heimat)));
+    };
+    const vorzug = () => [...z.hinweise.laender, ...z.hinweise.staaten.map((s) => s.cc), ...heimat, ...DACH];
+    const eindeutig = (t) => !!t && (amOrt(t) > 0 || z.hinweise.laender.includes(t.cc)
+      || (!!t.k.laender && t.k.laender.length === 1));
 
-    let treffer = ordnen(z.plz.flatMap((k) => plzNachschlagen(k, geo, null)));
+    // Beides zuerst im kleinen Verzeichnis, die großen nur bei Bedarf
+    ortSuchen(false);
+    let treffer = plzSuchen(null);
+    if (z.orte.length && !eindeutig(treffer[0]) && !reicht(gefunden, heimat)) {
+      const welt = await grossesVerzeichnis();
+      if (welt) {
+        listen = [...listen, [welt.staatOrte || [], 1, true], [welt.orte || [], 1, true],
+                  [welt.zweitnamen || [], 0.5]];
+        ortSuchen(true);
+        treffer = plzSuchen(null);
+      } else if (!einzelseite()) {
+        fehlt = true;
+        // Lieber noch einmal versuchen als still den falschen Ort nehmen
+        if (gefunden && (!gefunden.passt || gefunden.gekuerzt || !gefunden.ort.genau)) gefunden = null;
+      }
+    }
     // Die Welttabelle nur, wenn DE/AT/CH nicht schon die gemeinte Antwort ist:
     // Wer in Würzburg „97209" eingibt, lädt keine zwei Megabyte Postleitzahlen.
-    const DACH = ['DE', 'AT', 'CH'];
-    const eindeutig = (t) => amOrt(t) || z.hinweise.laender.includes(t.cc)
-      || (t.k.laender && t.k.laender.length === 1);
-    const erstesFremdes = vorzug.findIndex((cc) => !DACH.includes(cc));
-    const brauchtWelt = z.plz.some((k) => (k.laender || (geo.plzFormen || {})[k.form] || [])
-      .some((cc) => !DACH.includes(cc)));
-    if (brauchtWelt && !(treffer.length && (eindeutig(treffer[0])
-        || erstesFremdes < 0 || rangVon(treffer[0].cc) < erstesFremdes))) {
+    const zuerst = treffer.length ? vorzug().slice(0, vorzug().indexOf(treffer[0].cc)) : ['?'];
+    if (!eindeutig(treffer[0]) && zuerst.some((cc) => !DACH.includes(cc))
+      && z.plz.some((k) => (k.laender || formenTabelle[k.form] || []).some((cc) => !DACH.includes(cc)))) {
       const welt = await plzDerWelt();
-      if (welt) treffer = ordnen(z.plz.flatMap((k) => plzNachschlagen(k, geo, welt)));
+      if (welt) treffer = plzSuchen(welt);
+      else if (!einzelseite()) { fehlt = true; treffer = []; }
     }
 
     // „34000 İstanbul": Kennt die Tabelle den Code nur aus anderen Ländern,
     // gilt der genannte Ort — die Postleitzahl war dann nicht zu finden.
-    if (treffer.length && gefunden && !eindeutig(treffer[0]) && !imOrtsland(treffer[0])) {
-      treffer = [];
-    }
+    if (gefunden && !gefunden.gekuerzt && treffer.length
+      && !eindeutig(treffer[0]) && !imOrtsland(treffer[0])) treffer = [];
 
     if (treffer.length) {
-      const t = treffer[0];
-      // Wer nichts zum Land gesagt hat, soll hören, wo es den Code noch gibt
-      const andere = [...new Set(treffer.filter((x) => x.k === t.k && x.cc !== t.cc)
-        .map((x) => x.cc))].slice(0, 8);
-      const ort = t.ort || (amOrt(t) && gefunden.ort.cc === t.cc ? gefunden.ort.name : '')
-        || ortBei(t, geo.places);
-      return {
-        lat: t.lat, lon: t.lon, land: t.cc,
-        label: `${t.k.roh}${ort ? ' ' + ort : ''} (${t.cc})`,
-        ambiguous: !eindeutig(t) && andere.length ? andere : null,
+      const beschriften = (t) => {
+        const ort = t.ort || (amOrt(t) && gefunden && gefunden.ort.cc === t.cc ? gefunden.ort.name : '')
+          || ortBei(t, geo.places);
+        return { lat: t.lat, lon: t.lon, land: t.cc,
+                 label: `${t.k.roh}${ort ? ' ' + ort : ''} (${t.cc})` };
       };
+      const t = treffer[0];
+      // „1010" gibt es in Wien und in Lausanne. Wer nichts zum Land gesagt hat
+      // und nicht im eigenen gelandet ist, soll wählen können.
+      const sonst = eindeutig(t) || t.cc === heimat[0] ? []
+        : treffer.filter((x, i) => x.k === t.k && x.cc !== t.cc
+                                   && treffer.findIndex((y) => y.k === x.k && y.cc === x.cc) === i);
+      const andere = sonst.slice(0, HOECHSTENS).map(beschriften);
+      return { ...beschriften(t), offen: andere.length > 0, andere };
     }
 
     if (gefunden) {
-      const o = gefunden.ort;
-      const ergebnis = { lat: o.lat, lon: o.lon, land: o.cc,
-                         label: `${o.name}${o.staat ? ', ' + o.staat : ''} (${o.cc})` };
-      if (o.weitere) ergebnis.ambiguousName = o.weitere;
-      return ergebnis;
+      if (gefunden.sicher) return { ...alsWohnort(gefunden.ort), offen: false, andere: [] };
+      const mitStadt = (o) => ({ ...alsWohnort(o), nahe: stadtBei(o, geo) });
+      return { ...mitStadt(gefunden.ort), offen: true, andere: gefunden.andere.map(mitStadt) };
     }
-
-    // Ein angefangener Name: „Veitshöch". Nur bei einer schlichten Eingabe —
-    // in einer Adresse wäre ein Wortanfang geraten.
-    if (z.orte.length === 1 && !z.plz.length) {
-      const anfang = await namensAnfang(fold(z.orte[0].text), geo);
-      if (anfang) return anfang;
-    }
-
-    // Nur wenn auch das nicht passt: Nominatim. In der Einzelseite blockiert
-    // die Sicherheitsrichtlinie den Abruf.
-    const online = await nominatim(q);
-    if (online) return online;
+    if (fehlt) return { ladefehler: true };
     const plz = z.plz.find((k) => k.rang <= 1);
-    return plz ? { notFound: plz.roh } : null;
+    return { notFound: plz ? plz.roh : '', draussen: !einzelseite() };
   }
 
-  async function namensAnfang(f, geo) {
-    if (f.length < 3) return null;
-    const welt = await grossesVerzeichnis();
-    for (const liste of [geo.places || [], (welt && welt.orte) || []]) {
-      const reg = register(liste);
-      let erster = null, weitere = 0;
-      for (const [name, eintraege] of reg) {
-        if (!name.startsWith(f)) continue;
-        if (!erster) erster = eintraege[0]; else weitere += eintraege.length;
-      }
-      if (erster) {
-        const [name, lat, lon, cc] = erster;
-        const t = { lat, lon, land: cc, label: `${name} (${cc})` };
-        if (weitere) t.ambiguousName = weitere;
-        return t;
-      }
-    }
-    return null;
+  /* Die 117.000 Namen aus geo.js in Häppchen vorrechnen, während jemand noch
+     tippt. Auf einem schwachen Handy dauert das zusammen vier Sekunden, und
+     die kämen sonst nach dem Druck auf „Suchen". */
+  function* vorarbeit(geo) {
+    const orte = geo.places || [];
+    while (register(orte, 500).bis < orte.length) yield;
+    // `fold` merkt sich, was es gefaltet hat
+    for (const [n, p] of (geo.plz || []).entries()) { fold(p[1]); if (n % 500 === 0) yield; }
+    postOrte(geo);
+    weitereNamen(geo);
+    while (sprachenOffen.length) { laenderNamen(true); yield; }
   }
 
+  let vorbereitet = false;
+  async function vorbereiten() {
+    if (vorbereitet) return;
+    vorbereitet = true;
+    const geo = await FF.geo();
+    if (!geo) { vorbereitet = false; return; }
+    const arbeit = vorarbeit(geo);
+    const imLeerlauf = window.requestIdleCallback || ((f) => setTimeout(f, 0));
+    const weiter = (frist) => {
+      let fertig;
+      do fertig = arbeit.next().done; while (!fertig && frist && frist.timeRemaining() > 5);
+      if (!fertig) imLeerlauf(weiter);
+    };
+    imLeerlauf(weiter);
+  }
+
+  /** Bei OpenStreetMap nachsehen — nur auf ausdrücklichen Wunsch. */
   async function nominatim(q) {
     const felder = new URLSearchParams({ format: 'jsonv2', limit: '1', addressdetails: '1',
                                          'accept-language': FF.sprache(), q });
@@ -606,5 +943,5 @@
     }
   }
 
-  FF.wohnortSuchen = suchen;
+  Object.assign(FF, { wohnortSuchen: suchen, wohnortDraussen: nominatim, wohnortVorbereiten: vorbereiten });
 })();
