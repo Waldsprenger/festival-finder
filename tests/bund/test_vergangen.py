@@ -130,6 +130,14 @@ class TestVergangeneBehalten:
         neu = [fest("Unifest Karlsruhe", date(2026, 7, 10), stadt="Karlsruhe")]
         assert behalten(neu, alt)[0] == 1
 
+    def test_ein_neuer_zweitname_verdoppelt_nichts(self):
+        """festivalabroad führt das Fest auf zwei Seiten. Zusammengelegt steht
+        davon nur eine da, und die andere kam aus dem alten Bestand zurück."""
+        alt = [fest("Holland Blues Festival", date(2026, 6, 19), stadt="Grolloo", land="NL")]
+        neu = [fest("Holland International Blues Festival", date(2026, 6, 19), stadt="Grolloo",
+                    land="NL")]
+        assert behalten(neu, alt)[0] == 0
+
     @pytest.mark.parametrize("land", ["DE", ""])
     def test_ein_berichtigtes_land_macht_kein_zweites_fest(self, land):
         alt = [fest("Beispielfest", date(2026, 6, 12), stadt="Salzburg", land=land,

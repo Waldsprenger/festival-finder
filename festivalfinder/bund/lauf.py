@@ -125,8 +125,11 @@ def vergangene_behalten(festivals: list[Festival], alt: list[Festival], heute: d
     (`_aus_frueheren_lernen`). Ergänzt und ordnet `festivals`; gibt zurück, wie
     viele dazukamen.
     """
+    # Erst bereinigen, dann vergleichen: „AMF" steht im alten Bestand neben dem
+    # „Amsterdam Music Festival" und ist nach dem neuen Zweitnamen dasselbe
+    alt = [_bereinigt(a) for a in alt]
     steht_noch_da = _noch_im_bestand(festivals, alt, heute)
-    dazu = [_bereinigt(a) for a in alt
+    dazu = [a for a in alt
             if a.von and grenze <= (a.bis or a.von) < heute
             and a.quellen and set(a.quellen) <= aktiv
             and not steht_noch_da(a)]
