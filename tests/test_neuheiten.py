@@ -6,8 +6,8 @@ Band, die bei einem bekannten Festival dazukommt. Aufgezeichnet wird nicht,
 keine Rückblickgrenze: Wer nach vierzig Tagen wiederkommt, bekommt vierzig
 Tage, wer nach einem halben Jahr wiederkommt, ein halbes Jahr.
 
-Dazu zwei Ruheregeln: Der erste Lauf meldet nichts, und eine Quelle, die einen
-Tag schweigt, macht ihre Festivals nicht neu.
+Dazu die Ruheregeln: Der erste Lauf meldet nichts, eine Quelle, die einen Tag
+schweigt, macht ihre Festivals nicht neu, und ein anderer Name auch nicht.
 """
 
 import json
@@ -18,9 +18,10 @@ from festivalfinder.kern.festival import Festival
 from festivalfinder.werkzeug import neuheiten
 
 
-def fest(name="Testival", bands=(), jahr="2026", stadt="Kiel"):
+def fest(name="Testival", bands=(), jahr="2026", stadt="Kiel", seiten=()):
     return Festival(name=name, jahr=jahr, stadt=stadt,
-                    bands={b.lower(): b for b in bands})
+                    bands={b.lower(): b for b in bands},
+                    quellen={f"quelle{n}": url for n, url in enumerate(seiten)})
 
 
 @pytest.fixture(autouse=True)
@@ -109,7 +110,135 @@ class TestBestaetigteBands:
         neuheiten.verfolgen([fest(bands=["Ghost", "Powerwolf"])], heute="2026-09-01")
         neuheiten.verfolgen([fest(bands=["Ghost"])], heute="2026-09-02")
         neuheiten.verfolgen([fest(bands=["Ghost", "Powerwolf"])], heute="2026-09-03")
-        assert zugaenge(fest())[1] == {"Powerwolf": "2026-09-03"}
+        assert zugaenge(fest())[1] == {"Powerwolf": "2026-09-01"}
+
+    def test_eine_andere_schreibweise_ist_keine_zusage(self):
+        """Fiel eine Seite weg, kippte „Motorhead" zu „Motörhead", und die Band
+        galt bei allen ihren Festivals als neu bestätigt."""
+        neuheiten.verfolgen([fest(bands=["Ghost"])], heute="2026-08-24")
+        neuheiten.verfolgen([fest(bands=["Ghost", "Motorhead"])], heute="2026-09-01")
+        zahlen = neuheiten.verfolgen([fest(bands=["Ghost", "Motörhead"])], heute="2026-09-08")
+        assert zahlen["bands"] == 0
+        assert zugaenge(fest())[1] == {"Motörhead": "2026-09-01"}
+
+    def test_ein_kuerzel_ist_keine_zusage(self):
+        """Ob „BMTH" aufgelöst wird, entscheidet jeder Lauf für sich."""
+        neuheiten.verfolgen([fest(bands=["BMTH"])], heute="2026-08-24")
+        zahlen = neuheiten.verfolgen([fest(bands=["Bring Me the Horizon"])], heute="2026-08-31")
+        assert zahlen["bands"] == 0
+
+    def test_fehlende_bands_bleiben_sechzig_tage_bekannt(self):
+        neuheiten.verfolgen([fest(bands=["Ghost", "Kadavar"])], heute="2026-01-01")
+        for tag in ("2026-01-08", "2026-02-10", "2026-02-27"):
+            neuheiten.verfolgen([fest(bands=["Ghost"])], heute=tag)
+        assert neuheiten.verfolgen([fest(bands=["Ghost", "Kadavar"])],
+                                   heute="2026-03-01")["bands"] == 0
+
+        for tag in ("2026-04-01", "2026-05-01"):
+            neuheiten.verfolgen([fest(bands=["Ghost"])], heute=tag)
+        assert "fehlend" not in roh()["feste"][fest().kennung], "nach zwei Monaten vergessen"
+        assert neuheiten.verfolgen([fest(bands=["Ghost", "Kadavar"])],
+                                   heute="2026-05-08")["bands"] == 1
+
+
+class TestWiedererkannt:
+    """Name, Ort und Termin nennt die beste Quelle, die ein Fest gerade führt.
+    Am 15. Februar 2027 fällt der letzte Stand von festivalticker weg, und
+    Hunderte bekannte Feste heißen danach etwas anders."""
+
+    def test_ein_anderer_name_macht_nichts_neu(self):
+        neuheiten.verfolgen([fest("Vatertags Rockweekend Open Air", stadt="Wietze",
+                                  seiten=["a.de/1", "b.de/1"], bands=["Ghost"])],
+                            heute="2027-02-08")
+        heute = fest("Vatertags Rock Weekend", stadt="Wietze OT Jeversen",
+                     seiten=["b.de/1"], bands=["Ghost"])
+        zahlen = neuheiten.verfolgen([heute], heute="2027-02-15")
+        assert (zahlen["festivals"], zahlen["bands"]) == (0, 0)
+        assert zugaenge(heute) == ("", {})
+
+    def test_ein_bekannter_termin_macht_nichts_neu(self):
+        """Wohl aber das Programm, das mit ihm kommt."""
+        neuheiten.verfolgen([fest(jahr="", stadt="", seiten=["b.de/1"])], heute="2026-12-28")
+        heute = fest(jahr="2027", seiten=["a.de/1", "b.de/1"], bands=["Ghost"])
+        zahlen = neuheiten.verfolgen([heute], heute="2027-01-04")
+        assert (zahlen["festivals"], zahlen["bands"]) == (0, 1)
+        assert zugaenge(heute) == ("", {"Ghost": "2027-01-04"})
+
+    def test_die_naechste_ausgabe_ist_neu(self):
+        """Auch wenn dieselbe Seite sie beschreibt, die bisher das letzte Jahr
+        beschrieb. Ihr Lineup gilt für das neue Jahr noch nicht."""
+        neuheiten.verfolgen([fest(jahr="2026", seiten=["a.de/1"], bands=["Ghost"])],
+                            heute="2026-12-28")
+        heute = fest(jahr="2027", seiten=["a.de/1"])
+        assert neuheiten.verfolgen([heute], heute="2027-01-04")["festivals"] == 1
+        assert zugaenge(heute)[0] == "2027-01-04"
+        assert "fehlend" not in roh()["feste"][heute.kennung]
+
+    def test_eine_fruehere_zweite_ausgabe_nimmt_nur_die_kennung(self):
+        """Bo-Mit-Rock gibt es im März und im September. Kommt der März dazu,
+        trägt er die Kennung, unter der bisher der September stand."""
+        herbst = fest(seiten=["a.de/herbst"], bands=["Ghost"])
+        neuheiten.verfolgen([herbst], heute="2026-01-05")
+        herbst.zusatz = "2026-09-12"
+        maerz = fest(seiten=["a.de/maerz"])
+        assert maerz.kennung != herbst.kennung
+        zahlen = neuheiten.verfolgen([maerz, herbst], heute="2026-01-12")
+        assert (zahlen["festivals"], zahlen["bands"]) == (1, 0)
+        assert (zugaenge(maerz)[0], zugaenge(herbst)[0]) == ("2026-01-12", "")
+
+    def test_aus_zwei_eintraegen_wird_einer(self):
+        """„Provinssi" und „Provinssirock" standen als zwei Feste da. Seit sie
+        eins sind, kennen wir es so lange wie das ältere, samt beiden Lineups."""
+        neuheiten.verfolgen([fest("Provinssi", seiten=["a.de/1"], bands=["Ghost"])],
+                            heute="2026-10-05")
+        neuheiten.verfolgen([fest("Provinssi", seiten=["a.de/1"], bands=["Ghost"]),
+                             fest("Provinssirock", seiten=["b.de/1"], bands=["Kadavar"])],
+                            heute="2026-12-21")
+        eins = fest("Provinssi", seiten=["a.de/1", "b.de/1"], bands=["Ghost", "Kadavar"])
+        assert neuheiten.verfolgen([eins], heute="2026-12-28")["bands"] == 0
+        assert zugaenge(eins)[0] == ""
+
+
+class TestAlterVerlauf:
+    """Bis zum 21. Dezember 2026 stand im Verlauf nur die Kennung."""
+
+    ALT = {"beginn": "2026-10-04", "stand": "2026-12-21", "feste": {
+        "vatertags rockweekend|2027|wietze": {
+            "seit": "2026-11-02", "stand": "2026-12-21", "bands": {"Ghost": "2026-11-02"}}}}
+    HEUTE = fest("Vatertags Rock Weekend", jahr="2027", stadt="Wietze",
+                 seiten=["b.de/1"], bands=["Ghost"])
+
+    def verlauf(self, inhalt):
+        neuheiten.DATEI.write_text(json.dumps(inhalt), encoding="utf-8")
+
+    def bestand(self, inhalt):
+        neuheiten.DATEI.with_name("festivals.json").write_text(inhalt, encoding="utf-8")
+
+    def test_die_quellseiten_kennt_der_letzte_bestand(self):
+        self.verlauf(self.ALT)
+        self.bestand(json.dumps([fest("Vatertags Rockweekend Open Air", jahr="2027",
+                                      stadt="Wietze", seiten=["a.de/1", "b.de/1"]).als_json()]))
+        zahlen = neuheiten.verfolgen([self.HEUTE], heute="2026-12-28")
+        assert (zahlen["festivals"], zahlen["bands"]) == (0, 0)
+        assert zugaenge(self.HEUTE) == ("2026-11-02", {})
+        assert roh()["feste"][self.HEUTE.kennung]["seiten"] == ["b.de/1"]
+
+    @pytest.mark.parametrize("inhalt", [None, "", "[]", "null", "[{\"name\": "])
+    def test_ohne_brauchbaren_bestand_zaehlt_die_kennung(self, inhalt):
+        self.verlauf(self.ALT)
+        if inhalt is not None:
+            self.bestand(inhalt)
+        gleich = fest("Vatertags Rockweekend", jahr="2027", stadt="Wietze", seiten=["b.de/1"])
+        assert neuheiten.verfolgen([gleich, self.HEUTE], heute="2026-12-28")["festivals"] == 1
+        assert zugaenge(gleich)[0] == "2026-11-02"
+
+    @pytest.mark.parametrize("inhalt", [{}, [], None, {"beginn": "2026-10-04"},
+                                        {"beginn": "2026-10-04", "stand": "2026-12-21",
+                                         "feste": {"testival|2026|kiel": {}, "ohne": {}}}])
+    def test_ein_lueckenhafter_verlauf_haelt_den_lauf_nicht_auf(self, inhalt):
+        self.verlauf(inhalt)
+        neuheiten.verfolgen([fest(bands=["Ghost"])], heute="2026-12-28")
+        assert roh()["feste"][fest().kennung]["bands"].keys() == {"Ghost"}
 
 
 class TestOhneRueckblickgrenze:

@@ -1,4 +1,4 @@
-"""Acht Stufen, die aus Funden Festivals machen.
+"""Neun Stufen, die aus Funden Festivals machen.
 
 Die Quellen beschreiben dieselbe Veranstaltung verschieden: anderer Ort
 („Kronach" gegen „Burg Lichtenberg"), anderer Anreisetag, andere Schreibweise
@@ -12,14 +12,18 @@ Ortsschlüssel), bei einer zweiten Ausgabe oder einem zweiten Land unter
 demselben Schlüssel ergänzt um eine laufende Nummer.
 """
 
+from collections.abc import Callable
+from datetime import date
+from functools import partial
+
 from ..kern import zeit
 from ..kern.festival import Festival
 from ..kern.fund import Fund
-from ..kern.orte import GEHOERT_ZU
-from ..kern.text import city_key, clean, festival_key, fold, genres_vereinen
-from .regeln import (adresse, dieselbe_veranstaltung, name_deckt_sich,
-                     name_steckt_drin, namen_verwandt, ort_deckt_sich,
-                     schreibweise_gleich)
+from ..kern.text import bandname, city_key, festival_key, fold, genres_vereinen
+from .naehe import NACHBARN_KM, derselbe_ort, entfernung
+from .regeln import (adresse, dieselbe_veranstaltung, kuendigt_an, name_deckt_sich,
+                     namen_verwandt, ort_deckt_sich, schreibweise_gleich, stamm)
+from .termine import NAHER_TERMIN, Ausgabe, anderes_land, ausgaben, zeitraum
 
 #: Schlüssel einer Gruppe: Namensschlüssel, Jahr, Ortsschlüssel — und, wo
 #: Stufe 1 zwei Ausgaben oder zwei Länder auseinanderhält, eine laufende Nummer
@@ -27,43 +31,61 @@ Schluessel = tuple
 Bestand = dict[Schluessel, Festival]
 
 #: Felder, bei denen der gefüllte Wert den leeren ersetzt
-FELDER = ("von", "bis", "stadt", "land", "ort", "plz",
-          "preis", "webseite", "besucher", "hinweis")
-
-#: So weit dürfen zwei Termine auseinanderliegen und noch dasselbe Fest sein.
-#: Die Quellen zählen Anreise- und Aufbautage verschieden und datieren
-#: mehrtägige Feste mal auf den ersten, mal auf den Haupttag.
-NAHER_TERMIN = 14
+FELDER = ("stadt", "land", "ort", "plz", "preis", "webseite", "besucher",
+          "kapazitaet", "hinweis")
 
 
 def ueberlappt(a: Festival, b: Festival) -> bool:
     return zeit.ueberlappt(a.von, a.bis, b.von, b.bis)
 
 
-def verschmelzen(keep: Festival, drop: Festival, spanne: bool = False) -> None:
+def verschmelzen(keep: Festival, drop: Festival) -> None:
     """Zwei Einträge zu einem: fehlende Angaben, Genres, Quellen, Lineups.
 
-    Mit `spanne=True` gelten der früheste Beginn und das späteste Ende — die
-    Quellen zählen Anreise- und Aufbautage verschieden.
+    Über Beginn und Ende stimmen die Angaben beider Seiten gemeinsam ab
+    (`termine.zeitraum`). Kennt nur eine den Termin, fällt der Hinweis „Termin
+    offen" der anderen weg, und nennt dieselbe Quelle beide Seiten, gilt der
+    Verweis der mit Termin.
     """
+    if keep.von and not drop.von:
+        drop.hinweis = ""
+        keep.quellen = {**drop.quellen, **keep.quellen}
+    else:
+        if drop.von and not keep.von:
+            keep.hinweis = ""
+        keep.quellen = {**keep.quellen, **drop.quellen}
+    if drop.von:
+        keep.angaben = [*keep.angaben, *drop.angaben]
+        keep.von, keep.bis = zeitraum(keep.angaben)
+        keep.jahr = str(keep.von.year)
+    elif not keep.von:
+        # Zweimal „Termin offen": Angekündigt ist die nähere der beiden Ausgaben
+        keep.jahr = min(filter(None, (keep.jahr, drop.jahr)), default="")
     for feld in FELDER:
         if not getattr(keep, feld) and getattr(drop, feld):
             setattr(keep, feld, getattr(drop, feld))
-    if spanne:
-        if drop.von and (not keep.von or drop.von < keep.von):
-            keep.von = drop.von
-        if drop.bis and (not keep.bis or drop.bis > keep.bis):
-            keep.bis = drop.bis
     keep.genre = genres_vereinen(keep.genre, drop.genre)
     if keep.lat is None and drop.lat is not None:
         keep.lat, keep.lon = drop.lat, drop.lon
     keep.abgesagt = keep.abgesagt or drop.abgesagt
-    keep.quellen.update(drop.quellen)
     keep.bands.update(drop.bands)
 
 
-def _paarweise(bestand: Bestand, gruppen: dict, passt, spanne: bool = False,
-               quelle_egal: bool = False) -> None:
+def _jahrgaenge(rec: Festival) -> list[str]:
+    """Die Jahrgänge, unter denen ein Eintrag seinen Zwilling suchen soll.
+
+    Meist einer. Rund um Silvester zwei: Nennt eine Quelle den 31. Dezember
+    und die andere den 1. Januar, träfen sich beide im Kalenderjahr nie, und
+    das Fest stünde zweimal da.
+    """
+    if rec.von and (rec.von.month, rec.von.day) >= (12, 31 - NAHER_TERMIN):
+        return [rec.jahr, f"{rec.von.year}/{rec.von.year + 1}"]
+    if rec.von and (rec.von.month, rec.von.day) <= (1, NAHER_TERMIN):
+        return [rec.jahr, f"{rec.von.year - 1}/{rec.von.year}"]
+    return [rec.jahr]
+
+
+def _paarweise(bestand: Bestand, gruppen: dict, passt, quelle_egal: bool = False) -> None:
     """Jede Gruppe paarweise prüfen; was zusammengehört, wird verschmolzen.
 
     Gemeinsam für die Stufen 3 bis 5: Zwei Einträge derselben Quelle bleiben
@@ -88,7 +110,7 @@ def _paarweise(bestand: Bestand, gruppen: dict, passt, spanne: bool = False,
                 if not passt(ka, a, kb, b):
                     continue
                 keep, drop, weg = ((a, b, kb) if a.rang <= b.rang else (b, a, ka))
-                verschmelzen(keep, drop, spanne)
+                verschmelzen(keep, drop)
                 bestand.pop(weg, None)
                 if weg == ka:
                     break
@@ -97,33 +119,6 @@ def _paarweise(bestand: Bestand, gruppen: dict, passt, spanne: bool = False,
 # --------------------------------------------------------------------------
 # Stufe 1: der Grundstock
 # --------------------------------------------------------------------------
-
-def _weit(a, b) -> bool:
-    """Liegen zwei Termine weiter auseinander, als Quellen sich je irren?"""
-    return bool(a and b) and abs((a - b).days) > NAHER_TERMIN
-
-
-def _anderes_land(a: str, b: str) -> bool:
-    """Zwei verschiedene Länder — ein Überseegebiet zählt zu seinem Staat."""
-    return bool(a and b) and a != b and GEHOERT_ZU.get(a) != b and GEHOERT_ZU.get(b) != a
-
-
-def _ausgaben(funde: list[Fund]) -> set[tuple]:
-    """Schlüssel, unter denen eine Quelle selbst zwei Ausgaben eines Jahres führt.
-
-    „Bo-Mit-Rock" im März und im September, „Mammut" im März und im Oktober:
-    Steht eine Quelle für beide Termine, sind es zwei Feste. Nennt dagegen nur
-    eine Quelle einen abweichenden Termin, irrt sie meist (festival-alarm
-    datierte Elbjazz auf den Juni) — dann bleibt es bei einem.
-    """
-    termine: dict[tuple, dict[str, list]] = {}
-    for f in funde:
-        if f.von:
-            k = (festival_key(f.name), f.jahr, city_key(f.stadt))
-            termine.setdefault(k, {}).setdefault(f.quelle, []).append(f.von)
-    return {k for k, je_quelle in termine.items()
-            if any(_weit(min(t), max(t)) for t in je_quelle.values())}
-
 
 def stufe1_exakt(funde: list[Fund], namen: dict[str, str],
                  band_key, rang: dict[str, int]) -> Bestand:
@@ -134,8 +129,7 @@ def stufe1_exakt(funde: list[Fund], namen: dict[str, str],
 
     Zwei Ausnahmen, wo der Schlüssel allein zu viel verbindet:
 
-    * Führt eine Quelle unter demselben Schlüssel zwei Termine, die weit
-      auseinanderliegen, sind es zwei Ausgaben (siehe `_ausgaben`).
+    * Manche Feste gibt es zweimal im Jahr (siehe `termine.ausgaben`).
     * Nennen zwei Einträge verschiedene Länder, sind es zwei Feste — sofern
       beide terminlos sind oder ihre Termine weit auseinanderliegen. Sonst
       wurden „Bergenfest" in Norwegen und „Bergen Live" in den Niederlanden
@@ -143,53 +137,48 @@ def stufe1_exakt(funde: list[Fund], namen: dict[str, str],
       die festivism ohne Ort und Termin führt, ebenso. Bei nahem Termin irrt
       eher eine Quelle beim Land (wannafest führt „Noisy" in Hamburg unter NL).
     """
-    ausgaben = _ausgaben(funde)
-    bestand: Bestand = {}
-    #: Grundschlüssel → Schlüssel der Einträge darunter
-    eintraege: dict[tuple, list[tuple]] = {}
+    gruppen: dict[tuple, list[Fund]] = {}
     for f in funde:
-        grund = (festival_key(f.name), f.jahr, city_key(f.stadt))
-        key = next((k for k in eintraege.get(grund, ())
-                    if not (grund in ausgaben and _weit(bestand[k].von, f.von))
-                    and not (_anderes_land(bestand[k].land, f.land)
-                             and (not bestand[k].von and not f.von
-                                  or _weit(bestand[k].von, f.von)))), None)
-        if key is None:
-            schon = eintraege.setdefault(grund, [])
-            key = grund if not schon else (*grund, len(schon))
-            schon.append(key)
-            bestand[key] = Festival.aus_fund(f, rang.get(f.quelle, len(rang)))
-        cur = bestand[key]
+        gruppen.setdefault((festival_key(f.name), f.jahr, city_key(f.stadt)), []).append(f)
+    return {(*grund, nr) if nr else grund: _festival(ausgabe, namen, band_key, rang)
+            for grund, gruppe in gruppen.items()
+            for nr, ausgabe in enumerate(ausgaben(gruppe, rang))}
 
-        for feld in FELDER:
-            if not getattr(cur, feld) and getattr(f, feld):
-                setattr(cur, feld, getattr(f, feld))
-        # Auch beim ersten Datensatz, obwohl das nach einem Selbstgespraech
-        # aussieht: Einzelne Quellseiten wiederholen sich in ihrer eigenen
-        # Aufzaehlung ("Ska, NDH, Elektro, Ska, NDH, Elektro"), und der
-        # Abgleich ohne Gross-/Kleinschreibung raeumt das weg.
-        cur.genre = genres_vereinen(cur.genre, f.genre)
-        if cur.lat is None and f.lat is not None:
-            cur.lat, cur.lon = f.lat, f.lon
 
-        if len(f.name) > len(cur.name) and f.quelle == "festivalticker":
-            cur.name = f.name
+def _festival(ausgabe: Ausgabe, namen: dict[str, str], band_key,
+              rang: dict[str, int]) -> Festival:
+    """Aus den Funden einer Ausgabe ein Festival; die beste Quelle steht vorn."""
+    fertig = None
+    for f, angabe in zip(ausgabe.funde, ausgabe.angaben):
+        cur = Festival.aus_fund(f, rang.get(f.quelle, len(rang)))
+        cur.quellen = {f.quelle: f.url}
+        cur.angaben = [angabe] if angabe else []
+        # Noch einmal gefiltert, obwohl jeder Leser das schon tut: Der Stand
+        # einer Quelle, die nicht mehr antwortet, stammt von vor der Regel.
+        cur.bands = {k: namen.get(k, b) for b in map(bandname, f.lineup)
+                     if (k := band_key(b))}
+        if fertig is None:
+            # Auch beim ersten Datensatz, obwohl das nach einem Selbstgespräch
+            # aussieht: Einzelne Quellseiten wiederholen sich in ihrer eigenen
+            # Aufzählung ("Ska, NDH, Elektro, Ska, NDH, Elektro"), und der
+            # Abgleich ohne Groß-/Kleinschreibung räumt das weg.
+            cur.genre = genres_vereinen("", cur.genre)
+            fertig = cur
+            continue
+        if len(f.name) > len(fertig.name) and f.quelle == "festivalticker":
+            fertig.name = f.name
         # Bei gleicher Schreibung gewinnt die getrennte: festivalticker führt
         # das Reload Festival als „Reloadfestival", und so stand es dann auch
         # auf der Seite.
-        if (fold(f.name).replace(" ", "") == fold(cur.name).replace(" ", "")
-                and f.name.count(" ") > cur.name.count(" ")):
-            cur.name = f.name
-        cur.abgesagt = cur.abgesagt or f.abgesagt
-        cur.quellen[f.quelle] = f.url
-        for b in f.lineup:
-            if (k := band_key(b)):
-                cur.bands[k] = namen.get(k, clean(b))
-    return bestand
+        if (fold(f.name).replace(" ", "") == fold(fertig.name).replace(" ", "")
+                and f.name.count(" ") > fertig.name.count(" ")):
+            fertig.name = f.name
+        verschmelzen(fertig, cur)
+    return fertig
 
 
 # --------------------------------------------------------------------------
-# Stufen 2 bis 8: was Stufe 1 nicht zusammenbrachte
+# Stufen 2 bis 9: was Stufe 1 nicht zusammenbrachte
 # --------------------------------------------------------------------------
 
 def termine_passen(gruppe: list[tuple]) -> bool:
@@ -203,6 +192,19 @@ def termine_passen(gruppe: list[tuple]) -> bool:
     termine = [rec.von for _, rec in gruppe if rec.von]
     return all((zeit.abstand_tage(a, b) or 0) <= NAHER_TERMIN
                for a in termine for b in termine)
+
+
+def orte_passen(gruppe: list[tuple]) -> bool:
+    """Steht kein Eintrag ohne Termin in einer nachweislich anderen Stadt?
+
+    Bei zwei datierten Einträgen genügt der nahe Termin: Dann nennt eher die
+    eine Quelle die Gemeinde und die andere den Ortsteil. Ohne Termin schützt
+    nichts mehr davor, das „Blues Festival" in Breda mit dem in Groningen zu
+    verbinden.
+    """
+    feste = [rec for _, rec in gruppe]
+    return not any(derselbe_ort(a, b) is False
+                   for a in feste if not a.von for b in feste)
 
 
 def webseite_passt(a: Festival, b: Festival) -> bool:
@@ -226,7 +228,7 @@ def laender_passen(gruppe: list[tuple]) -> bool:
     Metal" legt in Florida ab und auf den Bahamas an.
     """
     feste = [rec for _, rec in gruppe]
-    return not any(_anderes_land(a.land, b.land) and not webseite_passt(a, b)
+    return not any(anderes_land(a.land, b.land) and not webseite_passt(a, b)
                    for a in feste for b in feste)
 
 
@@ -241,9 +243,11 @@ def stufe2_quellenpaare(bestand: Bestand) -> None:
     """
     nach_name: dict[tuple[str, str], list[tuple]] = {}
     for key, rec in bestand.items():
-        nach_name.setdefault((key[0], key[1]), []).append((key, rec))
+        for jahrgang in _jahrgaenge(rec):
+            nach_name.setdefault((key[0], jahrgang), []).append((key, rec))
 
     for gruppe in nach_name.values():
+        gruppe = [(key, rec) for key, rec in gruppe if key in bestand]
         if len(gruppe) < 2:
             continue
         # Keine Quelle darf zwei der Kandidaten führen: Wer dasselbe Fest
@@ -257,7 +261,7 @@ def stufe2_quellenpaare(bestand: Bestand) -> None:
         quellen = [q for _, rec in gruppe for q in rec.quellen]
         if len(set(quellen)) != len(quellen):
             continue
-        if not (termine_passen(gruppe) and laender_passen(gruppe)):
+        if not (termine_passen(gruppe) and laender_passen(gruppe) and orte_passen(gruppe)):
             continue
         gruppe = sorted(gruppe, key=lambda kr: kr[1].rang)
         _, keep = gruppe[0]
@@ -276,10 +280,10 @@ def stufe3_gleicher_start(bestand: Bestand) -> None:
     im Februar und „Wutzrock" im August teilen Stadt und Namen, sind aber zwei
     Feste.
     """
-    gruppen: dict[tuple, list[tuple]] = {}
+    gruppen: dict[date, list[tuple]] = {}
     for key, rec in bestand.items():
         if rec.von and rec.stadt:
-            gruppen.setdefault((rec.jahr, rec.von), []).append((key, rec))
+            gruppen.setdefault(rec.von, []).append((key, rec))
 
     def passt(ka, a, kb, b):
         if not (set(ka[0].split()) & set(kb[0].split())):
@@ -299,18 +303,27 @@ def stufe4_ueberlappung(bestand: Bestand) -> None:
     festivalhopper die Burg Lichtenberg als Ort, die anderen Quellen die
     Gemeinde Thallichtenberg — ohne diesen zweiten Schlüssel treffen sich die
     Einträge nie.
+
+    Wer genau gleich heißt, muss nur noch laut Karte am selben Ort liegen: „I-Days"
+    in „Mailand" und in „Milan", „Paradise City" in Perk und in Steenokkerzeel.
     """
     gruppen: dict[tuple[str, str], list[tuple]] = {}
     for key, rec in bestand.items():
         if not (rec.von and rec.stadt):
             continue
         for ort in {city_key(rec.stadt), city_key(rec.ort)}:
-            if ort:
-                gruppen.setdefault((rec.jahr, ort), []).append((key, rec))
+            for jahrgang in _jahrgaenge(rec) if ort else ():
+                gruppen.setdefault((jahrgang, ort), []).append((key, rec))
 
     _paarweise(bestand, gruppen,
-               lambda ka, a, kb, b: ueberlappt(a, b) and name_deckt_sich(ka[0], kb[0]),
-               spanne=True)
+               lambda ka, a, kb, b: ueberlappt(a, b) and name_deckt_sich(ka[0], kb[0]))
+
+    gleichnamig: dict[tuple[str, str], list[tuple]] = {}
+    for key, rec in bestand.items():
+        for jahrgang in _jahrgaenge(rec) if rec.von else ():
+            gleichnamig.setdefault((jahrgang, key[0]), []).append((key, rec))
+    _paarweise(bestand, gleichnamig,
+               lambda ka, a, kb, b: ueberlappt(a, b) and derselbe_ort(a, b))
 
 
 def stufe5_schreibweise(bestand: Bestand) -> None:
@@ -323,139 +336,143 @@ def stufe5_schreibweise(bestand: Bestand) -> None:
     gruppen: dict[tuple[str, str], list[tuple]] = {}
     for key, rec in bestand.items():
         teile = key[2].split()
-        if teile and rec.von:
-            gruppen.setdefault((rec.jahr, teile[0]), []).append((key, rec))
+        for jahrgang in _jahrgaenge(rec) if teile and rec.von else ():
+            gruppen.setdefault((jahrgang, teile[0]), []).append((key, rec))
 
     _paarweise(bestand, gruppen,
                lambda ka, a, kb, b: (ort_deckt_sich(ka[2], kb[2])
                                      and ueberlappt(a, b)
-                                     and schreibweise_gleich(a.name, b.name)),
-               spanne=True)
+                                     and schreibweise_gleich(a.name, b.name)))
 
 
-def stufe6_ohne_termin(bestand: Bestand) -> None:
+def stufe6_ohne_termin(bestand: Bestand, heute: date) -> None:
     """Eine Quelle kennt noch keinen Termin.
 
-    Terminlose Einträge haben kein Jahr, können also nicht nach Jahrgang mit
-    ihrem datierten Zwilling gruppiert werden. Gesucht wird deshalb über den
-    zusammengezogenen Namen; kommen mehrere Jahrgänge in Frage, gewinnt der
-    früheste Termin. Die Quellen dürfen sich hier überschneiden: Eine
-    terminlose Seite ist die Übersichtsseite des Festivals, kein zweites Fest
-    am selben Ort.
+    Eine Seite ohne Termin kündigt die nächste Ausgabe an, nicht die letzte.
+    Nennt sie ein Jahr, gehört sie zur Ausgabe dieses Jahres. Nennt sie keines,
+    gehört sie zur frühesten, die noch nicht vorbei ist. Steht die noch nicht
+    im Bestand, bleibt der Eintrag für sich: „Termin offen". Bis Dezember 2026
+    ging er auch in vergangenen Ausgaben auf, und von Hunderten angekündigten
+    Festen blieb in der Suche nach vorn nichts übrig.
+
+    Die Quellen dürfen sich hier überschneiden: Eine terminlose Seite ist die
+    Übersichtsseite des Festivals, kein zweites Fest am selben Ort.
     """
-    def ort_passt(mit: Festival, ohne: Festival) -> bool:
-        sa, sb = city_key(mit.stadt), city_key(ohne.stadt)
-        if not sb:
-            return False
-        if sa and (sa == sb or sa in sb or sb in sa):
-            return True
-        # Die terminlose Seite trägt oft die Spielstätte im Ortsfeld
-        # („Festung Rosenberg" statt Kronach).
-        v = city_key(mit.ort)
-        return bool(v and (v == sb or v in sb or sb in v))
-
-    def namentlich(mit: Festival, ohne: Festival) -> bool:
-        """Derselbe Name — großzügiger als sonst, weil der Ort schon feststeht.
-
-        Eine terminlose Seite ist die Übersichtsseite eines Festes und trägt
-        oft einen Zusatz: „BigCityBeats World Club Dome" gegen „World Club
-        Dome", „Rock the Ocean's Tortuga Music Festival" gegen „Tortuga Music
-        Festival".
-        """
-        return (schreibweise_gleich(mit.name, ohne.name)
-                or dieselbe_veranstaltung(mit.name, ohne.name,
-                                          mit.stadt or ohne.stadt)
-                or name_steckt_drin(mit.name, ohne.name))
-
-    def eine_stadt(treffer: list[tuple]) -> bool:
-        """Liegen alle Kandidaten in derselben Stadt?
-
-        Die Quellen schreiben sie verschieden („Antwerpen", „Antwerp") und
-        verschieden genau („Ostrava", „Ostrava-Vitkovice"). Deshalb genügt es,
-        wenn der kürzeste Name in allen steckt. Nennt einer gar keine Stadt,
-        bleibt die Frage offen.
-        """
-        staedte = {city_key(r.stadt) for _, r in treffer}
-        if len(staedte) < 2:
-            return True
-        kurz = min(staedte, key=len)
-        return bool(kurz) and all(kurz in s for s in staedte)
-
-    # Nach Ort suchen, nicht nach Namensanfang: „BigCityBeats World Club Dome"
-    # und „World Club Dome" beginnen verschieden und träfen sich sonst nie.
     nach_ort: dict[str, list[tuple]] = {}
     nach_adresse: dict[str, list[tuple]] = {}
     nach_land: dict[tuple[str, str], list[tuple]] = {}
     for key, rec in bestand.items():
         if not rec.von:
             continue
+        # Nach Ort suchen, nicht nach Namensanfang: „BigCityBeats World Club
+        # Dome" und „World Club Dome" beginnen verschieden und träfen sich
+        # sonst nie. Die terminlose Seite trägt oft die Spielstätte im
+        # Ortsfeld („Festung Rosenberg" statt Kronach).
         for o in {city_key(rec.stadt), city_key(rec.ort)}:
             if o:
                 nach_ort.setdefault(o, []).append((key, rec))
         if (a := adresse(rec.webseite)):
             nach_adresse.setdefault(a, []).append((key, rec))
-        nach_land.setdefault((key[0], rec.land), []).append((key, rec))
+        nach_land.setdefault((stamm(rec.name), rec.land), []).append((key, rec))
 
-    for ohne_key in [k for k, r in bestand.items() if not r.von]:
-        ohne = bestand.get(ohne_key)
-        if ohne is None:
-            continue
-        ort = city_key(ohne.stadt)
-        gleichnamig = [(k, r) for k, r in nach_ort.get(ort, []) if k in bestand]
-        treffer = [(k, r) for k, r in gleichnamig
-                   if ort_passt(r, ohne) and namentlich(r, ohne)]
+    def gemeint(rec: Festival, ohne: Festival) -> bool:
+        if ohne.jahr:
+            return rec.jahr == ohne.jahr
+        return (rec.bis or rec.von) >= heute
+
+    def ausgabe_zu(ohne: Festival) -> Festival | None:
+        def moegliche(gruppe: list[tuple]) -> list[Festival]:
+            return [r for k, r in gruppe if k in bestand and gemeint(r, ohne)]
+
+        treffer = [r for r in moegliche(nach_ort.get(city_key(ohne.stadt), []))
+                   if not anderes_land(r.land, ohne.land) and _derselbe_name(r, ohne)]
         if not treffer:
-            gleichnamig = [(k, r) for k, r in
-                           nach_adresse.get(adresse(ohne.webseite), [])
-                           if k in bestand and namentlich(r, ohne)]
-            # Vier von fünf terminlosen Einträgen nennen gar keinen Ort — wohl
-            # aber die offizielle Adresse. Sie gehört genau einem Fest und ist
-            # damit der bessere Anker. Nur wenn alle Kandidaten in derselben
-            # Stadt liegen: sonst wäre offen, welches Fest gemeint ist.
-            treffer = [(k, r) for k, r in gleichnamig if webseite_passt(r, ohne)]
+            # Die offizielle Adresse gehört genau einem Fest. Nur wenn alle
+            # Kandidaten in derselben Stadt liegen: Sonst wäre offen, welches
+            # gemeint ist.
+            treffer = [r for r in moegliche(nach_adresse.get(adresse(ohne.webseite), []))
+                       if _derselbe_name(r, ohne)]
             if not eine_stadt(treffer):
                 treffer = []
         if not treffer and ohne.land and not adresse(ohne.webseite):
-            # Weder Ort noch Adresse: 2.493 terminlose Einträge nennen nur
+            # Weder Ort noch Adresse: 2.900 terminlose Einträge nennen nur
             # Name und Land. Dann trägt allein der Name — und nur, wenn er im
             # ganzen Land auf eine einzige Stadt zeigt. Das „Irish Spring
             # Festival" läuft unter einem Namen in dreißig Orten und bliebe
             # sonst nicht auseinander.
             #
             # Ein Ort, der zu keiner Ausgabe passt, hält nicht auf: festivism
-            # nennt oft den Bezirk oder den Bundesstaat statt der Stadt oder
-            # schreibt sie englisch („Queensland" für Woodford, „Munich").
+            # nennt oft den Bezirk oder den Bundesstaat statt der Stadt
+            # („Queensland" für Woodford).
             #
             # Wer eine Adresse nennt, fällt nicht hierher: Eine andere Adresse
             # ist ein Gegenbeweis, kein fehlender Beweis.
-            treffer = [(k, r) for k, r in nach_land.get((ohne_key[0], ohne.land), [])
-                       if k in bestand]
+            treffer = moegliche(nach_land.get((stamm(ohne.name), ohne.land), []))
             if not eine_stadt(treffer):
                 treffer = []
-        if not treffer:
-            continue
-        _, mit = min(treffer, key=lambda kr: kr[1].von)
-        verschmelzen(mit, ohne)
-        bestand.pop(ohne_key, None)
+        return min(treffer, key=lambda r: r.von, default=None)
 
-    # Bleiben mehrere terminlose Einträge desselben Festivals übrig — etwa weil
-    # noch kein Jahrgang datiert ist — werden auch sie zusammengelegt. Auch
-    # hier zählt der Ort, nicht der Namensanfang: festivism führt „37.
-    # Fränkische Musiktage" und „Fränkische Musiktage Alzenau" als zwei.
-    offen: dict[str, list[tuple]] = {}
-    for key, rec in bestand.items():
-        if not rec.von and city_key(rec.stadt):
-            offen.setdefault(city_key(rec.stadt), []).append((key, rec))
+    for ohne_key in [k for k, r in bestand.items() if not r.von]:
+        ohne = bestand[ohne_key]
+        if (mit := ausgabe_zu(ohne)):
+            verschmelzen(mit, ohne)
+            del bestand[ohne_key]
 
-    for gruppe in offen.values():
-        if len(gruppe) < 2:
-            continue
-        gruppe = sorted(gruppe, key=lambda kr: kr[1].rang)
-        for i, (_, keep) in enumerate(gruppe):
-            for weg, drop in gruppe[i + 1:]:
-                if weg in bestand and namentlich(keep, drop):
-                    verschmelzen(keep, drop)
-                    bestand.pop(weg, None)
+    _terminlose_zusammenlegen(bestand, heute)
+
+
+def _derselbe_name(a: Festival, b: Festival) -> bool:
+    return kuendigt_an(a.name, b.name, a.stadt or b.stadt)
+
+
+def eine_stadt(feste: list[Festival]) -> bool:
+    """Liegen alle in derselben Stadt?
+
+    Die Quellen schreiben sie verschieden („Lüttich", „Liège") und verschieden
+    genau („Ostrava", „Ostrava-Vitkovice"); darüber entscheidet `naehe`. Nennt
+    eines keine Stadt, bleibt die Frage offen.
+    """
+    erstes, *rest = feste or [None]
+    return all(derselbe_ort(erstes, f) for f in rest)
+
+
+def _terminlose_zusammenlegen(bestand: Bestand, heute: date) -> None:
+    """Dasselbe Fest, von mehreren Quellen ohne Termin angekündigt.
+
+    festivalsunited nennt dazu meist Jahr und Adresse, festivism bei jedem
+    zweiten Eintrag nur Name und Land. Auf der Seite sähen beide gleich aus.
+    Zusammen gehören sie bei verwandtem Namen am selben Ort (festivism führt
+    „37. Fränkische Musiktage" und „Fränkische Musiktage Alzenau" als zwei)
+    oder unter derselben Adresse — und bei gleichem Namen im selben Land, wenn
+    niemand eine zweite Stadt oder eine zweite Adresse nennt.
+
+    Ein Jahrgang, der schon vorbei ist, bleibt außen vor: Er ist keine
+    Ankündigung mehr und zöge die der anderen mit sich.
+    """
+    offen = [(key, rec) for key, rec in bestand.items()
+             if not rec.von and not (rec.jahr and rec.jahr < str(heute.year))]
+    am_ort: dict[str, list[tuple]] = {}
+    unter_adresse: dict[str, list[tuple]] = {}
+    im_land: dict[tuple[str, str], list[tuple]] = {}
+    for key, rec in offen:
+        if (ort := city_key(rec.stadt)):
+            am_ort.setdefault(ort, []).append((key, rec))
+        if (a := adresse(rec.webseite)):
+            unter_adresse.setdefault(a, []).append((key, rec))
+        if rec.land:
+            im_land.setdefault((stamm(rec.name), rec.land), []).append((key, rec))
+
+    def passt(ka, a, kb, b):
+        return (_derselbe_name(a, b) and not anderes_land(a.land, b.land)
+                and derselbe_ort(a, b) is not False)
+
+    _paarweise(bestand, am_ort, passt, quelle_egal=True)
+    _paarweise(bestand, unter_adresse, passt, quelle_egal=True)
+    for merkmal, gruppe in im_land.items():
+        gruppe = [(key, rec) for key, rec in gruppe if key in bestand]
+        if (eine_stadt([rec for _, rec in gruppe if rec.stadt])
+                and len({adresse(rec.webseite) for _, rec in gruppe} - {""}) < 2):
+            _paarweise(bestand, {merkmal: gruppe}, lambda *_: True, quelle_egal=True)
 
 
 def stufe7_gleiche_quelle(bestand: Bestand) -> None:
@@ -476,14 +493,14 @@ def stufe7_gleiche_quelle(bestand: Bestand) -> None:
     """
     gruppen: dict[tuple[str, str], list[tuple]] = {}
     for key, rec in bestand.items():
-        if rec.von and rec.stadt:
-            gruppen.setdefault((key[1], key[2]), []).append((key, rec))
+        for jahrgang in _jahrgaenge(rec) if rec.von and rec.stadt else ():
+            gruppen.setdefault((jahrgang, key[2]), []).append((key, rec))
 
     _paarweise(bestand, gruppen,
                lambda ka, a, kb, b: (ueberlappt(a, b)
                                      and dieselbe_veranstaltung(a.name, b.name,
                                                                 a.stadt)),
-               spanne=True, quelle_egal=True)
+               quelle_egal=True)
 
 
 def stufe8_gleicher_punkt(bestand: Bestand) -> None:
@@ -519,7 +536,37 @@ def stufe8_gleicher_punkt(bestand: Bestand) -> None:
             bestand.pop(weg, None)
 
 
-#: Die Stufen nach Stufe 1, in der Reihenfolge, in der sie laufen
-NACH_STUFE1 = (stufe2_quellenpaare, stufe3_gleicher_start, stufe4_ueberlappung,
-               stufe5_schreibweise, stufe6_ohne_termin, stufe7_gleiche_quelle,
-               stufe8_gleicher_punkt)
+def stufe9_gleiche_adresse(bestand: Bestand) -> None:
+    """Dieselbe offizielle Adresse, derselbe erste Tag, ein verwandter Name.
+
+    Was bis hierher doppelt blieb, steht meist bei derselben Quelle zweimal,
+    unter zwei Namen, die keine Regel für gleich hält: „Sea You" und „See You",
+    „Rock in Rio Lisboa" und „Rock in Rio Lisbon". Die eigene Adresse und der
+    Tag bürgen dafür, dass es ein Fest ist.
+
+    Die Orte dürfen sich nicht widersprechen. Desertfest, Summer Sonic und das
+    Fantasy Filmfest laufen unter einer Adresse am selben Wochenende in mehreren
+    Städten. Kennt die Karte einen der beiden Orte nicht, bleiben es zwei.
+    """
+    gruppen: dict[tuple, list[tuple]] = {}
+    for key, rec in bestand.items():
+        if rec.von and (a := adresse(rec.webseite)):
+            gruppen.setdefault((a, rec.von), []).append((key, rec))
+
+    def passt(ka, a, kb, b):
+        if not namen_verwandt(a.name, b.name):
+            return False
+        am_selben_ort = derselbe_ort(a, b)
+        if am_selben_ort is None and not (a.stadt and b.stadt):
+            km = entfernung(a, b)
+            return km is None or km <= NACHBARN_KM
+        return bool(am_selben_ort)
+
+    _paarweise(bestand, gruppen, passt, quelle_egal=True)
+
+
+def nach_stufe1(heute: date) -> tuple[Callable[[Bestand], None], ...]:
+    """Die Stufen nach Stufe 1, in der Reihenfolge, in der sie laufen."""
+    return (stufe2_quellenpaare, stufe3_gleicher_start, stufe4_ueberlappung,
+            stufe5_schreibweise, partial(stufe6_ohne_termin, heute=heute),
+            stufe7_gleiche_quelle, stufe8_gleicher_punkt, stufe9_gleiche_adresse)

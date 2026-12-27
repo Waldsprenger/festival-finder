@@ -2,7 +2,7 @@
 
 from .bandnamen import kollisionen, verzeichnis
 from .lauf import vorbereiten, zusammenfuehren
-from .stufen import NACH_STUFE1, stufe1_exakt, verschmelzen
+from .stufen import nach_stufe1, stufe1_exakt, verschmelzen
 
 __all__ = ["zusammenfuehren", "vorbereiten", "kollisionen", "verzeichnis",
-           "stufe1_exakt", "NACH_STUFE1", "verschmelzen"]
+           "stufe1_exakt", "nach_stufe1", "verschmelzen"]

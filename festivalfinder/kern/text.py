@@ -25,6 +25,11 @@ from ..pfade import DATA, lies_json
 #: schmales Leerzeichen, Nullbreiten-Zeichen, Schreibrichtungsmarken.
 UNSICHTBAR = re.compile("[\xa0​-‏  ‪-‮﻿]")
 
+#: Das weiche Trennzeichen sagt nur, wo ein Wort umbrechen darf. Es fällt
+#: ersatzlos weg: Mit einem Leerzeichen an seiner Stelle hieß das
+#: „Bundesjugendorchester" für die Suche „Bun des jugend or ches ter".
+WEICHER_TRENNER = "\xad"
+
 #: Steuerzeichen, die in keinem Text vorkommen — wohl aber, wenn eine Seite in
 #: Windows-1252 als ISO-8859-1 gelesen wurde: „Nata\x9aa" statt „Nataša".
 _STEUERZEICHEN = re.compile("[\x80-\x9f]")
@@ -48,7 +53,7 @@ def clean(text: str | None) -> str:
     """
     if not text:
         return ""
-    text = _STEUERZEICHEN.sub(_windows_1252, unescape(text))
+    text = _STEUERZEICHEN.sub(_windows_1252, unescape(text)).replace(WEICHER_TRENNER, "")
     return _LEERRAUM.sub(" ", UNSICHTBAR.sub(" ", text)).strip()
 
 
@@ -184,6 +189,11 @@ def festival_key(name: str) -> str:
     return _LEERRAUM.sub(" ", v).strip() or fold(name)
 
 
+def jahr_im_namen(name: str) -> str:
+    """Das letzte Jahr, das ein Name nennt; leer, wenn er keines nennt."""
+    return max((m.group() for m in _JAHR.finditer(name)), default="")
+
+
 def eng(name: str) -> str:
     """Festivalschlüssel ohne Leerzeichen."""
     return festival_key(name).replace(" ", "")
@@ -200,10 +210,14 @@ def city_key(value: str) -> str:
 # --------------------------------------------------------------------------
 
 # „Popprijs" ist eine Preisverleihung: festileaks führt sie beim Eurosonic
-# Noorderslag unter den Acts
+# Noorderslag unter den Acts. „Secret Act", „Surprise" und „Open Stage" sind
+# Programmpunkte — aber nur, wenn sonst nichts dasteht: „Surprise Chef" und
+# „Secret Chiefs 3" gibt es.
 _FUELLWORT = re.compile(
-    r"^(uvm|u\.v\.m\.|und viele mehr|und weitere|and more|alle artists|t\.b\.a\.?|"
-    r"tba|mehr|close|line ?-?up|weitere|special guest[s]?|support|n/a|popprijs|-{1,3})$",
+    r"^(uvm\.?|u\.v\.m\.|und viele mehr|und weitere|and more|alle artists|t\.b\.a\.?|"
+    r"tba!?|to be (?:announced|confirmed)|mehr|close|line ?-?up|weitere|"
+    r"(?:special|secret|mystery|surprise) (?:act|guest)s?|surprise(?: set)?|"
+    r"open stage|programm \d{4}|support|n/a|popprijs|-{1,3})$",
     re.I)
 
 #: „26. 7.2026" oder „04.07.2026 Auch der zweite Festivaltag"
@@ -219,13 +233,40 @@ _SATZWORT = re.compile(r"\b(?:ist|sind|wird|werden|findet|treffen|startet|sorgen
                        r"bestätigt|außerdem)\b", re.I)
 _BUCHSTABE = re.compile(r"[^\W_]")
 
+#: Was der Zeitplan ins Lineup trägt: „Freitag", „Samstag – 01.08.2026",
+#: „10.7.: 16 bis 24 Uhr Sonntag". Nur deutsche Wochentage: Thursday, Sunday und
+#: Wednesday 13 sind Bands, und Janine Freitag heißt so.
+_WOCHENTAG = r"(?:montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonnabend|sonntag)"
+_ZEITPLAN = re.compile(rf"^{_WOCHENTAG}s?(?:[\s,:–-]*\d.*)?$"
+                       rf"|\b{_WOCHENTAG}\s\d{{1,2}}\.$|\d\s*uhr\b", re.I)
+#: „19 Uhr Friffer Galore"
+_UHRZEIT_VORNE = re.compile(r"^\d{1,2}(?:[:.]\d{2})?\s*uhr\b[\s:–-]*", re.I)
+#: „Kinderband uvm", „Marie Diot und weitere siehe auch BaDaBoom"
+_ANHANG = re.compile(r"(?:\s+und weitere|[\s,+&]+u\.?\s?v\.?\s?m\.?|\s*\+\s?more)?"
+                     r"(?:\s*\bsiehe auch\b.*)?$", re.I)
+
+
+@lru_cache(maxsize=GEDAECHTNIS)
+def bandname(roh: str) -> str:
+    """Der Bandname ohne das, was auf dem Plakat um ihn herum steht.
+
+    Eine Uhrzeit davor und ein „uvm" dahinter fallen weg, die Band bleibt.
+    Leer, wenn keine übrig bleibt.
+    """
+    n = _ANHANG.sub("", _UHRZEIT_VORNE.sub("", clean(roh)))
+    return n if _ist_bandname(n) else ""
+
 
 def valid_band(name: str) -> bool:
-    """Ist das ein Bandname — oder ein Bruchstück aus dem Fließtext?"""
-    n = clean(name)
+    """Steckt darin ein Bandname — oder nur ein Bruchstück aus dem Fließtext?"""
+    return bool(bandname(name))
+
+
+def _ist_bandname(n: str) -> bool:
     if not 2 <= len(n) <= 90:
         return False
-    if _FUELLWORT.match(n) or _DATUM_VORNE.match(n) or _FELDREST.search(n):
+    if (_FUELLWORT.match(n) or _DATUM_VORNE.match(n) or _FELDREST.search(n)
+            or _ZEITPLAN.search(n)):
         return False
     # Ein Buchstabe irgendeiner Schrift genügt („Мумий Тролль")
     if not _BUCHSTABE.search(n):
@@ -235,7 +276,12 @@ def valid_band(name: str) -> bool:
 
 
 def canonical_band(varianten: list[str]) -> str:
-    """Die häufigste, bei Gleichstand die längste und sauberste Schreibweise."""
+    """Die häufigste, bei Gleichstand die längste und sauberste Schreibweise.
+
+    Sind auch die gleich gut, entscheidet der Name selbst („DArtagnan" oder
+    „Dartagnan") und nicht, welche Seite zuerst ankam: Die Seiten kommen bei
+    jedem Lauf in anderer Folge.
+    """
     zaehler: dict[str, int] = {}
     for v in varianten:
         zaehler[v] = zaehler.get(v, 0) + 1
@@ -246,7 +292,7 @@ def canonical_band(varianten: list[str]) -> str:
         # B.O.S.C.H. die durchgehend kleingeschriebene Variante.
         return (anzahl, name[:1].isupper(),
                 name != name.lower() and name != name.upper(),
-                -name.count("."), len(name))
+                -name.count("."), len(name), name)
 
     return max(zaehler.items(), key=rang)[0]
 

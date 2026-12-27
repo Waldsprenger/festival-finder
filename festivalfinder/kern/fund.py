@@ -40,6 +40,8 @@ class Fund:
     hinweis: str = ""
     abgesagt: bool = False
     lineup: tuple[str, ...] = field(default_factory=tuple)
+    #: Wie viele hineinpassen; das ist nicht, wie viele kommen
+    kapazitaet: str = ""
 
 
 #: Was als Ortsname dasteht, aber keiner ist: eine Jahreszahl gehört zum
@@ -58,7 +60,7 @@ def fund(quelle: str, url: str, name: str, *,
          lat: float | None = None, lon: float | None = None,
          preis: str = "", webseite: str = "", genre: str = "",
          besucher: str = "", hinweis: str = "", abgesagt: bool = False,
-         lineup=None) -> Fund:
+         lineup=None, kapazitaet: str = "") -> Fund:
     """Ein Fund, wie ihn alle Quellen abliefern. Geradegezogen wird hier:
 
     * Der Name folgt `data/festival_aliase.json`, wo kein Buchstabenvergleich
@@ -66,6 +68,10 @@ def fund(quelle: str, url: str, name: str, *,
     * Ein Termin, der vor seinem Anfang endet, ist keiner (festivalabroad:
       NorthSide vom 12. bis 6. Juni). Ohne Termin findet der Eintrag über Ort
       und Namen zu dem, den die anderen Quellen datieren.
+    * Nennt eine Quelle kein Ende, bleibt es offen. Früher galt der Beginn als
+      Ende, und ein Fest von vier Tagen stand eintägig da, weil die eine Quelle
+      ohne Ende vor den dreien mit Ende kam. Eintägig wird erst, wofür am
+      Schluss niemand ein Ende kennt (`bund.lauf`).
     * Das Jahr richtet sich nach dem Termin, nicht nach dem Titel.
     * Das Land als Kürzel, nicht als Name.
     * Die Postleitzahl gehört ins Postleitzahlfeld, nicht vor den Ortsnamen;
@@ -77,6 +83,8 @@ def fund(quelle: str, url: str, name: str, *,
       in dem Land, das die Quelle nennt.
     * Preis, Besucherzahl und Webseite müssen sein, was sie behaupten; aus der
       Webseite fallen Werbeparameter wie `utm_source=wannafest`.
+    * Die Kapazität steht für sich: DAS FEST in Karlsruhe hat Platz für 20.000
+      und 250.000 Besucher.
     * Ein Act steht einmal im Lineup, auch wenn er an zwei Tagen spielt.
     * Halbe Emojis fallen aus allen Texten heraus.
     """
@@ -94,7 +102,7 @@ def fund(quelle: str, url: str, name: str, *,
         ort = ""
     return Fund(
         quelle=quelle, url=url, name=text.festival_name(name),
-        von=von, bis=bis or von,
+        von=von, bis=bis,
         jahr=str(von.year) if von else jahr,
         stadt=stadt, land=orte.land_code(land), ort=ort, plz=plz,
         lat=lat, lon=lon,
@@ -102,6 +110,7 @@ def fund(quelle: str, url: str, name: str, *,
         genre=genre, besucher=text.besucherzahl(besucher),
         hinweis=hinweis, abgesagt=abgesagt,
         lineup=tuple(dict.fromkeys(filter(None, map(_heil, lineup or ())))),
+        kapazitaet=text.besucherzahl(kapazitaet),
     )
 
 

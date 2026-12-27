@@ -19,32 +19,48 @@ Begrenzt wird trotzdem, nur an der richtigen Stelle: Ein Festival, das aus
 allen Quellen verschwunden ist, fliegt nach `GEDULD_TAGE` heraus. Damit wächst
 die Datei nicht mit den Jahrgängen, sondern bleibt so groß wie der Bestand.
 
-Zwei Regeln halten das ruhig:
+Vier Regeln halten das ruhig:
 
 * **Der erste Lauf meldet nichts.** Ohne einen Zustand zum Vergleichen wäre
   jedes der 13.338 Festivals neu. Der Tag, an dem die Aufzeichnung begann,
   steht als `beginn` in der Datei; alles, was dieses Datum trägt, gilt als
   „schon immer da" — dauerhaft, nicht nur beim ersten Mal.
-* **Ein Festival, das einen Lauf lang fehlt, ist nicht verschwunden.** Solange
-  festivalticker den Serverlauf abwies, fehlten rund 800. Ohne Geduld wären
-  sie bei der Rückkehr allesamt „neu" gewesen.
+* **Was einen Lauf lang fehlt, ist nicht verschwunden**, weder ein Festival
+  noch eine Band. Solange festivalticker den Serverlauf abwies, fehlten rund
+  800 Festivals. Ohne Geduld wären sie bei der Rückkehr allesamt „neu" gewesen.
+* **Ein anderer Name macht kein Festival neu.** Name, Ort und Termin nennt die
+  beste Quelle, die es gerade führt. Fällt sie weg, heißt „Vatertags Rockweekend
+  Open Air" plötzlich „Vatertags Rock Weekend". Wiedererkannt wird es an seinen
+  Quellseiten, die deshalb mit in der Datei stehen (`_wiedererkannt`).
+* **Eine andere Schreibweise macht keine Band neu.** Verglichen wird der
+  Bandschlüssel: Kippt „Motorhead" zu „Motörhead", hat niemand zugesagt.
 """
 
 from datetime import date
 
-from ..kern.festival import Festival
+from ..kern.festival import Festival, aus_bestand
+from ..kern.text import Kuerzel, band_key, bandname
 from ..kern.zeit import tage_her
 from ..pfade import DATA, lies_json, schreib_json
 
 #: Seit wann wir welches Festival und welche Band kennen
 DATEI = DATA / "bestand_verlauf.json"
 
-#: So lange bleibt ein Festival stehen, auch wenn es gerade in keiner Quelle ist
+#: So lange bleibt ein Festival oder eine Band im Gedächtnis, auch wenn gerade
+#: keine Quelle sie nennt
 GEDULD_TAGE = 60
+
+_OHNE_KUERZEL = Kuerzel({})
 
 
 def lesen() -> dict:
-    """Der aufgezeichnete Stand: `{"beginn": …, "stand": …, "feste": {…}}`."""
+    """Der aufgezeichnete Stand: `{"beginn": …, "stand": …, "feste": {…}}`.
+
+    Je Festival, unter seiner Kennung: `seit` und `stand` (zum ersten und zum
+    letzten Mal gesehen), `seiten` (die Adressen der Quellseiten), `bands`
+    (Name → seit wann) und, wo es sie gibt, `fehlend` (Name → seit wann und bis
+    wann im Lineup).
+    """
     roh = lies_json(DATEI, {}) or {}
     return {"beginn": roh.get("beginn", ""), "stand": roh.get("stand", ""),
             "feste": roh.get("feste") or {}}
@@ -62,26 +78,34 @@ def verfolgen(festivals: list[Festival], heute: str | None = None) -> dict[str, 
     # schaltet zeitgesteuerte Läufe nach 60 Tagen ohne Aktivität ab, die Pause
     # ist also keine Erfindung.
     pause = tage_her(vorher["stand"], heute) if vorher["stand"] else 0
-    bekannt = dict(vorher["feste"]) if pause > GEDULD_TAGE else {
-        k: e for k, e in vorher["feste"].items()
-        if tage_her(e.get("stand", ""), heute) <= GEDULD_TAGE}
+
+    def frisch(stand: str) -> bool:
+        return pause > GEDULD_TAGE or tage_her(stand, heute) <= GEDULD_TAGE
+
+    bekannt = {k: e for k, e in _mit_seiten(vorher["feste"]).items()
+               if frisch(e.get("stand", ""))}
+    fruehere = _wiedererkannt(festivals, bekannt)
 
     feste: dict[str, dict] = {}
     neue_feste = neue_bands = 0
 
     for f in festivals:
-        alt = bekannt.get(f.kennung)
-        seit = (alt or {}).get("seit", heute)
-        alte_bands = (alt or {}).get("bands") or {}
+        alte = [(k, bekannt[k]) for k in sorted(fruehere[f.kennung])]
+        seit = min((e.get("seit") or beginn for _, e in alte), default=heute)
+        erste, fehlend = _alte_bands(f, alte)
         # Bands, die es beim ersten Sehen des Festivals schon gab, tragen
         # dessen Datum: Sie sind keine eigene Neuigkeit.
-        bands = {name: alte_bands.get(name, heute) for name in f.lineup}
+        bands = {name: min((erste[k] for k in _schluessel(name) if k in erste), default=heute)
+                 for name in f.lineup}
 
-        feste[f.kennung] = {"seit": seit, "stand": heute, "bands": bands}
-        if alt is None and seit > beginn:
+        feste[f.kennung] = {"seit": seit, "stand": heute, "bands": bands,
+                            "seiten": sorted(set(f.quellen.values()))}
+        if (fehlend := {name: tage for name, tage in fehlend.items() if frisch(tage[1])}):
+            feste[f.kennung]["fehlend"] = fehlend
+        if not alte and seit > beginn:
             neue_feste += 1
-        elif alt is not None:
-            neue_bands += sum(1 for name in bands if name not in alte_bands)
+        elif alte:
+            neue_bands += sum(1 for name in bands if not _schluessel(name) & erste.keys())
 
     for kennung, alt in bekannt.items():
         feste.setdefault(kennung, alt)
@@ -89,6 +113,88 @@ def verfolgen(festivals: list[Festival], heute: str | None = None) -> dict[str, 
     schreib_json(DATEI, {"beginn": beginn, "stand": heute, "feste": feste},
                  kompakt=True)
     return {"festivals": neue_feste, "bands": neue_bands, "bekannt": len(feste)}
+
+
+def _mit_seiten(feste: dict[str, dict]) -> dict[str, dict]:
+    """Ergänzt die Quellseiten, wo der Verlauf sie noch nicht mitschrieb.
+
+    Bis zum 21. Dezember 2026 stand darin nur die Kennung. Die Seiten dazu
+    kennt der letzte Bestand, der jetzt noch daneben liegt: Geschrieben wird
+    der neue erst nach dem Verlauf.
+    """
+    if all("seiten" in e for e in feste.values()):
+        return feste
+    bestand = aus_bestand(lies_json(DATEI.with_name("festivals.json"), []) or [])
+    seiten = {f.kennung: list(f.quellen.values()) for f in bestand}
+    return {k: {"seiten": seiten.get(k, []), **e} for k, e in feste.items()}
+
+
+def _wiedererkannt(festivals: list[Festival], bekannt: dict[str, dict]) -> dict[str, set[str]]:
+    """Zu jeder Kennung die, unter denen wir das Festival schon kennen.
+
+    Zuerst sagt es die Quellseite: Sie bleibt dieselbe, wenn eine andere Quelle
+    den Namen stellt, der Ort nachgetragen oder der Termin bekannt wird. Das
+    Jahr muss passen, denn viele Seiten beschreiben nach dem Fest die nächste
+    Ausgabe, und die ist neu. Wer noch kein Jahr nennt, passt zu jedem.
+
+    Sonst entscheidet die Kennung — es sei denn, der Eintrag gehört schon einer
+    anderen Ausgabe desselben Jahres: Kommt zum Fest im September eines im März
+    dazu, trägt das frühere die Kennung, unter der bisher das andere stand.
+    """
+    auf_seite: dict[str, list[str]] = {}
+    for kennung, e in bekannt.items():
+        for url in e["seiten"]:
+            auf_seite.setdefault(url, []).append(kennung)
+
+    gefunden: dict[str, set[str]] = {}
+    vergeben: set[str] = set()
+    for f in festivals:
+        treffer = {k for url in f.quellen.values() for k in auf_seite.get(url, ())
+                   if not f.jahr or _jahr(k) in ("", f.jahr)}
+        gefunden[f.kennung] = treffer
+        vergeben |= {k for k in treffer if _jahr(k) == f.jahr}
+    for kennung, treffer in gefunden.items():
+        if not treffer and kennung in bekannt and kennung not in vergeben:
+            treffer.add(kennung)
+    return gefunden
+
+
+def _jahr(kennung: str) -> str:
+    return kennung.split("|")[1] if "|" in kennung else ""
+
+
+def _alte_bands(f: Festival, alte: list[tuple[str, dict]]) -> tuple[dict[str, str], dict]:
+    """Welche Bands wir bei diesem Festival schon kennen.
+
+    Zurück kommen zu jedem Bandschlüssel das erste Datum und dazu die Bands, die
+    heute fehlen, mit erstem und letztem Tag. Gemerkt wird das Fehlen nur für
+    dieselbe Ausgabe: Wer 2026 spielte, ist für 2027 noch nicht bestätigt.
+    """
+    erste: dict[str, str] = {}
+    fehlend: dict[str, list[str]] = {}
+    heute = {k for name in f.lineup for k in _schluessel(name)}
+    for kennung, e in alte:
+        stand = {name: [seit, e.get("stand", "")] for name, seit in (e.get("bands") or {}).items()}
+        for name, (seit, zuletzt) in {**(e.get("fehlend") or {}), **stand}.items():
+            schluessel = _schluessel(name)
+            for k in schluessel:
+                erste[k] = min(seit, erste.get(k, seit))
+            if not schluessel & heute and _jahr(kennung) in ("", f.jahr):
+                vorher = fehlend.get(name, [seit, zuletzt])
+                fehlend[name] = [min(seit, vorher[0]), max(zuletzt, vorher[1])]
+    return erste, fehlend
+
+
+def _schluessel(band: str) -> set[str]:
+    """Woran eine Band zu erkennen ist, wie auch immer sie geschrieben steht.
+
+    Ob „LP" für Linkin Park steht, entscheidet jeder Lauf für sich
+    (`bund.bandnamen.kollisionen`); deshalb gelten beide Lesarten. Und was vor
+    einer neuen Regel aufgezeichnet wurde, wird gelesen wie heute: „19 Uhr
+    Friffer Galore" ist Friffer Galore.
+    """
+    name = bandname(band) or band
+    return {band_key(name), _OHNE_KUERZEL.band_key(name)}
 
 
 def zugaenge(zustand: dict, kennung: str) -> tuple[str, dict[str, str]]:
