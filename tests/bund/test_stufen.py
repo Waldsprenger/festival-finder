@@ -476,6 +476,27 @@ class TestStufe9GleicheAdresse:
         assert len(bund(a, b)) == 2
 
 
+class TestAnkuendigungMitAndererAdresse:
+    """festivalsunited kündigt 2027 oft nur mit Name und Adresse an."""
+
+    @staticmethod
+    def feste(name, stadt, seite, alte_orte=()):
+        neu = f("festivalsunited", name, jahr="2027", land="DE", webseite=seite)
+        da = f("festivalticker", name, von="06.08.2027", stadt=stadt, land="DE",
+               webseite="https://krachambach.de")
+        alte = [f("festivalticker", name, von=f"{10 + n}.07.2026", stadt=ort, land="DE", seite=ort)
+                for n, ort in enumerate(alte_orte)]
+        return [x for x in bund(neu, da, *alte) if x.jahr == "2027"]
+
+    def test_heissen_mehrere_so_entscheidet_die_adresse(self):
+        assert len(self.feste("Krach am Bach", "Beelen", "http://krachambachfestival.de",
+                              ("Prölsdorf", "Schmiedeberg"))) == 2
+
+    def test_gibt_es_nur_eines_hat_es_die_adresse_gewechselt(self):
+        assert len(self.feste("Baden in Blut", "Weil am Rhein", "https://baden-in-blut.example",
+                              ("Weil am Rhein",))) == 1
+
+
 class TestGleicherNameLautKarte:
     def test_uebersetzter_ort_und_anderer_beginn(self):
         """festivalsunited zählt bei den I-Days die ganze Reihe, festivalabroad
@@ -505,7 +526,7 @@ class TestGleicherNameLautKarte:
         assert len(bund(a, b, c)) == wie_viele
 
     def test_dieselbe_postleitzahl_ist_derselbe_ort(self):
-        a = f("festivalsunited", "Beach Bitch Rock", von="22.08.2026", stadt="Alfeld",
+        a = f("festivalticker", "Beach Bitch Rock", von="22.08.2026", stadt="Alfeld (Leine)",
               plz="31061", land="DE", webseite="https://www.beachbitchrock.de")
         b = f("festivalalarm", "Beach B!tch Rock Festival", von="22.08.2026",
               stadt="Alfeld OT Wispenstein", plz="31061", land="DE",

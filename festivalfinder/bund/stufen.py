@@ -207,6 +207,12 @@ def orte_passen(gruppe: list[tuple]) -> bool:
                    for a in feste if not a.von for b in feste)
 
 
+def _andere_adresse(a: Festival, b: Festival) -> bool:
+    """Nennen beide eine eigene Adresse, und es sind zwei verschiedene?"""
+    seiten = {adresse(a.webseite), adresse(b.webseite)}
+    return "" not in seiten and len(seiten) == 2
+
+
 def webseite_passt(a: Festival, b: Festival) -> bool:
     """Dieselbe offizielle Adresse — dann ist es dasselbe Fest."""
     seite = adresse(a.webseite)
@@ -242,9 +248,20 @@ def stufe2_quellenpaare(bestand: Bestand) -> None:
     Namens („Kattowitz" und „Katowice").
     """
     nach_name: dict[tuple[str, str], list[tuple]] = {}
+    mit_ort: dict[str, list[Festival]] = {}
     for key, rec in bestand.items():
         for jahrgang in _jahrgaenge(rec):
             nach_name.setdefault((key[0], jahrgang), []).append((key, rec))
+        if rec.stadt:
+            mit_ort.setdefault(fold(rec.name), []).append(rec)
+
+    def meint_ein_anderes(ohne: Festival, gruppe: list[tuple]) -> bool:
+        """Eine Ankündigung ohne Termin und Ort, aber mit einer anderen eigenen
+        Adresse. „Baden in Blut" hat seine nur gewechselt; „Krach am Bach"
+        heißen in Deutschland drei Feste, und dann entscheidet sie."""
+        return (any(_andere_adresse(ohne, rec) for _, rec in gruppe)
+                and not eine_stadt([f for f in mit_ort.get(fold(ohne.name), [])
+                                    if not anderes_land(f.land, ohne.land)]))
 
     for gruppe in nach_name.values():
         gruppe = [(key, rec) for key, rec in gruppe if key in bestand]
@@ -262,6 +279,9 @@ def stufe2_quellenpaare(bestand: Bestand) -> None:
         if len(set(quellen)) != len(quellen):
             continue
         if not (termine_passen(gruppe) and laender_passen(gruppe) and orte_passen(gruppe)):
+            continue
+        if any(meint_ein_anderes(rec, gruppe) for _, rec in gruppe
+               if not rec.von and not rec.stadt):
             continue
         gruppe = sorted(gruppe, key=lambda kr: kr[1].rang)
         _, keep = gruppe[0]

@@ -743,8 +743,10 @@ zweiten Eintrag eine Stadt. Dort zählt allein der Name, und nur, wenn er im
 ganzen Land auf eine einzige Stadt zeigt. Zwei Schreibweisen gelten dabei als
 eine Stadt: „Antwerp" und „Antwerpen", laut Karte auch „Lüttich" und „Liège".
 Ein Ort, der zu keiner Ausgabe passt, zählt wie keiner: festivism nennt oft den
-Bezirk oder den Bundesstaat, „Queensland" etwa für Woodford. Kündigen mehrere
-Seiten dasselbe Fest ohne Termin an, werden sie nach denselben Regeln eins.
+Bezirk oder den Bundesstaat, „Queensland" etwa für Woodford. Eine andere eigene
+Adresse spricht dagegen, wenn im Land mehrere Feste so heißen: „Krach am Bach"
+gibt es in Prölsdorf, in Schmiedeberg und in Beelen. Kündigen mehrere Seiten
+dasselbe Fest ohne Termin an, werden sie nach denselben Regeln eins.
 
 Was so für sich bleibt, ist oft karg. Stadt, Land, Postleitzahl, Spielstätte,
 offizielle Adresse und Genre bekommt es deshalb von der jüngsten vergangenen
