@@ -95,6 +95,13 @@ class TestKopfUndHilfe:
         hinweis = re.search(r"<noscript>(.*?)</noscript>", SEITE, re.S)
         assert hinweis and hinweis[1].count("JavaScript") == 2 and '<span lang="en">' in hinweis[1]
 
+    def test_ein_hilfetext_bleibt_im_bild(self):
+        """Am unteren Rand ragte er hinaus, und jedes Rollen schloss ihn. Am
+        Telefon führt aber nur das Fragezeichen zum Text."""
+        hilfe = rumpf("oberflaeche.js", "function hilfe() {")
+        assert "box.offsetHeight" in hilfe and "window.visualViewport" in hilfe
+        assert not re.search(r"'(scroll|resize)', schliessen", hilfe)
+
 
 def test_die_knoepfe_aus_dem_datenschutztext_gibt_es():
     """Der Text nennt drei Knöpfe beim Namen. Wer einen umbenennt, macht den

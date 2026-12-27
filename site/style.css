@@ -402,6 +402,8 @@ button.small { padding: .3rem .6rem; font-size: .8rem; }
   font-size: .86rem;
   line-height: 1.45;
   box-shadow: 0 12px 30px -12px #000;
+  overflow-y: auto;                /* nur im Querformat mit offener Tastatur nötig */
+  overscroll-behavior: contain;
 }
 
 button.help.on { border-color: var(--amber); background: var(--amber); color: #111; }

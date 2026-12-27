@@ -1186,8 +1186,10 @@ jedem Regler, Installation als App mit Offline-Betrieb und Rückmeldung per
 `mailto`. Besuche zählt die Seite nicht. Bis Weihnachten 2026 meldete sie jeden
 Aufruf an GoatCounter; seither fragt sie nur noch einen fremden Server,
 Nominatim, und auch den nur, wenn kein eigenes Verzeichnis den gesuchten Ort
-kennt. Ohne JavaScript tut kein Knopf etwas; dann sagt die Seite auf Deutsch und
-Englisch, dass sie es braucht.
+kennt. Ein Hilfetext steht immer ganz im Bild: Wo unter dem Fragezeichen kein
+Platz ist, steht er darüber, auch neben der Bildschirmtastatur. Ohne JavaScript
+tut kein Knopf etwas; dann sagt die Seite auf Deutsch und Englisch, dass sie es
+braucht.
 
 **Welche Sprachen.** Genau die Landessprachen der zwanzig Länder mit den
 meisten Festivals (Oktober 2026: DE, US, GB, NL, FR, ES, AU, CH, CA, BE, IT,
@@ -1686,7 +1688,7 @@ einmal falsch in den Daten:
 | `tests/ausgabe/test_verorten.py` | vier Ränge auf dem Weg zur Koordinate |
 | `tests/seite/test_sprachdatei.py` | Anführungszeichen, dreizehn Sprachen, Platzhalter, Schlüssel |
 | `tests/seite/test_aufbau.py` | Kette, Felder, Sortierung, Karte, Module, Faltung |
-| `tests/seite/test_merken.py` | Merkliste und gemerkte Suchen: ein zweiter Tab liest nur, Kilometer ab dem neuen Wohnort, Such-Link ohne Browserspeicher, Wohnort im Link, die im Datenschutztext genannten Knöpfe; dazu die Sprachwahl und der Hinweis ohne JavaScript |
+| `tests/seite/test_merken.py` | Merkliste und gemerkte Suchen: ein zweiter Tab liest nur, Kilometer ab dem neuen Wohnort, Such-Link ohne Browserspeicher, Wohnort im Link, die im Datenschutztext genannten Knöpfe; dazu die Sprachwahl, der Hinweis ohne JavaScript und Hilfetexte, die im Bild bleiben |
 | `tests/seite/test_rechtstexte.py` | Datenschutz, Fußnote und Impressum gegen das, was die Seite wirklich tut: Daten und Quellen, fremde Server und was an sie geht, was auf dem Gerät bleibt, wer sie ausliefert |
 | `tests/test_sammeln.py` | der Ablauf des Laufs: alle Quellen zugleich, Parsefehler, Schweigen, Zwischenspeicher, letzter guter Stand, Takt |
 | `tests/test_pruefung.py` | Selbstprüfung, Einbruchsmeldung, Schranke vor dem Veröffentlichen |

@@ -28,6 +28,14 @@
 
     let offen = null;
 
+    /** Das Stück der Seite, das man sieht. Bildschirmtastatur und Hineinziehen
+        mit zwei Fingern nehmen davon weg, ohne dass das Fenster kleiner wird. */
+    function sicht() {
+      const v = window.visualViewport;
+      return v ? { oben: v.offsetTop, links: v.offsetLeft, hoehe: v.height, breite: v.width }
+        : { oben: 0, links: 0, hoehe: window.innerHeight, breite: window.innerWidth };
+    }
+
     function schliessen() {
       box.hidden = true;
       if (offen) {
@@ -43,15 +51,37 @@
       btn.classList.add('on');
       btn.setAttribute('aria-expanded', 'true');
       offen = btn;
+      platzieren();
+    }
 
-      // unter dem Fragezeichen platzieren, aber im Fenster halten
-      const r = btn.getBoundingClientRect();
-      const breite = Math.min(320, window.innerWidth - 24);
+    /** Unter das Fragezeichen, und wo dort kein Platz ist, darüber. Reicht
+        beides nicht, darf das Feld das Fragezeichen verdecken: Ganz zu lesen
+        ist wichtiger. Früher ragte es am unteren Rand hinaus, und weil jedes
+        Rollen es schloss, war der Rest nicht zu lesen. */
+    function platzieren() {
+      if (!offen) return;
+      const RAND = 12, ABSTAND = 8;
+      const s = sicht(), r = offen.getBoundingClientRect();
+      const breite = Math.min(320, s.breite - 2 * RAND);
       box.style.width = breite + 'px';
-      let links = r.left + window.scrollX + r.width / 2 - breite / 2;
-      links = Math.max(12, Math.min(links, window.innerWidth - breite - 12));
-      box.style.left = links + 'px';
-      box.style.top = (r.bottom + window.scrollY + 8) + 'px';
+      box.style.maxHeight = (s.hoehe - 2 * RAND) + 'px';
+      const hoehe = box.offsetHeight;
+      const erste = s.oben + RAND, letzte = s.oben + s.hoehe - RAND - hoehe;
+      let oben = r.bottom + ABSTAND;
+      if (oben > letzte) oben = r.top - ABSTAND - hoehe;
+      oben = Math.max(erste, Math.min(oben, letzte));
+      const links = Math.max(s.links + RAND,
+        Math.min(r.left + r.width / 2 - breite / 2, s.links + s.breite - breite - RAND));
+      box.style.top = (oben + window.scrollY) + 'px';
+      box.style.left = (links + window.scrollX) + 'px';
+    }
+
+    /** Das Feld rollt mit der Seite. Zu geht es erst, wenn das Fragezeichen
+        aus dem Bild ist oder sein Schritt zugeklappt. */
+    function gerollt() {
+      if (!offen) return;
+      const s = sicht(), r = offen.getBoundingClientRect();
+      if (!r.width || r.bottom < s.oben || r.top > s.oben + s.hoehe) schliessen();
     }
 
     document.addEventListener('click', (e) => {
@@ -66,8 +96,10 @@
     });
 
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape') schliessen(); });
-    window.addEventListener('resize', schliessen);
-    window.addEventListener('scroll', schliessen, { passive: true });
+    window.addEventListener('scroll', gerollt, { passive: true });
+    window.addEventListener('resize', platzieren);
+    // Tastatur auf oder zu
+    if (window.visualViewport) window.visualViewport.addEventListener('resize', platzieren);
   }
 
   /* ---------------- Installierbarkeit ----------------
