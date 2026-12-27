@@ -1265,6 +1265,13 @@ Auskunft, aber einmal je Sache statt einmal je Ereignis — und damit ohne
 Zeitfenster, das irgendwann abläuft und Änderungen still verschluckt. Auf
 iPhone und iPad gilt das nur für die Seite auf dem Home-Bildschirm, siehe oben.
 
+„Gelesen" gilt für die Daten, die gerade geladen sind, nicht für den Tag. Am
+Telefon zeigt der Service Worker oft zuerst den Stand der Vorwoche, und montags
+kommt der Lauf erst am Nachmittag. Wer dazwischen „Als gelesen markieren"
+drückte, bekam bis Weihnachten 2026 den ganzen Lauf nie gemeldet. Zu jeder
+Suche steht deshalb neben dem Tag, um wie viele Tage die Daten ihm
+hinterherhinkten.
+
 Begrenzt wird trotzdem, nur an der richtigen Stelle: Ein Festival, das aus
 allen Quellen verschwunden ist, fällt nach 60 Tagen heraus. Die Aufzeichnung
 wächst deshalb nicht mit den Jahrgängen, sondern bleibt so groß wie der

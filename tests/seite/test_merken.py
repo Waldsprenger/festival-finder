@@ -4,6 +4,8 @@ Wie sich die Seite verhält, zeigt nur ein Browser. Hier stehen die Stellen, an
 denen ein harmlos aussehender Handgriff einen alten Fehler zurückholt.
 """
 
+import re
+
 from .test_rechtstexte import DATENSCHUTZ, skript
 from .test_sprachdatei import texte
 
@@ -38,6 +40,14 @@ class TestMerkliste:
 
 
 class TestGemerkteSuchen:
+    def test_gelesen_meint_die_geladenen_daten(self):
+        """Wer „gelesen" klickte, bevor der Lauf vom Montag auf dem Gerät war,
+        bekam ihn nie gemeldet: 834 neue Festivals am 21. Dezember 2026."""
+        # Merken, Link öffnen und „gelesen": überall steht beides zusammen
+        tage = re.findall(r"\bgesehen(?:: | = )FF\.heute\(\)(.{0,60})", skript("wunsch.js"), re.S)
+        assert len(tage) == 3 and all("rueckstand" in danach for danach in tage)
+        assert "const seit = bekanntBis(eintrag);" in rumpf("wunsch.js", "function treffer(eintrag) {")
+
     def test_ein_link_gilt_auch_ohne_speicher(self):
         """Im privaten Fenster brach das Öffnen ab, bevor der Filter galt. Da
         stand dann die leere Startseite, als wäre der Link kaputt."""

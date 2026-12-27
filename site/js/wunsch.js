@@ -207,7 +207,7 @@
       const kern = FF.auspacken(treffer[1]);
       if (!kern || !kern.f || typeof kern.f !== 'object' || Array.isArray(kern.f)) return null;
       return { name: String(kern.n || '').slice(0, 60) || t('lists.shared'),
-               filter: kern.f, gesehen: FF.heute() };
+               filter: kern.f, gesehen: FF.heute(), rueckstand: rueckstand() };
     } catch (_) {
       return null;                  // beschädigter Link, kein Grund zum Absturz
     }
@@ -219,6 +219,23 @@
   // weil auch die Karten ihre „neu"-Marken daraus lesen.
   const { NEU, tagNr } = FF;
 
+  //: Der jüngste Lauf, den die geladenen Daten kennen, als Tagesnummer. Sie
+  //: steht in beiden Registern hinten in jeder Zeile.
+  const STAND = [...NEU.feste, ...NEU.bands]
+    .reduce((bisher, zeile) => Math.max(bisher, zeile[zeile.length - 1]), 0);
+
+  /* „Gelesen" heißt: Was in den geladenen Daten steht, kenne ich. Der Tag des
+     Klicks sagt das allein nicht. Am Telefon zeigt der Service Worker oft
+     zuerst noch die Daten der Vorwoche, und am Montag kommt der Lauf erst am
+     Nachmittag. Wer dazwischen klickte, bekam den ganzen Lauf nie gemeldet, am
+     21. Dezember 2026 waren das 834 Festivals. Deshalb steht neben dem Tag, um
+     wie viele Tage die Daten ihm hinterherhinkten. */
+  const rueckstand = () => tagNr(FF.heute()) - STAND;
+
+  /** Bis zu welchem Lauf jemand Bescheid weiß. Was vor Weihnachten 2026
+      gemerkt wurde, kennt nur den Tag und zählt weiter ab ihm. */
+  const bekanntBis = (eintrag) => tagNr(eintrag.gesehen) - (Number(eintrag.rueckstand) || 0);
+
   /** Die Neuzugänge, auf die eine gemerkte Suche zutrifft.
 
       Die Bandregel ist hier eine andere als in der Liste, und das mit Absicht:
@@ -228,7 +245,7 @@
       es erfüllt ja die übrigen Bedingungen. */
   function treffer(eintrag) {
     const f = auspacken(eintrag.filter);
-    const seit = tagNr(eintrag.gesehen);
+    const seit = bekanntBis(eintrag);
     const nachBands = f.bands.an && f.bands.auswahl.size;
     const raus = new Map();
 
@@ -282,7 +299,8 @@
   function merken(name) {
     const listen = lesen().filter((l) => l.name !== name);
     if (listen.length >= HOECHSTENS) return false;
-    listen.unshift({ name, filter: einpacken(), gesehen: FF.heute() });
+    listen.unshift({ name, filter: einpacken(), gesehen: FF.heute(),
+                     rueckstand: rueckstand() });
     return schreiben(listen);
   }
 
@@ -303,6 +321,7 @@
     const eintrag = listen.find((l) => l.name === name);
     if (!eintrag) return false;
     eintrag.gesehen = FF.heute();
+    eintrag.rueckstand = rueckstand();
     return schreiben(listen);
   }
 
