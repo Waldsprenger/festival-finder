@@ -64,6 +64,17 @@ class TestGemerkteSuchen:
         assert len(tage) == 3 and all("rueckstand" in danach for danach in tage)
         assert "const seit = bekanntBis(eintrag);" in rumpf("wunsch.js", "function treffer(eintrag) {")
 
+    def test_eine_andere_schreibweise_ist_dieselbe_band(self):
+        """Aus „Idles" wurde „IDLES", und die gemerkte Suche zeigte alle 1.481
+        Festivals mit Lineup statt der mit dieser Band."""
+        assert "FF.fold(name)" in rumpf("wunsch.js", "function bandFinden(name) {")
+        assert "bandFinden(name)" in rumpf("wunsch.js", "function auspacken(roh) {")
+
+    def test_eine_verschwundene_band_wird_genannt(self):
+        treffer = rumpf("wunsch.js", "function treffer(eintrag) {")
+        assert "!f.bands.auswahl.size && f.bands.weg.length) return [];" in treffer
+        assert skript("wunsch.js").count("wegText(weg)") == 2, "beim Öffnen und beim Such-Link"
+
     def test_ein_link_gilt_auch_ohne_speicher(self):
         """Im privaten Fenster brach das Öffnen ab, bevor der Filter galt. Da
         stand dann die leere Startseite, als wäre der Link kaputt."""

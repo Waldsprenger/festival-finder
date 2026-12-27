@@ -1558,7 +1558,7 @@ Ortsverzeichnis und
 Postleitzahlen werden auf drei Nachkommastellen gekürzt — 110 Meter genügen für
 einen Wohnort, den ein Umkreisfilter in Kilometern auswertet.
 
-Dazu: dreizehn Sprachen ([js/i18n.js](site/js/i18n.js), 336 Schlüssel), Hilfetexte an
+Dazu: dreizehn Sprachen ([js/i18n.js](site/js/i18n.js), 337 Schlüssel), Hilfetexte an
 jedem Regler, Installation als App mit Offline-Betrieb und Rückmeldung per
 `mailto`. Besuche zählt die Seite nicht. Bis Weihnachten 2026 meldete sie jeden
 Aufruf an GoatCounter; seither fragt sie nur noch einen fremden Server,
@@ -1687,9 +1687,11 @@ Vier Entscheidungen, die dahinterstehen:
 
 * **Bands als Namen, nicht als Nummern.** `band_nr()` vergibt die Indizes bei
   jedem Bau neu, in der Reihenfolge des Auftretens — eine gemerkte 4711 meinte
-  morgen eine andere Band. Namen, die aus allen Quellen verschwinden, fallen
-  beim Auspacken weg, statt als `undefined` stehen zu bleiben und die Suche
-  stumm zu machen.
+  morgen eine andere Band. Auch die Schreibweise kann wechseln („Idles",
+  „IDLES"): Steht ein Name nicht mehr so da, gilt der gefaltete Vergleich.
+  Namen, die aus allen Quellen verschwinden, fallen beim Auspacken weg, statt
+  als `undefined` stehen zu bleiben und die Suche stumm zu machen; die Seite
+  nennt sie über den Treffern.
 * **Nur eine Prüfregel.** `FF.PRUEFUNG` bekommt den Filter als Argument, statt
   ihn sich aus `state` zu holen. Eine gemerkte Suche ist derselbe Filter, nur
   nicht der gerade eingestellte, und wird mit denselben Regeln geprüft — nicht
