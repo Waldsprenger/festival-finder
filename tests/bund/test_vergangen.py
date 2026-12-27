@@ -191,6 +191,16 @@ class TestVergangeneBehalten:
                fest("Anderes Fest", date(2026, 6, 13), hinweis="Ausverkauft")]
         assert [f.hinweis for f in behalten([], alt)[1]] == ["", "Ausverkauft"]
 
+    def test_eine_band_heisst_auch_im_alten_lineup_wie_heute(self):
+        """Fällt das alte Jahr aus den Funden, kippt die Mehrheit der
+        Schreibweisen. Die Seite führte dieselbe Band dann zweimal, einmal mit
+        den vergangenen und einmal mit den kommenden Festen. LP bleibt LP."""
+        alt = [fest("Kieler Woche", date(2026, 6, 20),
+                    bands={b: b for b in ("Deborah De Luca", "LP", "Nur Damals")})]
+        neu = [fest("Rockharz", date(2027, 7, 1),
+                    bands={b: b for b in ("Deborah de Luca", "Linkin Park")})]
+        assert behalten(neu, alt)[1][0].lineup == ["Deborah de Luca", "LP", "Nur Damals"]
+
     def test_eine_einzelne_quelle_verlegt_kein_vergangenes_fest(self):
         """Im Januar räumt eine Quelle ihr 2026 ab, und die verbliebene war
         überstimmt: Yard zog so von Portugal nach Schweden, und Release Athens

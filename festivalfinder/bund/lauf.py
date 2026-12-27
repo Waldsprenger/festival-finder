@@ -125,6 +125,10 @@ def vergangene_behalten(festivals: list[Festival], alt: list[Festival], heute: d
     (`_bewahren`): Im Januar führt oft nur noch eines von drei Verzeichnissen
     das alte Jahr, und das Lineup kannte ein anderes.
 
+    Eine Band heißt danach überall, wie sie heute heißt: Die Schreibweise
+    bestimmt die Mehrheit der Funde, und die ändert sich, wenn das alte Jahr
+    herausfällt. 491 Bands standen sonst im Januar doppelt in der Bandsuche.
+
     Mit den vergangenen Ausgaben zur Hand werden danach die kommenden ergänzt
     (`_aus_frueheren_lernen`). Ergänzt und ordnet `festivals`; gibt zurück, wie
     viele dazukamen.
@@ -132,6 +136,8 @@ def vergangene_behalten(festivals: list[Festival], alt: list[Festival], heute: d
     # Erst bereinigen, dann vergleichen: „AMF" steht im alten Bestand neben dem
     # „Amsterdam Music Festival" und ist nach dem neuen Zweitnamen dasselbe
     alt = [_bereinigt(a) for a in alt]
+    schluessel_von = Kuerzel({}).band_key       # ohne Kürzel: LP ist nicht Linkin Park
+    schreibweise = {schluessel_von(b): b for f in festivals for b in f.lineup}
     heute_unter = _im_neuen_bestand(festivals, alt, heute)
     paare = [(a, heute_unter(a)) for a in alt
              if a.von and grenze <= (a.bis or a.von) < heute
@@ -150,6 +156,8 @@ def vergangene_behalten(festivals: list[Festival], alt: list[Festival], heute: d
             einmal[schluessel] = a
     dazu = list(einmal.values())
     festivals.extend(dazu)
+    for f in festivals:
+        f.bands = {k: schreibweise.get(schluessel_von(b), b) for k, b in f.bands.items()}
     _aus_frueheren_lernen(festivals, heute)
     festivals.sort(key=_reihenfolge)
     kennungen_eindeutig(festivals)

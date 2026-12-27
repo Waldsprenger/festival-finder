@@ -1043,7 +1043,8 @@ gestanden, und eine echte Störung wäre dahinter nicht zu sehen gewesen.
   hätte im Januar die zuvor überstimmte Quelle 54 Feste nachträglich verlegt
   und 110 in eine andere Stadt gesetzt.
 * **Nach den Regeln von heute.** Neue Zweitnamen gelten auch für alte Einträge,
-  und was keine Band ist, fällt auch dort aus dem Lineup.
+  und was keine Band ist, fällt auch dort aus dem Lineup. Jede Band heißt dort
+  so wie in den heutigen Funden, sonst stünde sie zweimal in der Bandsuche.
 * **Nichts von ruhenden Quellen.** War an einem Eintrag eine Quelle beteiligt,
   die ruht oder entfernt ist, bleibt er nicht. Welche Angaben von ihr stammen,
   weiß der Bestand nicht mehr, und ruht eine Quelle, sollen ihre Daten gehen,
