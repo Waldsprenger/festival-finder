@@ -186,6 +186,16 @@ class TestStehenbleiben:
         assert any("flex: 1 1 11rem" in x for x in schmal)
 
 
+def test_der_satz_ueber_der_liste_nennt_nur_was_filtert():
+    """„Ja" beim Preis, aber keine Grenze: Es fiel nichts weg, und trotzdem
+    stand da „Gefiltert wird nach Zeitraum und Preis"."""
+    zeilen = JS["js/liste.js"].splitlines()
+    for schluessel, noetig in (("critRadius", ("e.bis !== null", "!e.ohneKoordinate")),
+                               ("critPrice", ("p.bis !== null", "!p.ohnePreis"))):
+        zeile = next(z for z in zeilen if f"filter.{schluessel}" in z)
+        assert all(n in zeile for n in noetig), zeile
+
+
 def test_der_haken_fuer_unbekannte_lineups_bleibt_gemerkt():
     """Beim Merken, beim Auspacken und beim Öffnen einer Suche. Ältere Suchen
     kennen ihn nicht: Für sie gilt „aus", wie damals."""

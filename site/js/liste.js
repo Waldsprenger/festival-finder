@@ -68,8 +68,11 @@
       weiß es niemand. */
   function statZeichnen(n, gesamt, dazu) {
     const kriterien = [t('filter.critDate')];
-    if (state.entfernung.an && state.home) kriterien.push(t('filter.critRadius'));
-    if (state.preis.an) kriterien.push(t('filter.critPrice'));
+    // „Ja" ohne Grenze lässt alles durch und wird nicht genannt, es sei denn,
+    // der Haken für Festivals ohne Angabe ist aus.
+    const e = state.entfernung, p = state.preis;
+    if (e.an && state.home && (e.bis !== null || !e.ohneKoordinate)) kriterien.push(t('filter.critRadius'));
+    if (p.an && (p.bis !== null || !p.ohnePreis)) kriterien.push(t('filter.critPrice'));
     if (FF.nachGroesse(state) || (state.groesse.an && !state.groesse.ohneAngabe)) {
       kriterien.push(t('filter.critSize'));
     }
