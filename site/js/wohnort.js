@@ -415,9 +415,12 @@
     DE: { Freiburg: 'Freiburg im Breisgau, Freiburg i. Br.', 'Mülheim': 'Mülheim an der Ruhr',
           Offenbach: 'Offenbach am Main',
           // Inseln nach ihrem größten Ort: „Sylt" landete in Bangladesch
-          Westerland: 'Sylt', 'Bergen auf Rügen': 'Rügen', 'Wyk auf Föhr': 'Föhr', 'Wittdün': 'Amrum' },
+          Westerland: 'Sylt', 'Bergen auf Rügen': 'Rügen', 'Wyk auf Föhr': 'Föhr', 'Wittdün': 'Amrum',
+          Munich: 'Schwabing' },
+    // Ohne diese beiden lag Holland in Michigan und das Wallis in Texas
+    NL: { Amsterdam: 'Holland' },
     ES: { Palma: 'Mallorca, Majorca, Maiorca, Majorque, Majorka' },
-    CH: { Sitten: 'Sion', Fribourg: 'Freiburg', 'Neuchâtel': 'Neuenburg', 'Delémont': 'Delsberg' },
+    CH: { Sitten: 'Sion, Wallis, Valais', Fribourg: 'Freiburg', 'Neuchâtel': 'Neuenburg', 'Delémont': 'Delsberg' },
     IT: { Venice: 'Venedig, Venezia, Venise, Venecia, Veneza, Venetië, Wenecja, Benátky, Venetsia, Venecija',
           Merano: 'Meran', Bressanone: 'Brixen' },
     LU: { Luxembourg: 'Luxemburg, Luxemburgo, Lussemburgo, Luksemburg, Lucemburk' },

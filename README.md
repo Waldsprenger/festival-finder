@@ -1145,7 +1145,9 @@ Eine Ausnahme gilt für festivalabroad, denn dort steht der Punkt der Spielstät
 Fehlt die Postleitzahl und liegt der bloße Ortsname weit daneben, gilt er auch
 allein. Das Gorge Amphitheatre steht bei George in Washington; das Verzeichnis
 kennt nur ein George in Iowa, und vier Festivals lagen 1.900 Kilometer daneben.
-Rund 160 Festivals rückten so an ihren Ort. Stimmt eine der beiden Zahlen genau
+Rund 160 Festivals liegen seither woanders. Von Hand durchgesehen hatte bei neun
+von zehn die Quellseite recht, beim zehnten war auch ihr Punkt falsch oder
+fraglich. Stimmt eine der beiden Zahlen genau
 und die andere gar nicht, ist sie vertippt, und es bleibt beim Ortsnamen.
 
 **Das Land ist Bedingung, nicht Wunsch.** Beim Geokodieren stand es einmal nur
@@ -1577,7 +1579,7 @@ Ortsverzeichnis und
 Postleitzahlen werden auf drei Nachkommastellen gekürzt — 110 Meter genügen für
 einen Wohnort, den ein Umkreisfilter in Kilometern auswertet.
 
-Dazu: dreizehn Sprachen ([js/i18n.js](site/js/i18n.js), 337 Schlüssel), Hilfetexte an
+Dazu: dreizehn Sprachen ([js/i18n.js](site/js/i18n.js), 338 Schlüssel), Hilfetexte an
 jedem Regler, Installation als App mit Offline-Betrieb und Rückmeldung per
 `mailto`. Besuche zählt die Seite nicht. Bis Weihnachten 2026 meldete sie jeden
 Aufruf an GoatCounter; seither fragt sie nur noch einen fremden Server,
@@ -1677,7 +1679,8 @@ als nicht angegeben. Früher brachte eine Größenstufe als Text statt als Liste
 die Seite beim Öffnen zum Absturz, und weil die Suche dann schon gemerkt war,
 bei jedem weiteren Besuch; ein Längengrad von 1e300 hielt die Karte in einer
 Endlosschleife fest. Fällt eine gemerkte Suche trotzdem aus, bleiben die
-übrigen stehen, und sie selbst lässt sich löschen.
+übrigen stehen, und sie selbst lässt sich löschen. Kommt ein Link abgeschnitten
+an, weil ein Programm lange Adressen kürzt, sagt die Seite es ganz oben.
 
 **Ohne Rückblickgrenze.** Die Seite wird über den Winter oft aufgerufen, weil
 dann die Lineups kommen, und im Frühling kaum. Wer nach vierzig Tagen
@@ -2190,7 +2193,7 @@ Montagslauf auch als Issue ([sperrliste.py](festivalfinder/sperrliste.py)).
 pip install -r requirements.txt && python -m pytest tests -q
 ```
 
-1.211 Tests in rund 15 Sekunden, ohne Netz und ohne Datenbestand. Sie halten
+2.165 Tests in rund einer halben Minute, ohne Netz und ohne Datenbestand. Sie halten
 fest, warum die Regeln so aussehen, wie sie aussehen — fast jeder Fall stand
 einmal falsch in den Daten:
 

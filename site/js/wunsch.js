@@ -569,6 +569,7 @@
       die leere Startseite da, als wäre der Link kaputt. */
   function geteiltesUebernehmen() {
     const geteilt = ausLink();
+    $('link-kaputt').hidden = !!geteilt || !linkKaputt();
     if (!geteilt) return;
     const { name } = geteilt;
     const schonDa = lesen().some((l) => l.name === name);
@@ -591,6 +592,17 @@
     FF.zeichnen();
     zeichnen();
     FF.hin($('s-ergebnis'));
+  }
+
+  /** Steht noch ein Link im Adressfeld, den niemand lesen konnte? Manche
+      Programme schneiden lange Adressen ab, und mit 100 Festivals hat eine
+      Merkliste fast 7.000 Zeichen. Ohne ein Wort dazu stünde nur die leere
+      Startseite da. Links der Merkliste nimmt merkliste.js vorher heraus. */
+  function linkKaputt() {
+    if (!/[#&][lm]=/.test(location.hash || '')) return false;
+    history.replaceState(null, '', location.pathname + location.search);
+    window.scrollTo({ top: 0, behavior: 'instant' });
+    return true;
   }
 
   Object.assign(FF, {

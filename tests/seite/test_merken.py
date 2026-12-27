@@ -84,6 +84,20 @@ class TestGemerkteSuchen:
         assert "if (gemerkt) history.replaceState(" in oeffnen, \
             "nicht gemerkt: Der Link muss im Adressfeld stehen bleiben"
 
+    def test_ein_abgeschnittener_link_wird_genannt(self):
+        """Manche Programme kürzen lange Adressen. Wer so einen Link öffnete,
+        sah ohne ein Wort die leere Startseite."""
+        uebernehmen = rumpf("wunsch.js", "function geteiltesUebernehmen() {")
+        assert "$('link-kaputt').hidden = !!geteilt || !linkKaputt();" in uebernehmen
+        assert "/[#&][lm]=/" in rumpf("wunsch.js", "function linkKaputt() {")
+        # Vor der ersten Frage: Die Trefferliste gibt es da noch nicht
+        assert 0 < SEITE.index('id="link-kaputt"') < SEITE.index('id="s-ort"')
+        # Die Merkliste liest ihren Link zuerst. Was sie nicht versteht, lässt
+        # sie im Adressfeld stehen.
+        merkliste = rumpf("merkliste.js", "function geteiltesUebernehmen() {")
+        assert (merkliste.index("if (!Array.isArray(geteilt)) return;")
+                < merkliste.index("history.replaceState("))
+
     def test_statt_des_merkens_gibt_es_den_link(self):
         """Die Seite riet zum Link und bot ihn dort nicht an."""
         unten = rumpf("wunsch.js", "function hinweiseZeichnen() {")

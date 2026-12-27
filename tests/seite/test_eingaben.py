@@ -73,7 +73,8 @@ class TestOrtssuche:
         bekam ohne Nachfrage ein Dorf in Bangladesch, 7.364 km entfernt."""
         tafel = re.search(r"const AUCH_GENANNT = \{(.*?)\n  \};", JS["wohnort.js"], re.S).group(1)
         for ort, insel in (("Westerland", "Sylt"), ("'Bergen auf Rügen'", "Rügen"),
-                           ("'Wyk auf Föhr'", "Föhr"), ("Palma", "Mallorca")):
+                           ("'Wyk auf Föhr'", "Föhr"), ("Palma", "Mallorca"),
+                           ("Amsterdam", "Holland"), ("Sitten", "Sion, Wallis")):
             assert f"{ort}: '{insel}" in tafel, insel
 
     def test_ein_verspaetetes_ergebnis_zaehlt_nicht(self):

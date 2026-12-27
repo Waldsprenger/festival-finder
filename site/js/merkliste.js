@@ -241,14 +241,13 @@
   function geteiltesUebernehmen() {
     const treffer = (location.hash || '').match(/[#&]m=([A-Za-z0-9_-]+)/);
     if (!treffer) return;
-    history.replaceState(null, '', location.pathname + location.search);
     let geteilt;
     try {
       geteilt = FF.auspacken(treffer[1]);
-    } catch (_) {
-      return;                       // beschädigter Link, kein Grund zum Absturz
-    }
+    } catch (_) { /* beschädigter Link, kein Grund zum Absturz */ }
+    // Dann bleibt er im Adressfeld, und wunsch.js sagt es
     if (!Array.isArray(geteilt)) return;
+    history.replaceState(null, '', location.pathname + location.search);
 
     let dazu = 0, voll = false;
     for (const x of geteilt) {
