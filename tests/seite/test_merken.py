@@ -37,6 +37,37 @@ class TestMerkliste:
         assert 0 < zeichnen.find("FF.merkliste.nachziehen();") < zeichnen.find("return;")
 
 
+class TestGemerkteSuchen:
+    def test_ein_link_gilt_auch_ohne_speicher(self):
+        """Im privaten Fenster brach das Öffnen ab, bevor der Filter galt. Da
+        stand dann die leere Startseite, als wäre der Link kaputt."""
+        oeffnen = rumpf("wunsch.js", "function geteiltesUebernehmen() {")
+        assert "anwenden(geteilt);" in oeffnen and "verfuegbar()" not in oeffnen
+        assert "linkMeldung = {" in oeffnen, "die Seite sagt nicht, was der Link getan hat"
+        assert "if (gemerkt) history.replaceState(" in oeffnen, \
+            "nicht gemerkt: Der Link muss im Adressfeld stehen bleiben"
+
+    def test_statt_des_merkens_gibt_es_den_link(self):
+        """Die Seite riet zum Link und bot ihn dort nicht an."""
+        unten = rumpf("wunsch.js", "function hinweiseZeichnen() {")
+        assert "linkTeil(" in unten and "filter: einpacken()" in unten
+
+    def test_der_wohnort_steht_vor_dem_kopieren_da(self):
+        """Im Link steht der Wohnort, bei einer Adresse samt Hausnummer."""
+        teilen = rumpf("wunsch.js", "function linkTeil(holen) {")
+        assert 0 < teilen.find("lists.linkHome") < teilen.find("writeText(")
+        ohne = rumpf("wunsch.js", "function alsLink(eintrag, ohneOrt = false) {")
+        assert "home: null" in ohne and "an: false, bis: null" in ohne
+
+    def test_eine_preisgrenze_behaelt_ihre_waehrung(self):
+        """Der nächste Wohnort machte aus „bis 1.500 kr" ein „bis 1.500 €"."""
+        assert "state.preis.gewaehlt = true" in rumpf("wunsch.js", "function anwenden(eintrag) {")
+
+    def test_die_meldung_folgt_der_sprache(self):
+        """„Gemerkt als …" blieb nach einem Sprachwechsel deutsch stehen."""
+        assert "textContent" not in rumpf("wunsch.js", "function speichern() {")
+
+
 def test_die_knoepfe_aus_dem_datenschutztext_gibt_es():
     """Der Text nennt drei Knöpfe beim Namen. Wer einen umbenennt, macht den
     Text falsch."""

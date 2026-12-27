@@ -318,6 +318,8 @@
   <section class="panel" id="s-ergebnis" hidden>
     <h2><span class="num">★</span> <span data-i18n="step3.title">Deine Festivals</span></h2>
 
+    <!-- Nach einem geöffneten Such-Link: welche Suche das ist und wo sie jetzt steht -->
+    <p class="hint ok" id="link-hinweis" role="status"></p>
     <p class="stat" id="filter-stat">—</p>
 
     <div class="sort-row">
@@ -351,7 +353,8 @@
         <button type="button" id="merk-speichern" data-i18n="lists.save"
                 data-i18n-title="lists.saveTitle">Diese Suche merken</button>
       </div>
-      <p class="hint" id="merk-hint"></p>
+      <p class="hint" id="merk-hint" role="status"></p>
+      <div id="merk-link"></div>
     </div>
   </section>
 

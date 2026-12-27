@@ -1215,13 +1215,36 @@ Anmeldung. Wer eine Suche auf ein zweites Gerät bringen will, nimmt den Link:
 Der Filter steht darin, base64-verpackt hinter `#l=`. Suchen und Links von
 vor dem Größenfilter gelten für jede Größe.
 
+Wie lange es dort bleibt, entscheidet der Browser. Safari auf iPhone und iPad
+löscht, was eine Seite gespeichert hat, nach sieben Tagen ohne Besuch, die
+gemerkten Suchen wie die Merkliste. Auf dem Home-Bildschirm gilt das nicht,
+dort hat die Seite aber einen eigenen, anfangs leeren Speicher. Beides steht in
+den Hilfetexten, samt Ausweg: den Link aufheben, bei der Merkliste auch die
+Kalenderdatei. Eine Erlaubnis für dauerhaften Speicher fragt die Seite bewusst
+nicht ab.
+
+Im Link steht der ganze Filter, auch der Wohnort, bei einer Adresse samt
+Hausnummer. Das sagt die Seite an jeder Suche mit Wohnort, bevor jemand klickt,
+und nach dem Kopieren noch einmal. „Ohne Wohnort kopieren" lässt ihn weg und
+mit ihm den Umkreis, der dann keinen Mittelpunkt mehr hätte.
+
+Wer einen solchen Link öffnet, landet bei den Treffern. Darüber steht, wie die
+Suche heißt, ob sie jetzt gemerkt ist oder eine eigene mit demselben Namen
+ersetzt hat und ab wo die Entfernungen gelten. Bis Weihnachten 2026 stellte der
+Link still alle sieben Schritte ein. Speichert der Browser nichts, etwa in
+einem privaten Fenster, oder sind schon 20 Suchen gemerkt, gilt die Suche
+trotzdem, und der Link bleibt im Adressfeld. Unter „Diese Suche merken" steht
+dann „Link kopieren" für das, was gerade eingestellt ist. Vorher riet die Seite
+zum Link, bot ihn dort aber nicht an.
+
 Beim Öffnen stellt eine gemerkte Suche auch die Felder der Schritte wieder ein
-(`FF.formularZeigen` in `site/js/start.js`): Eingaben, Haken, „Ja" oder
-„Nein", die Grenzen der Datumsfelder, die Hinweise darunter und die
-Bandtreffer samt ihren Zahlen für den neuen Zeitraum. Bis Dezember 2026
-übernahm sie nur den Zustand: Im Preisfeld stand die vorige Eingabe, „Ja" war
-nicht gedrückt, und wer „Ändern" wählte, sah einen leeren Schritt, obwohl er
-filterte.
+(`FF.formularZeigen` in `site/js/start.js`): Eingaben, Haken, „Ja" oder „Nein",
+die Grenzen der Datumsfelder, die Hinweise darunter und die Bandtreffer samt
+ihren Zahlen für den neuen Zeitraum. Bis Dezember 2026 übernahm sie nur den
+Zustand: Im Preisfeld stand die vorige Eingabe, „Ja" war nicht gedrückt, und
+wer „Ändern" wählte, sah einen leeren Schritt, obwohl er filterte. Eine
+Preisgrenze behält ihre Währung, auch wenn danach ein anderer Wohnort kommt.
+Sonst wurde aus „bis 1.500 kr" ein „bis 1.500 €".
 
 Ein geteilter Link kann von Hand gebaut sein. Was darin nicht die Form hat,
 die die Seite selbst schreibt — eine Liste, wo eine stehen soll, ein Tag, den
@@ -1239,7 +1262,8 @@ Jahr wiederkommt, die aus einem halben Jahr. Möglich ist das, weil nicht
 festgehalten wird, *was an welchem Tag passiert ist*, sondern *seit wann wir
 etwas kennen*: je Festival ein Datum, je Band im Lineup ein Datum. Dieselbe
 Auskunft, aber einmal je Sache statt einmal je Ereignis — und damit ohne
-Zeitfenster, das irgendwann abläuft und Änderungen still verschluckt.
+Zeitfenster, das irgendwann abläuft und Änderungen still verschluckt. Auf
+iPhone und iPad gilt das nur für die Seite auf dem Home-Bildschirm, siehe oben.
 
 Begrenzt wird trotzdem, nur an der richtigen Stelle: Ein Festival, das aus
 allen Quellen verschwunden ist, fällt nach 60 Tagen heraus. Die Aufzeichnung
@@ -1351,10 +1375,12 @@ und alle Stationen beider gelten als ein Festival. Rock am Ring und Rock im Park
 teilen alles außer dem Ort und schlagen einander vor. Im Lauf vom 21. Dezember 2026 bekamen 425
 der 1.135 kommenden Festivals mit Lineup mindestens einen Vorschlag.
 
-**Die App bekommt dasselbe.** „App installieren" ist der übliche
-PWA-Weg — dieselbe Seite, derselbe Anwendungsspeicher, derselbe Service
-Worker. Gemerkte Suchen, Merkliste und Neuigkeiten funktionieren dort genauso, auch
-offline: `data.js` liegt mitsamt `D.neu` im Vorrat des Service Workers.
+**Die App bekommt dasselbe.** „App installieren" ist der übliche PWA-Weg —
+dieselbe Seite, derselbe Service Worker. Gemerkte Suchen, Merkliste und
+Neuigkeiten funktionieren dort genauso, auch offline: `data.js` liegt mitsamt
+`D.neu` im Vorrat des Service Workers. Was im Browser schon gemerkt ist, steht
+unter Android und am Rechner auch in der App. Auf iPhone und iPad beginnt sie
+leer.
 
 **Was es (noch) nicht gibt: Push und E-Mail.** Beides ginge, kostet aber sehr
 Verschiedenes. Eine Push-Meldung darf inhaltsleer sein — der Service Worker
@@ -1649,7 +1675,7 @@ einmal falsch in den Daten:
 | `tests/ausgabe/test_verorten.py` | vier Ränge auf dem Weg zur Koordinate |
 | `tests/seite/test_sprachdatei.py` | Anführungszeichen, dreizehn Sprachen, Platzhalter, Schlüssel |
 | `tests/seite/test_aufbau.py` | Kette, Felder, Sortierung, Karte, Module, Faltung |
-| `tests/seite/test_merken.py` | Merkliste und gemerkte Suchen: ein zweiter Tab liest nur, Kilometer ab dem neuen Wohnort, die im Datenschutztext genannten Knöpfe |
+| `tests/seite/test_merken.py` | Merkliste und gemerkte Suchen: ein zweiter Tab liest nur, Kilometer ab dem neuen Wohnort, Such-Link ohne Browserspeicher, Wohnort im Link, die im Datenschutztext genannten Knöpfe |
 | `tests/seite/test_rechtstexte.py` | Datenschutz, Fußnote und Impressum gegen das, was die Seite wirklich tut: Daten und Quellen, fremde Server und was an sie geht, was auf dem Gerät bleibt, wer sie ausliefert |
 | `tests/test_sammeln.py` | der Ablauf des Laufs: alle Quellen zugleich, Parsefehler, Schweigen, Zwischenspeicher, letzter guter Stand, Takt |
 | `tests/test_pruefung.py` | Selbstprüfung, Einbruchsmeldung, Schranke vor dem Veröffentlichen |

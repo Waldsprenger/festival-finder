@@ -418,6 +418,9 @@ button.help.on { border-color: var(--amber); background: var(--amber); color: #1
   border-top: 1px dashed var(--line);
 }
 
+/* Geht das Merken nicht, stehen hier die Knöpfe für den Link */
+.merken .wunsch-knoepfe { margin: .6rem 0 0; }
+
 .wunschliste { list-style: none; margin: 0; padding: 0; }
 
 .wunschliste > li {
