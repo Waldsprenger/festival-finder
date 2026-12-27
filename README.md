@@ -1363,7 +1363,7 @@ Drei Regeln halten die Aufzeichnung ruhig:
   offenem, ist es dasselbe Festival. Bands erkennt er am Schlüssel, nicht an der
   Schreibweise. Mitte Februar 2027 läuft der Stand von festivalticker aus. Ohne
   diese Regel wären an dem Tag 472 Festivals und 824 Bands „neu" gewesen, mit ihr
-  ist es ein Festival.
+  im Probelauf keines und keine.
 
 **Die Merkliste.** Der Stern vor dem Namen einer Karte setzt ein einzelnes
 Festival auf eine Liste über den Schritten; ohne gemerktes Festival ist sie
