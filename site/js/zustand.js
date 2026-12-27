@@ -27,7 +27,8 @@
     entfernung: { an: false, bis: null, ohneKoordinate: false },
     preis: { an: false, bis: null, waehrung: 'EUR', gewaehlt: false, ohnePreis: true },
     groesse: { an: false, stufen: [], ohneAngabe: true },     // stufen: 'klein' …
-    bands: { an: false, auswahl: new Map() },   // bandIndex -> Gewicht (1 oder 2)
+    // auswahl: bandIndex -> Gewicht (1 oder 2)
+    bands: { an: false, auswahl: new Map(), ohneLineup: false },
     genre: { an: false, auswahl: new Set(), ohneGenre: false },
 
     karte: false,
@@ -38,9 +39,18 @@
      Grenzen in der eigenen Währung; verglichen wird in Euro, denn die Daten
      führen einen umgerechneten Eurobetrag. */
 
-  const KURSE = D.kurse || { EUR: 1 };
-  const ZEICHEN = { EUR: '€', CHF: 'CHF', GBP: '£', USD: '$', DKK: 'kr.',
-                    SEK: 'kr', NOK: 'kr', PLN: 'zł', CZK: 'Kč', HUF: 'Ft' };
+  // Euro je Einheit, je Währungskürzel. Ein „£" unter den Schlüsseln ist eine
+  // Schreibweise des Sammlers und keine Währung, die man wählen kann.
+  const KURSE = Object.fromEntries(Object.entries(D.kurse || { EUR: 1 })
+    .filter(([w]) => /^[A-Z]{3}$/.test(w)));
+
+  //: Zeichen, wo es ein geläufiges gibt; sonst steht das Kürzel da
+  const SCHOENE_ZEICHEN = {
+    EUR: '€', GBP: '£', USD: '$', DKK: 'kr.', SEK: 'kr', NOK: 'kr', ISK: 'kr',
+    PLN: 'zł', CZK: 'Kč', HUF: 'Ft', TRY: '₺', AUD: 'A$', CAD: 'C$', NZD: 'NZ$',
+    BRL: 'R$', JPY: '¥', KRW: '₩', INR: '₹', ILS: '₪' };
+  const ZEICHEN = Object.fromEntries(
+    Object.keys(KURSE).map((w) => [w, SCHOENE_ZEICHEN[w] || w]));
 
   const nachEuro = (betrag, waehrung) =>
     betrag * (KURSE[waehrung || state.preis.waehrung] || 1);
@@ -69,8 +79,12 @@
   }
 
   /** Filtert die Größe überhaupt? Ohne gewählte Stufe nicht — dann wirkt
-      höchstens der Haken für Festivals ohne Angabe. */
+      höchstens der Haken für Festivals ohne Angabe. Bei Preis, Bands und
+      Genre ebenso: „Ja" ohne Grenze oder Auswahl lässt alles durch. */
   const nachGroesse = (s) => !!(s.groesse && s.groesse.an && s.groesse.stufen.length);
+  const nachPreis = (s) => s.preis.an && s.preis.bis !== null;
+  const nachBands = (s) => s.bands.an && s.bands.auswahl.size > 0;
+  const nachGenre = (s) => s.genre.an && s.genre.auswahl.size > 0;
 
   /* ---------------- Entfernung ----------------
      Für den eingestellten Wohnort einmal je Festival gerechnet und gemerkt:
@@ -135,7 +149,10 @@
       if (!p.an) return true;
       const wert = row[SPALTE.EUR];
       if (wert === null) return p.ohnePreis;
-      return p.bis === null || wert <= nachEuro(p.bis, p.waehrung);
+      // Ein Cent Spielraum: In den Daten steht der Eurobetrag gerundet. 60 £
+      // sind dort 70,20 €, die Grenze „bis 60 £" ergibt 70,19999999999999 —
+      // ein Festival für genau 60 £ fiel heraus.
+      return p.bis === null || wert <= nachEuro(p.bis, p.waehrung) + 0.01;
     },
 
     // Wie beim Preis: Ohne Besucherzahl bleibt ein Festival, wenn man es
@@ -149,16 +166,18 @@
     },
 
     // Eine ausgewählte Band genügt: Wer fünf nennt, sucht jedes Festival, auf
-    // dem eine davon spielt — nicht das eine, auf dem alle fünf spielen.
+    // dem eine davon spielt — nicht das eine, auf dem alle fünf spielen. Ohne
+    // bekanntes Lineup weiß es niemand; das bleibt auf Wunsch stehen.
     bands(s, row, i) {
-      if (!s.bands.an || !s.bands.auswahl.size) return true;
+      if (!nachBands(s)) return true;
       const drin = i == null ? new Set(row[SPALTE.LINEUP] || []) : sets[i];
+      if (!drin.size) return !!s.bands.ohneLineup;
       for (const b of s.bands.auswahl.keys()) if (drin.has(b)) return true;
       return false;
     },
 
     genre(s, row) {
-      if (!s.genre.an || !s.genre.auswahl.size) return true;
+      if (!nachGenre(s)) return true;
       const eigene = row[SPALTE.GENRES] || [];
       if (!eigene.length) return s.genre.ohneGenre;
       return eigene.some((g) => s.genre.auswahl.has(g));
@@ -219,9 +238,14 @@
   const { bandFreq, genreFreq } = FF;
   let gezaehltFuer = null;
 
-  function zaehlen() {
+  /** Der eingestellte Zeitraum als ein Wert, zum Vergleichen */
+  const zeitraum = () => {
     const z = state.zeit;
-    const fuer = [z.von, z.bis, z.ohneTermin, z.abgesagte].join('|');
+    return [z.von, z.bis, z.ohneTermin, z.abgesagte].join('|');
+  };
+
+  function zaehlen() {
+    const fuer = zeitraum();
     if (fuer === gezaehltFuer) return false;
     gezaehltFuer = fuer;
     bandFreq.fill(0);
@@ -235,19 +259,27 @@
   }
 
   /** Ein Durchgang: wie viele im Blick sind und nach jedem Schritt übrig
-      bleiben, und welche Zeilen alle überstehen. */
+      bleiben, und welche Zeilen alle überstehen. Dazu, wie viele die
+      Bandfrage ohne bekanntes Lineup erreichen und wie viele davon mit dem
+      Haken „mitzeigen" dazukämen. */
   function auswerten() {
     const rest = new Array(KETTE.length).fill(0);
     const treffer = [];
-    let gesamt = 0;
+    const BANDS = KETTE.indexOf('bands');
+    let gesamt = 0, ohneLineup = 0, dazu = 0;
     for (let i = 0; i < F.length; i++) {
       if (!imBlick(F[i])) continue;
       gesamt++;
       let k = 0;
       while (k < PRUEFUNGEN.length && PRUEFUNGEN[k](state, F[i], i)) rest[k++]++;
+      if (k >= BANDS && !sets[i].size) {
+        ohneLineup++;
+        if (k === BANDS && PRUEFUNG.genre(state, F[i])) dazu++;
+      }
       if (k === PRUEFUNGEN.length) treffer.push(i);
     }
-    return { rest: Object.fromEntries(KETTE.map((n, k) => [n, rest[k]])), treffer, gesamt };
+    return { rest: Object.fromEntries(KETTE.map((n, k) => [n, rest[k]])),
+             treffer, gesamt, ohneLineup, dazu };
   }
 
   /* ---------------- Bewertung ----------------
@@ -259,7 +291,8 @@
     const eintrag = { i, row, pct: null, hits: [], gHits: [], dist: entfernungVon(row, state.home, i) };
     const anteile = [];
 
-    if (state.bands.an && state.bands.auswahl.size) {
+    // Ohne bekanntes Lineup, nur durch „mitzeigen" hier: kein Anteil
+    if (nachBands(state) && sets[i].size) {
       let gesamt = 0, gewicht = 0;
       for (const [b, w] of state.bands.auswahl) {
         gesamt += w;
@@ -268,12 +301,11 @@
       anteile.push((gewicht / gesamt) * 100);
     }
 
-    if (state.genre.an && state.genre.auswahl.size) {
+    if (nachGenre(state)) {
       for (const g of (row[SPALTE.GENRES] || [])) {
         if (state.genre.auswahl.has(g)) eintrag.gHits.push(g);
       }
-      // Ein Festival ohne Genreangabe, nur durch „mitzeigen" hier, bekommt
-      // keinen Anteil und steht damit hinten.
+      // Ohne Genreangabe ebenso
       if (eintrag.gHits.length) {
         anteile.push((eintrag.gHits.length / state.genre.auswahl.size) * 100);
       }
@@ -287,8 +319,7 @@
      Angeboten wird nur, was ordnen kann: ohne Band- oder Genreauswahl keine
      Übereinstimmung, ohne Wohnort keine Entfernung. */
 
-  const gewichtet = () => (state.bands.an && state.bands.auswahl.size) ||
-                          (state.genre.an && state.genre.auswahl.size);
+  const gewichtet = () => nachBands(state) || nachGenre(state);
 
   function sortierungen() {
     const liste = [];
@@ -316,17 +347,24 @@
   const pct = (e) => (e.pct === null ? -1 : e.pct);
   const seit = (e) => (e.seit ??= zuletzt(e.i));
 
-  const ohneGroesse = (e) => (e.row[SPALTE.BESUCHER] == null ? 1 : 0);
+  /** Vorn steht, was die Filter sicher erfüllt; was nur mitgezeigt wird, weil
+      eine Angabe fehlt, folgt in derselben Ordnung. Sonst sähe man vor lauter
+      „vielleicht" nicht, dass ein Filter wirkt: Jedes zweite Festival nennt
+      keinen Preis, und bei „bis 50 €" standen sie zwischen den passenden.
 
-  /** Nach Größe gefiltert, steht vorn, was die gewählte Größe sicher hat;
-      Festivals ohne Besucherzahl folgen in derselben Ordnung. Sonst sähe
-      man vor lauter „vielleicht" nicht, dass der Filter wirkt — mehr als
-      jedes dritte Festival nennt keine Zahl. */
+      Je mehr fehlt, desto weiter hinten. Ein unbekanntes Lineup wiegt am
+      schwersten: Wer eine Band sucht, will zuerst sehen, wo sie sicher spielt. */
   function vergleicher() {
     const ordnung = grundordnung();
-    return nachGroesse(state)
-      ? (a, b) => ohneGroesse(a) - ohneGroesse(b) || ordnung(a, b)
-      : ordnung;
+    const preis = nachPreis(state), groesse = nachGroesse(state);
+    const bands = nachBands(state), genre = nachGenre(state);
+    if (!(preis || groesse || bands || genre)) return ordnung;
+    const fehlt = (e) => (e.fehlt ??=
+      (bands && !sets[e.i].size ? 4 : 0)
+      + (preis && e.row[SPALTE.EUR] === null ? 1 : 0)
+      + (groesse && e.row[SPALTE.BESUCHER] == null ? 1 : 0)
+      + (genre && !(e.row[SPALTE.GENRES] || []).length ? 1 : 0));
+    return (a, b) => fehlt(a) - fehlt(b) || ordnung(a, b);
   }
 
   function grundordnung() {
@@ -349,9 +387,9 @@
   }
 
   Object.assign(FF, {
-    state, KETTE, PRUEFUNG, auswerten, bewerten, vorbei, zaehlen, neuheit,
+    state, KETTE, PRUEFUNG, auswerten, bewerten, vorbei, zaehlen, zeitraum, neuheit,
     sortierungen, sortierung, vergleicher, gewichtet,
     entfernungVon, luftlinie, nachEuro, waehrungFuerLand, WAEHRUNG_ZEICHEN: ZEICHEN, KURSE,
-    groessenstufe, nachGroesse, GROESSE, GROESSEN,
+    groessenstufe, nachGroesse, nachBands, GROESSE, GROESSEN,
   });
 })();

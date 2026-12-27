@@ -317,7 +317,8 @@
   function termin(row, jetzt) {
     const von = row[SPALTE.VON];
     const bis = row[SPALTE.BIS] && row[SPALTE.BIS] >= von ? row[SPALTE.BIS] : von;
-    const ort = [row[SPALTE.ORT], row[SPALTE.STADT], row[SPALTE.LAND]].filter(Boolean).join(', ');
+    const ort = [row[SPALTE.ORT], row[SPALTE.STADT], FF.landname(row[SPALTE.LAND])]
+      .filter(Boolean).join(', ');
     const web = /^https?:\/\/\S+$/.test(row[SPALTE.WEB] || '') ? row[SPALTE.WEB] : '';
     const zeilen = [
       'BEGIN:VEVENT',
@@ -462,14 +463,15 @@
 
     const angaben = [];
     if (row) {
-      angaben.push(FF.termin(row), [row[SPALTE.STADT], row[SPALTE.LAND]].filter(Boolean).join(', '));
+      angaben.push(FF.termin(row),
+                   [row[SPALTE.STADT], FF.landname(row[SPALTE.LAND])].filter(Boolean).join(', '));
       const km = FF.entfernungVon(row);
       if (km != null) angaben.push(`${zahl(km)} km`);
       if (FF.vorbei(row)) angaben.push(t('fav.past'));
     } else {
       // Was es nicht mehr gibt, zeigt, was beim Merken galt
       angaben.push(e.v ? FF.datum(e.v) + (e.b && e.b !== e.v ? ' – ' + FF.datum(e.b) : '') : '',
-                   [e.s, e.l].filter(Boolean).join(', '), t('fav.gone'));
+                   [e.s, FF.landname(e.l)].filter(Boolean).join(', '), t('fav.gone'));
     }
     text.append(element('div', 'hint', angaben.filter(Boolean).join(' · ')));
 

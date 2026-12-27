@@ -78,7 +78,7 @@
                waehrung: state.preis.waehrung, ohnePreis: state.preis.ohnePreis },
       groesse: { an: state.groesse.an, stufen: [...state.groesse.stufen],
                  ohneAngabe: state.groesse.ohneAngabe },
-      bands: { an: state.bands.an,
+      bands: { an: state.bands.an, ohneLineup: state.bands.ohneLineup,
                namen: [...state.bands.auswahl].map(([i, w]) => [BANDS[i], w]) },
       genre: { an: state.genre.an, ohneGenre: state.genre.ohneGenre,
                keys: [...state.genre.auswahl].map((i) => GENRES[i]) },
@@ -152,7 +152,8 @@
       // Die Stufen in der Reihenfolge der Seite, jede einmal.
       groesse: { an: !!g.an, stufen: FF.GROESSEN.filter((k) => stufen.includes(k)),
                  ohneAngabe: g.ohneAngabe !== false },
-      bands: { an: !!b.an, auswahl },
+      // Suchen von vor diesem Haken zeigen wie bisher nur Festivals mit Lineup
+      bands: { an: !!b.an, auswahl, ohneLineup: !!b.ohneLineup },
       genre: { an: !!ge.an, auswahl: genres, ohneGenre: !!ge.ohneGenre },
     };
   }
@@ -167,6 +168,7 @@
     Object.assign(state.groesse, f.groesse);
     state.bands.an = f.bands.an;
     state.bands.auswahl = f.bands.auswahl;
+    state.bands.ohneLineup = f.bands.ohneLineup;
     state.genre.an = f.genre.an;
     state.genre.auswahl = f.genre.auswahl;
     state.genre.ohneGenre = f.genre.ohneGenre;
@@ -302,7 +304,7 @@
     const name = document.createElement('b');
     name.textContent = row[SPALTE.NAME];
     const wo = [FF.termin(row),
-                [row[SPALTE.STADT], row[SPALTE.LAND]].filter(Boolean).join(', ')]
+                [row[SPALTE.STADT], FF.landname(row[SPALTE.LAND])].filter(Boolean).join(', ')]
       .filter(Boolean).join(' · ');
     const rest = document.createElement('span');
     rest.textContent = wo ? ' — ' + wo : '';

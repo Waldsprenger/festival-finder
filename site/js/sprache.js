@@ -44,36 +44,60 @@
   /** Zahlen, die in Hilfetexten vorkommen — aus den Daten statt aus dem Text.
 
       Eine Zahl im Hilfetext veraltet still: „rund 450 Festivals ohne Preis"
-      stand in zehn Sprachen da, während es längst dreimal so viele waren. */
+      stand in zehn Sprachen da, während es längst dreimal so viele waren.
+      Gezählt wird im gewählten Zeitraum: „6.177 ohne Preis" stimmte für den
+      ganzen Bestand, der Haken daneben betraf aber nur 2.265. */
   function hilfszahlen() {
-    // Nur was noch bevorsteht oder keinen Termin hat: Vergangenes steht nur in
-    // Suchen, deren Zeitraum zurückreicht.
-    const { SPALTE } = FF;
-    const F = FF.F.filter((r) => !FF.vorbei(r));
+    const { SPALTE, state } = FF;
+    const F = FF.F.filter((r) => FF.PRUEFUNG.zeit(state, r));
+    const wieViele = (liste, passt) => zahl(liste.filter(passt).length);
     return {
-      ohnePreis: zahl(F.reduce((n, r) => n + (r[SPALTE.EUR] === null ? 1 : 0), 0)),
-      ohneGenre: zahl(F.reduce((n, r) => n + ((r[SPALTE.GENRES] || []).length ? 0 : 1), 0)),
-      ohneGroesse: zahl(F.reduce((n, r) => n + (r[SPALTE.BESUCHER] == null ? 1 : 0), 0)),
+      gesamt: zahl(F.length),
+      ohnePreis: wieViele(F, (r) => r[SPALTE.EUR] === null),
+      ohneGenre: wieViele(F, (r) => !(r[SPALTE.GENRES] || []).length),
+      ohneGroesse: wieViele(F, (r) => r[SPALTE.BESUCHER] == null),
+      // Ohne Termin gibt es keinen Zeitraum — das zählt über alle
+      ohneTermin: wieViele(FF.F, (r) => !r[SPALTE.VON]
+                                        && (!r[SPALTE.ABGESAGT] || state.zeit.abgesagte)),
       // Die Grenzen der Größenstufen stehen einmal, in zustand.js
       klein: zahl(FF.GROESSE.klein),
       mittel: zahl(FF.GROESSE.mittel),
     };
   }
 
+  const setzen = (attribut, wie) => {
+    for (const el of document.querySelectorAll(`[${attribut}]`)) {
+      wie(el, el.getAttribute(attribut));
+    }
+  };
+
+  let zahlenFuer = null;        // der Zeitraum, für den die Zahlen dastehen
+
+  /** Trägt die Zahlen in die Hilfetexte ein, sobald der Zeitraum ein anderer
+      ist. Angefasst werden nur Texte, in denen eine Zahl steht. */
+  function zahlenEintragen() {
+    const zeitraum = FF.zeitraum();
+    if (zeitraum === zahlenFuer) return;
+    zahlenFuer = zeitraum;
+    const zahlen = hilfszahlen();
+    const mitZahl = (attribut, wie) => setzen(attribut, (el, k) => {
+      if (t(k).includes('{')) wie(el, t(k, zahlen));
+    });
+    mitZahl('data-i18n', (el, text) => { el.textContent = text; });
+    mitZahl('data-i18n-title', (el, text) => { el.title = text; });
+  }
+
   /** Trägt alle ausgezeichneten Texte im Dokument neu ein. */
   function anwenden() {
     document.documentElement.lang = sprache;
-    const zahlen = hilfszahlen();
-    const setzen = (attribut, wie) => {
-      for (const el of document.querySelectorAll(`[${attribut}]`)) {
-        wie(el, el.getAttribute(attribut));
-      }
-    };
-    setzen('data-i18n', (el, k) => { el.textContent = t(k, zahlen); });
+    setzen('data-i18n', (el, k) => { el.textContent = t(k); });
     setzen('data-i18n-html', (el, k) => { el.innerHTML = t(k); });
-    setzen('data-i18n-title', (el, k) => { el.title = t(k, zahlen); });
+    setzen('data-i18n-title', (el, k) => { el.title = t(k); });
     setzen('data-i18n-ph', (el, k) => { el.placeholder = t(k); });
     setzen('data-i18n-aria', (el, k) => { el.setAttribute('aria-label', t(k)); });
+    setzen('data-i18n-content', (el, k) => { el.content = t(k); });
+    zahlenFuer = null;
+    zahlenEintragen();
 
     const titel = t('html.title');
     if (titel) document.title = titel;
@@ -104,7 +128,7 @@
   }
 
   Object.assign(FF, {
-    t, zahl, anwenden, auswahlBauen,
+    t, zahl, anwenden, auswahlBauen, zahlenEintragen,
     sprache: () => sprache,
   });
 })();

@@ -177,7 +177,8 @@
     }
     text.append(name);
 
-    const angaben = [FF.termin(row), [row[SPALTE.STADT], row[SPALTE.LAND]].filter(Boolean).join(', ')];
+    const angaben = [FF.termin(row),
+                     [row[SPALTE.STADT], FF.landname(row[SPALTE.LAND])].filter(Boolean).join(', ')];
     const km = FF.entfernungVon(row, undefined, j);
     if (km != null && !Number.isNaN(km)) angaben.push(`${zahl(km)} km`);
     text.append(element('div', 'hint', angaben.filter(Boolean).join(' · ')));
