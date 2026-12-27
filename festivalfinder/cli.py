@@ -27,7 +27,7 @@ from datetime import date, datetime
 from pathlib import Path
 from urllib.parse import urlparse
 
-from . import ausgabe, pruefung, sammeln
+from . import ausgabe, pruefung, sammeln, sperrliste
 from .bund import lauf, webseiten
 from .kern.festival import Festival
 from .netz import Abrufer
@@ -114,6 +114,8 @@ def befehl_sammeln(args) -> int:
         print(f"  {behalten} vergangene Ausgaben aus dem letzten Bestand behalten")
     if (ersetzt := webseiten.waehlen(festivals, funde)):
         print(f"  {ersetzt} offizielle Adressen mit altem Jahr durch bessere ersetzt")
+    # Sonst brächte jeder Montagslauf zurück, was jemand herausgenommen hat
+    festivals = sperrliste.lesen().anwenden(festivals)
 
     for widerspruch in pruefung.stimmigkeit(festivals):
         print(f"  ! Widerspruch in den Daten: {widerspruch}", file=sys.stderr)
@@ -285,7 +287,8 @@ def _festivals_lesen():
     Was nur Quellen kannten, die ruhen oder entfernt sind, bleibt draußen, und
     Verweise auf sie fallen weg. Das greift, bis der nächste Lauf den Bestand
     ohne sie neu zusammenführt: Ein Push baut aus dem Bestand des letzten
-    Laufs, und der stammt womöglich von vor dem Abschalten.
+    Laufs, und der stammt womöglich von vor dem Abschalten. Ebenso wirkt so eine
+    Sperre (sperrliste.py) gleich nach dem Eintragen.
     """
     aktiv = {q.name for q in alle() if not q.ruht}
     festivals = []
@@ -296,7 +299,7 @@ def _festivals_lesen():
         f.quellen = {q: u for q, u in f.quellen.items() if q in aktiv}
         festivals.append(f)
     webseiten.waehlen(festivals)
-    return festivals
+    return sperrliste.lesen().anwenden(festivals)
 
 
 def _melden(warnung: str) -> None:
@@ -318,6 +321,8 @@ def befehl_bauen(args) -> int:
     if not (festivals := _festivals_lesen()):
         print("data/festivals.json ist leer - erst sammeln.", file=sys.stderr)
         return 1
+    for fehler in sperrliste.lesen().fehler:
+        _melden(fehler)
 
     ausgabe.dateien.tabellen(festivals)
     z = ausgabe.uebersicht.bauen(festivals)

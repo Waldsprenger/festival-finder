@@ -89,6 +89,7 @@ nichts voneinander.
 | **oben** | |
 | `festivalfinder/sammeln.py` | der Sammellauf über alle Quellen |
 | `festivalfinder/pruefung.py` | Stimmigkeit, Einbruch gegenüber dem letzten Lauf, Schranke vor dem Veröffentlichen |
+| `festivalfinder/sperrliste.py` | was laut `data/gesperrt.json` nicht mehr auf der Seite erscheinen soll |
 | `festivalfinder/cli.py` | ein Einstiegspunkt für alles |
 | `festivalfinder/__main__.py` | macht `python -m festivalfinder` möglich |
 
@@ -1660,6 +1661,60 @@ Mindestabstand, bevor es so weit kommt. Nicht gemeldet wird nur eine angehaltene
 Quelle, die schon im Lauf davor nichts mehr hatte, weil ihr Stand verfallen ist
 oder das Gedächtnis neu begann: Von ihr kommt auch nichts mehr.
 
+## Einen Link oder ein Festival herausnehmen
+
+Die Links und Festivals kommen von selbst aus den Verzeichnissen, einzeln
+geprüft hat sie niemand. Meldet jemand, dass hinter einem Link inzwischen ein
+falscher Ticketshop steckt, oder will ein Veranstalter seinen Eintrag gelöscht
+haben, genügt eine Zeile in [data/gesperrt.json](data/gesperrt.json). Dafür
+braucht es nur die Webseite von GitHub:
+
+1. [data/gesperrt.json](https://github.com/Waldsprenger/festival-finder/blob/main/data/gesperrt.json)
+   öffnen und rechts oben auf den Stift klicken.
+2. Zwischen die eckigen Klammern eine Zeile je Eintrag schreiben. Hinter jeder
+   Zeile steht ein Komma, nur hinter der letzten vor der Klammer nicht. Ausgefüllt
+   sieht die Datei zum Beispiel so aus:
+
+   ```json
+   {
+     "rechner": [
+       "falscher-ticketshop.de",
+       "eventbrite.de/e/123456"
+     ],
+     "festivals": [
+       {"name": "Beispielfest am See"},
+       {"name": "Lange Nacht der Beispiele", "ort": "Kiel", "jahr": "2027"}
+     ]
+   }
+   ```
+
+3. Oben rechts auf *Commit changes…* klicken und im Fenster noch einmal auf
+   *Commit changes*. Das baut die Seite neu, ohne zu sammeln.
+4. Wenn der neue Lauf unter *Actions* einen grünen Haken hat, auf der Seite
+   nachsehen.
+
+Unter `rechner` fallen alle Links dorthin weg, auch die zu
+„tickets.falscher-ticketshop.de"; das Festival selbst bleibt. Steht hinter dem
+Rechnernamen noch eine Seite, wie bei Eventbrite, trifft es nur sie. Am
+einfachsten ist es, den Link auf der Karte zu kopieren und ganz einzufügen.
+
+Unter `festivals` verschwindet der ganze Eintrag. Der Name steht da wie auf der
+Karte. `ort` und `jahr` dürfen fehlen, dann gilt die Sperre überall und für jedes
+Jahr: Bei Namen, die es öfter gibt, gehört der Ort also dazu. Taucht das Festival
+später unter einem anderen Namen wieder auf, kommt er als weitere Zeile dazu.
+
+Eine Sperre gilt auch nach jedem Montagslauf, bis jemand die Zeile wieder
+löscht. Danach kommt der Eintrag mit dem nächsten Montagslauf zurück, sofern ihn
+noch eine Quelle führt.
+
+**Die Datei ist öffentlich, auch jede frühere Fassung.** Wer sich gemeldet hat
+und warum, gehört nicht hinein.
+
+Ein Tippfehler hält den Lauf nicht auf. Fehlt nur ein Komma, gelten alle Zeilen
+trotzdem; ist eine Zeile unlesbar, gelten die übrigen. In beiden Fällen steht es
+als Fehler beim Lauf unter *Actions*, mit der Nummer der Zeile, und nach dem
+Montagslauf auch als Issue ([sperrliste.py](festivalfinder/sperrliste.py)).
+
 ## Tests
 
 ```bash
@@ -1696,6 +1751,7 @@ einmal falsch in den Daten:
 | `tests/seite/test_rechtstexte.py` | Datenschutz, Fußnote und Impressum gegen das, was die Seite wirklich tut: Daten und Quellen, fremde Server und was an sie geht, was auf dem Gerät bleibt, wer sie ausliefert |
 | `tests/test_sammeln.py` | der Ablauf des Laufs: alle Quellen zugleich, Parsefehler, Schweigen, Zwischenspeicher, letzter guter Stand, Takt |
 | `tests/test_pruefung.py` | Selbstprüfung, Einbruchsmeldung, Schranke vor dem Veröffentlichen |
+| `tests/test_sperrliste.py` | gesperrte Links und Festivals, und dass ein Tippfehler in der Liste keine Sperre aufhebt |
 | `tests/test_werkzeug.py` | Preisgeschichte und der Stand je Quelle |
 | `tests/test_heimlauf.py` | der wöchentliche Heimlauf: dass er zurzeit steht, Takt bis zum Samstag, Ruhe nach einer Absage, nur der Stand wird veröffentlicht, die Aufgabe |
 | `tests/test_gedaechtnis.py` | das Gedächtnis des Serverlaufs: der neuere Stand gewinnt, nichts landet außerhalb von `data/`, was von den drei entfernten Quellen stammen kann, geht, ein gescheitertes Packen lässt das letzte liegen, und ohne Gedächtnis endet der Lauf |
