@@ -1462,7 +1462,9 @@ Kommt sie an einem anderen Tag wieder nach vorn, lädt sie neu: Sonst galt am
 Sonntag noch als kommend, was am Freitag zu Ende ging, und die Daten vom
 letzten Lauf fehlten. Die Antworten gehen dabei im Verlaufseintrag des Tabs mit
 und werden gleich danach dort gelöscht. Wer gerade etwas eintippt oder eine
-Rückmeldung begonnen hat, wird nicht unterbrochen.
+Rückmeldung begonnen hat, wird nicht unterbrochen. Auch wessen Browser nichts
+speichert, behält die Seite, solange etwas auf der Merkliste steht: Die gibt es
+dann nur hier.
 
 **Auf der Karte.** Jeder Name im Lineup ist ein Schalter: Ein Klick nimmt die
 Band in die Suche auf, ein zweiter nimmt sie wieder heraus. Das steht sichtbar
