@@ -1341,7 +1341,7 @@ unter **Settings → Pages → Source** *GitHub Actions* wählen.
 | Wann | Was |
 |---|---|
 | montags 03:17 UTC | `alles --frisch --frist 240`: jede Seite neu abrufen, die sich geändert haben kann, danach verwaisten Cache löschen |
-| donnerstags und samstags 03:17 UTC | nur den Zwischenspeicher zurückholen, damit GitHub ihn nicht löscht |
+| donnerstags und samstags 03:17 UTC | nur den Zwischenspeicher zurückholen, damit GitHub ihn nicht löscht, und nachsehen, von wann das Gedächtnis darin ist |
 | bei jedem Push auf `main` | `alles --ohne-sammeln`: aus dem Bestand des letzten Laufs neu erzeugen und veröffentlichen |
 | von Hand unter *Actions* | wie montags; ohne Haken bei *Alles neu abrufen* nur Veraltetes |
 
@@ -1361,6 +1361,13 @@ abgeleitet wird: `data.js`, `geo.js`, `orte.js`, `plz.js`, die Einzelseite.
 Fehlt der Bestand, bricht der Lauf ab, und die Seite bleibt, wie sie ist: Ein
 Push fragt keine Quelle, auch nicht, wenn der Zwischenspeicher einmal nicht
 antwortet. Gesammelt wird montags oder von Hand.
+
+**Einer nach dem anderen.** Läuft schon ein Lauf, wartet der nächste: Ein Push
+während des Sammelns baut danach mit dem neuen Bestand. Warten kann bei GitHub
+aber nur einer, ein späterer verdrängt ihn. Kommen am Montagmorgen zwei Pushs kurz
+nacheinander, kann so der Montagslauf ausfallen, ohne dass einer seiner Schritte
+beginnt. Das bemerkt der kurze Lauf am Donnerstag: Ist das Gedächtnis älter als
+acht Tage, hat seitdem niemand gesammelt, und er meldet sich.
 
 Neu gefragt wird jede Seite, die sich geändert haben kann, weil die Quellen
 still korrigieren: Ein verschobener Termin käme sonst erst an, wenn die Seite
@@ -1409,7 +1416,9 @@ GitHub löscht, was im Zwischenspeicher sieben Tage lang niemand angefasst hat.
 Bei einem Lauf je Woche wäre das zu knapp; deshalb holt ihn donnerstags und
 samstags ein kurzer Lauf zurück, ohne eine einzige Anfrage bei den Quellen.
 Zweimal, weil auch ein Montag ausfallen kann: Von Donnerstag zu Donnerstag wären
-es genau sieben Tage. Ginge das Gedächtnis doch verloren, begännen Preis- und
+es genau sieben Tage. Kommt dabei nichts Lesbares zurück, schlägt er an. Bis
+Dezember 2026 blieb er auch dann grün, und erst der nächste Montagslauf wäre
+gescheitert. Ginge das Gedächtnis doch verloren, begännen Preis- und
 Bestandsverlauf von vorn, vergangene Ausgaben, die keine Quelle mehr führt,
 fehlten ganz, und für einen Lauf fehlte der Stand der Quellen, die gerade nicht
 antworten. Der von festivalticker käme gar nicht wieder, denn dort fragt kein Lauf
@@ -1472,11 +1481,17 @@ nicht hinausgeht, soll nichts aufzeichnen, was die Seite nie gezeigt hat.
 ### Wenn der Lauf Hilfe braucht
 
 Steht im Bericht eine Warnung, ist ein Schritt gescheitert, der Bestand
-zurückgehalten oder das Gedächtnis nicht zurückgekommen, öffnet der Lauf ein
-Issue mit dem Label `lauf` und weist es dem Besitzer des Projekts zu
-([werkzeug/meldung.py](festivalfinder/werkzeug/meldung.py)).
+zurückgehalten, das Gedächtnis nicht zurückgekommen oder die fertige Seite nicht
+veröffentlicht, öffnet der Lauf ein Issue mit dem Label `lauf` und weist es dem
+Besitzer des Projekts zu ([werkzeug/meldung.py](festivalfinder/werkzeug/meldung.py)).
 Das gilt für Läufe, die sammeln sollten; scheitert ein Push, etwa weil das
-Gedächtnis fehlt, steht es nur unter *Actions*.
+Gedächtnis fehlt, steht es nur unter *Actions*. Die kurzen Läufe donnerstags und
+samstags haben ein eigenes Issue mit dem Label `wachhalten`. Es geht auf, wenn der
+Zwischenspeicher leer ist oder seit mehr als acht Tagen kein Lauf gesammelt hat.
+
+Gemeldet wird in einem eigenen Auftrag, wenn alles andere fertig ist. Bis Dezember
+2026 kam die Meldung vor dem Veröffentlichen: Scheiterte das, stand es nirgends,
+und ein offenes Issue war da schon als erledigt geschlossen.
 
 Erst die Zuweisung macht den Besitzer zum Beteiligten: Das erste Issue, im
 Probelauf vom 14. Dezember 2026 noch im Vorgängerprojekt, gehörte niemandem und
@@ -1495,6 +1510,12 @@ bestehen, bleibt es offen und still; ändert sich die Lage, folgt ein Kommentar;
 ist alles behoben, schließt es der Lauf selbst. Was „dieselben Probleme" sind,
 steht unsichtbar am Ende jeder Meldung — die Art jedes Problems, nicht seine
 Zahlen: Ob wannafest 700 oder 690 statt 1.000 Funde liefert, ist dieselbe Lage.
+Eine Ausnahme gibt es: Hält die Schranke den Bestand zurück, erinnert der Lauf alle
+vier Wochen daran, denn so lange veraltet die Seite.
+
+Gelesen wird dafür nur, was der Lauf selbst ins Issue schrieb. Kommentieren darf dort
+jeder, und bis Dezember 2026 hätte ein fremder Kommentar mit der passenden Zeile die
+nächste Meldung verhindert.
 
 ### Am 24. Dezember 2026: das Projekt neu angelegt
 
@@ -1535,18 +1556,25 @@ der Bestand über die Jahre gewachsen, kam festivalticker je wieder? Dass ihr
 Commit nebenbei den Zeitplan am Leben hält, ist die Folge davon und kein
 Kunstgriff. Ein leerer Commit täte es technisch auch und wäre genau das: leer.
 
-Zwei Dinge, die dabei zu beachten sind:
+Drei Dinge, die dabei zu beachten sind:
 
+* **Die Zeile hält die Seite nicht auf.** Eingereicht wird sie erst, wenn die neue
+  Seite hochgeladen ist. Kam während des Laufs ein Commit dazu, weist GitHub sie ab;
+  dann setzt der Lauf sie auf den neuen Stand und versucht es noch einmal. Klappt
+  auch das nicht, steht es im Issue. Bis Dezember 2026 wäre in diesem Fall die ganze
+  Seite nicht hinausgegangen.
 * **Keine Schleife.** Der Workflow hört auch auf `push`. Ein Push mit dem
   `GITHUB_TOKEN` löst aber keinen Workflow aus — das verhindert GitHub, um
   genau diese Rekursion zu unterbinden. Wer das später auf einen persönlichen
   Token umstellt, baut sich eine.
 * **Der Lauf prüft sich selbst.** Ob ein Commit der Actions-Kennung wirklich
-  als „Aktivität" zählt, sagt GitHub nirgends verbindlich zu. Deshalb rechnet
-  jeder Lauf außer denen am Donnerstag und Samstag aus, wie lange der letzte
-  Schreibvorgang her ist, und meldet es in der Zusammenfassung; über 40 Tagen
-  wird daraus eine Warnung. GitHub kündigt die Abschaltung zwar auch per E-Mail
-  an, aber die liest man leicht weg.
+  als „Aktivität" zählt, sagt GitHub nirgends verbindlich zu. Deshalb zählt der
+  Lauf seine eigenen nicht mit: Er rechnet aus, wie lange der letzte Commit eines
+  Menschen her ist, und ab 40 Tagen steht im Issue, was zu tun ist — eine kleine
+  Änderung genügt. Bis Dezember 2026 zählte er die eigenen mit. Weil die Chronik
+  jeden Monat schreibt, wären 40 Tage nie zusammengekommen, und gestanden hätte es
+  nur in der Zusammenfassung des Laufs. GitHub kündigt die Abschaltung zwar auch
+  per E-Mail an, aber die liest man leicht weg.
 
 Was daran hängt, ist mehr als der Bestand einer Woche: Steht der Zeitplan,
 fasst niemand mehr den Zwischenspeicher an, und nach sieben Tagen verschwindet

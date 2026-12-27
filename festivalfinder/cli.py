@@ -16,7 +16,7 @@ Für den Lauf auf GitHub (nicht für zu Hause: das Packen räumt den Seitencache
 
     python -m festivalfinder gedaechtnis packen|auspacken DATEI
     python -m festivalfinder gedaechtnis pruefen
-    python -m festivalfinder meldung --status success --ordner meldung
+    python -m festivalfinder meldung lauf|wachhalten --status success --ordner meldung
 """
 
 import argparse
@@ -483,16 +483,26 @@ def _alte_seiten_tilgen() -> None:
 
 
 def befehl_meldung(args) -> int:
-    """Das Issue zum Lauf vorbereiten: Aktion, Titel, Text und Kommentar in
-    `--ordner`."""
+    """meldung lauf | meldung wachhalten: das Issue zum Lauf vorbereiten, also
+    Aktion, Titel, Text und Kommentar in `--ordner`."""
+    if (kurz := args.ziel == ["wachhalten"]):
+        liste = meldung.probleme_beim_wachhalten(args.status, args.stand)
+    elif args.ziel in ([], ["lauf"]):
+        liste = meldung.probleme(
+            lies_json(DATA / "lauf.json", {}) or {}, lies_json(SCHRITTE, {}) or {},
+            args.status, ausliefern=args.ausliefern, chronik=args.chronik,
+            datenstand=(lies_json(DATENSTAND, {}) or {}).get("stand", ""),
+            letzter_commit=args.letzter_commit)
+    else:
+        print("Aufruf: meldung lauf | meldung wachhalten", file=sys.stderr)
+        return 2
     ordner = Path(args.ordner)
     ordner.mkdir(parents=True, exist_ok=True)
-    vorher = Path(args.vorher).read_text(encoding="utf-8") if args.vorher else ""
-    liste = meldung.probleme(lies_json(DATA / "lauf.json", {}) or {},
-                             lies_json(SCHRITTE, {}) or {}, args.status)
+    vorher = (meldung.eigene_texte(Path(args.vorher).read_text(encoding="utf-8"))
+              if args.vorher else "")
     was = meldung.aktion(liste, vorher, args.offen)
     schreib_text(ordner / "aktion", was)
-    schreib_text(ordner / "titel", meldung.titel())
+    schreib_text(ordner / "titel", meldung.titel(kurz=kurz))
     schreib_text(ordner / "text.md", meldung.text(liste, args.lauf_url))
     schreib_text(ordner / "kommentar.md", meldung.kommentar(was, liste, args.lauf_url))
     print(was)
@@ -599,8 +609,15 @@ def main(argv=None) -> int:
                     help="Ausgaben an diese Datei anhängen statt auf die Konsole")
     # Nur für `meldung`, das der Lauf auf GitHub aufruft
     ap.add_argument("--status", default="success", help="Ausgang des Laufs")
+    ap.add_argument("--ausliefern", default="success", help="Ausgang des Veröffentlichens")
+    ap.add_argument("--chronik", default="success", help="Ausgang der Chronikzeile")
+    ap.add_argument("--letzter-commit", default="",
+                    help="wann zuletzt ein Mensch ins Projekt schrieb")
+    ap.add_argument("--stand", default="", help="für wachhalten: Stand des Gedächtnisses")
     ap.add_argument("--lauf-url", default="", help="Adresse des Protokolls")
-    ap.add_argument("--vorher", default="", help="Datei mit den bisherigen Meldungen")
+    ap.add_argument("--vorher", default="",
+                    help="Datei mit dem offenen Issue und seinen Kommentaren, wie "
+                         "GitHub sie liefert (JSON)")
     ap.add_argument("--offen", action="store_true", help="ein Issue ist schon offen")
     ap.add_argument("--ordner", default="meldung", help="wohin Aktion, Titel, Text und Kommentar")
     befehle = {"alles": befehl_alles, "sammeln": befehl_sammeln,
@@ -610,7 +627,8 @@ def main(argv=None) -> int:
                "gedaechtnis": befehl_gedaechtnis, "meldung": befehl_meldung}
     ap.add_argument("befehl", nargs="?", default="alles", choices=list(befehle))
     ap.add_argument("ziel", nargs="*",
-                    help="für gedaechtnis: packen|auspacken DATEI oder pruefen")
+                    help="für gedaechtnis: packen|auspacken DATEI oder pruefen; "
+                         "für meldung: lauf oder wachhalten")
     args = ap.parse_args(argv)
     if args.protokoll:
         heimlauf.protokoll_umleiten(Path(args.protokoll), drehen=args.woechentlich)
