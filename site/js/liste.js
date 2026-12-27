@@ -110,8 +110,12 @@
       const btn = element('button', 'ghost', t('res.showMore', { rest }));
       btn.type = 'button';
       btn.addEventListener('click', () => {
+        const erster = treffer[gezeigt];
         gezeigt = Math.min(HOECHSTENS, gezeigt + stapel());
         nachlegen();
+        // Der gedrückte Knopf ist weg. Die Tastatur macht bei der ersten neuen
+        // Karte weiter, sonst stünde sie wieder am Anfang der Seite.
+        $(erster.eintragId).querySelector('button.merk').focus({ preventScroll: true });
       });
       li.append(btn);
       schluss.push(li);

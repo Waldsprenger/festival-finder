@@ -170,6 +170,13 @@ class TestStehenbleiben:
         zurueck = liste.index("nachher.closest('.all').scrollTop = gerollt;")
         assert gemerkt < neu_gebaut < zurueck < liste.index("nachher.focus({ preventScroll: true });")
 
+    def test_nach_weitere_anzeigen_geht_es_bei_den_neuen_karten_weiter(self):
+        """Der Knopf verschwindet beim Klick. Wer mit der Tastatur blättert,
+        stand danach wieder am Anfang der Seite."""
+        klick = JS["js/liste.js"].split("t('res.showMore', { rest })")[1].split("li.append(btn);")[0]
+        assert klick.index("const erster = treffer[gezeigt];") < klick.index("nachlegen();")
+        assert "$(erster.eintragId).querySelector('button.merk').focus(" in klick
+
 
 def test_der_haken_fuer_unbekannte_lineups_bleibt_gemerkt():
     """Beim Merken, beim Auspacken und beim Öffnen einer Suche. Ältere Suchen
