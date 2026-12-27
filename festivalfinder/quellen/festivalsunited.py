@@ -12,7 +12,7 @@ from ..kern.geld import betrag
 from ..kern.orte import land_code
 from ..kern.text import clean, genres_vereinen, valid_band
 from ..netz import Abrufer, sitemap_adressen, soup
-from .basis import Quelle, erster_link, jahr_aus, ohne_jahr
+from .basis import UEBERSCHRIFT_MAX, Quelle, erster_link, jahr_aus, ohne_jahr
 
 FU = "https://www.festivalsunited.com"
 
@@ -119,7 +119,7 @@ class FestivalsUnited(Quelle):
     def lesen(self, netz: Abrufer, url: str, html: str) -> Fund | None:
         s = soup(html)
         h1 = s.find("h1")
-        if not (roh := clean(h1.get_text()) if h1 else ""):
+        if not (roh := clean(h1.get_text()[:UEBERSCHRIFT_MAX]) if h1 else ""):
             return None
         jahr, name = jahr_aus(roh), ohne_jahr(roh)
         # Was Leser kommentieren, ist keine Angabe zum Festival: „28.02.2026

@@ -101,11 +101,12 @@ def einlesen(netz: Abrufer, quelle: Quelle, urls: list[str],
 
     `beantwortet` sammelt die Seiten, die kamen und sich lesen ließen — auch
     die, auf denen nichts Brauchbares stand. Für sie gilt die Antwort von heute.
+    Eine halbe Seite zählt nicht als Antwort (`Quelle.ganz`).
     """
     funde: list[Fund] = []
     fertig = 0
     with cf.ThreadPoolExecutor(max_workers=4) as pool:
-        auftraege = {pool.submit(netz.fetch, u): u for u in urls}
+        auftraege = {pool.submit(netz.fetch, u, pruefen=quelle.ganz): u for u in urls}
         for auftrag in cf.as_completed(auftraege):
             url = auftraege[auftrag]
             fertig += 1
@@ -121,6 +122,7 @@ def einlesen(netz: Abrufer, quelle: Quelle, urls: list[str],
                 # wird trotzdem: Stille Ausfälle sind die gefährlichsten.
                 parsefehler[quelle.name] = parsefehler.get(quelle.name, 0) + 1
                 netz.melde(f"Parsefehler {url}: {exc}")
+                netz.nicht_vertrauen([url])
                 continue
             if beantwortet is not None:
                 beantwortet.add(url)
@@ -290,9 +292,15 @@ def _eine_quelle(netz: Abrufer, quelle: Quelle, seit: int, limit: int,
     def jung_genug(f: Fund) -> bool:
         return tage_her(f) <= schnappschuss.HOECHSTALTER_TAGE
 
+    #: Adressen, die die Übersicht heute nennt
+    genannt: set[str] = set()
+
     def erlaubt(f: Fund) -> bool:
-        """Gibt es die Seite noch (keine 404), und darf sie gelesen werden?"""
-        return f.url not in netz.verschwunden and not netz.verbietet(f.url)
+        """Gibt es die Seite noch, und darf sie gelesen werden? Nicht mehr gibt
+        es sie nach einer 404 und wenn sie auf eine andere Seite umleitet, die
+        die Quelle heute selbst nennt: Dann stünde ihr Festival doppelt da."""
+        return (f.url not in netz.verschwunden and netz.umgezogen.get(f.url) not in genannt
+                and not netz.verbietet(f.url))
 
     def traegt(f: Fund) -> bool:
         """Darf ein Datensatz einspringen, den die Quelle heute schuldig blieb?
@@ -337,6 +345,7 @@ def _eine_quelle(netz: Abrufer, quelle: Quelle, seit: int, limit: int,
               f"{faellig} Datensätze sind noch offen")
 
     beantwortet: set[str] = set()
+    urls: list[str] = []
     try:
         if type(quelle).sammeldatei is not Quelle.sammeldatei:
             # Quellen mit einer Liste oder Datei haben keine Adressen je
@@ -358,7 +367,7 @@ def _eine_quelle(netz: Abrufer, quelle: Quelle, seit: int, limit: int,
                 # bleibt. Ungefragt bliebe ein zurückgezogenes Festival bis zu
                 # acht Wochen stehen. Nennt sie gar nichts, ist sie selbst
                 # ausgefallen; dann springt der Stand ein.
-                genannt = set(urls)
+                genannt.update(urls)
                 ungenannt = sorted(f.url for f in vorrat.funde
                                    if f.url not in genannt and f.url not in im_takt
                                    and steht_bevor(f, heute) and traegt(f))
@@ -367,7 +376,9 @@ def _eine_quelle(netz: Abrufer, quelle: Quelle, seit: int, limit: int,
                     zeile(f"  {name}: {len(ungenannt)} bekannte Festivals nennt die "
                           f"Übersicht nicht mehr, sie werden einzeln gefragt")
                 urls = [u for u in urls if u not in im_takt] + ungenannt
-            gefunden = einlesen(netz, quelle, urls, ergebnis.parsefehler, beantwortet)
+            gefunden = [f for f in einlesen(netz, quelle, urls, ergebnis.parsefehler,
+                                            beantwortet)
+                        if netz.umgezogen.get(f.url) not in genannt]
             ergebnis.seiten[name] = len(beantwortet) + ergebnis.parsefehler.get(name, 0)
             ergebnis.ohne_fund[name] = len(beantwortet) - len(gefunden)
             if (falsch := einheitsseiten(gefunden, vorrat)):
@@ -384,6 +395,7 @@ def _eine_quelle(netz: Abrufer, quelle: Quelle, seit: int, limit: int,
         # springt ein, als hätte sie geschwiegen.
         ergebnis.parsefehler[name] = ergebnis.parsefehler.get(name, 0) + 1
         netz.melde(f"{name}: Lesen gescheitert: {type(exc).__name__}: {exc}")
+        netz.nicht_vertrauen(urls)
         gefunden = []
 
     # Ein Teillauf ergänzt nichts — er wäre sonst so groß wie ein voller. Nur
@@ -396,10 +408,11 @@ def _eine_quelle(netz: Abrufer, quelle: Quelle, seit: int, limit: int,
     # Gemessen wird an dem, wonach dieser Lauf überhaupt fragt
     erwartet = sum(1 for f in vorrat.funde if not vorbei(f, seit) and f.url not in im_takt)
     neu = {f.url for f in gefunden}
-    verstummt = sum(1 for f in vorrat.funde if f.url in beantwortet and f.url not in neu
-                    and steht_bevor(f, heute))
+    verstummt = [f.url for f in vorrat.funde if f.url in beantwortet and f.url not in neu
+                 and steht_bevor(f, heute)]
+    netz.nicht_vertrauen(verstummt)
     if (len(gefunden) >= VERLAESSLICH_AB * erwartet
-            and verstummt <= max(VERSTUMMT_AB, VERSTUMMT_BIS * erwartet)):
+            and len(verstummt) <= max(VERSTUMMT_AB, VERSTUMMT_BIS * erwartet)):
         neu |= beantwortet
     ruht_noch = [f for url, f in im_takt.items() if url not in neu]
     dazu = [f for f in vorrat.funde

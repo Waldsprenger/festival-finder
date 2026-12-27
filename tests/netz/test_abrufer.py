@@ -19,26 +19,40 @@ und jeder Test musste ihn von Hand leeren. Wer die Antworten einzeln vorgibt,
 schaltet die robots.txt ab (`robots=False`) — sonst nähme sie die erste weg.
 """
 
+import io
 import threading
 import time
-from datetime import date
+from datetime import UTC, date, datetime, timedelta
+from email.utils import format_datetime
 
 import pytest
 import requests
 
-from festivalfinder.netz import (ABSTAND, ABSTAND_JE_HAUS, GEDULD_429,
-                                 RUHIG_NACH, RUHIG_SCHRITT, SPERRE_AB,
-                                 UNERREICHBAR_AB, Abrufer)
-from festivalfinder.netz.abrufer import WARTEN_ANTWORT, WARTEN_VERBINDUNG
+from festivalfinder.netz import (ABSTAND, ABSTAND_JE_HAUS, GEDULD_429, PAUSE_MAX,
+                                 RUHIG_NACH, RUHIG_SCHRITT, SPERRE_AB, SPRUENGE_MAX,
+                                 UEBERLASTET_AB, UNERREICHBAR_AB, Abrufer, haus)
+from festivalfinder.netz.abrufer import (WARTEN_ANTWORT, WARTEN_VERBINDUNG, als_text,
+                                         gewuenschte_pause)
+from festivalfinder.quellen import alle
 from festivalfinder.quellen.festileaks import listenseite
+
+
+class Rumpf(io.BytesIO):
+    """Der Inhalt einer Antwort, wie urllib3 ihn stückweise herausgibt."""
+
+    def read1(self, menge=-1, decode_content=True):
+        return super().read1(menge)
 
 
 class Antwort:
     def __init__(self, status=200, text="<html>ok</html>", kopf=None):
         self.status_code = status
-        self.text = text
         self.headers = kopf or {}
-        self.apparent_encoding = "utf-8"
+        self.raw = Rumpf(text.encode("utf-8"))
+        self.zu = 0
+
+    def close(self):
+        self.zu += 1
 
     def raise_for_status(self):
         """Wie requests es tut — der Klassenname landet im Bericht."""
@@ -131,6 +145,51 @@ class TestZuVieleAnfragen:
         abrufer.fetch("https://jambase.test/a")
         assert len(abrufer.meldungen) == 1
         assert "bittet um Ruhe" in abrufer.meldungen[0]
+
+    def test_wer_beharrlich_bittet_bekommt_seine_ruhe(self, abrufer):
+        """Vorher klopfte der Lauf an jeder weiteren Seite fünfmal an, bei
+        2.000 Seiten zehntausendmal."""
+        je_seite = GEDULD_429 + 1
+        d = dienst(abrufer, *[Antwort(429)] * (je_seite * 20))
+        for i in range(20):
+            assert abrufer.fetch(f"https://jambase.test/{i}") is None
+        assert d.gefragt == UEBERLASTET_AB * je_seite
+        assert abrufer.ausgelassen == {"bittet um Ruhe": 20 - UEBERLASTET_AB}
+        assert sum("bittet weiter um Ruhe" in m for m in abrufer.meldungen) == 1
+
+    def test_eine_seite_dazwischen_setzt_die_zaehlung_zurueck(self, abrufer):
+        block = [Antwort(429)] * (GEDULD_429 + 1)
+        d = dienst(abrufer, *(block * (UEBERLASTET_AB - 1)), Antwort(200),
+                   *(block * (UEBERLASTET_AB - 1)), Antwort(200, "<p>da</p>"))
+        for i in range(2 * UEBERLASTET_AB - 1):
+            abrufer.fetch(f"https://jambase.test/{i}")
+        assert abrufer.fetch("https://jambase.test/zuletzt") == "<p>da</p>"
+        assert d.antworten == []
+
+    def test_eine_lange_pause_ist_ein_nein_fuer_heute(self, abrufer):
+        """„Retry-After: 3600": Nach zwei Minuten wiederzukommen, hieße die
+        Bitte zu übergehen. Andere Rechner trifft das nicht."""
+        d = dienst(abrufer, Antwort(429, kopf={"Retry-After": "3600"}))
+        assert abrufer.fetch("https://jambase.test/a") is None
+        assert abrufer.fetch("https://jambase.test/b") is None
+        assert d.gefragt == 1
+        assert abrufer.meldungen == ["jambase.test bittet um 60 Minuten Ruhe (429) - "
+                                     "keine weiteren Anfragen dorthin"]
+        assert abrufer.fetch("https://woanders.test/a")
+
+    def test_retry_after_gibt_es_auch_als_zeitpunkt(self, tmp_path, uhr):
+        bald = format_datetime(datetime.now(UTC) + timedelta(seconds=30), usegmt=True)
+        abrufer = Abrufer(robots=False, cache=tmp_path)
+        dienst(abrufer, Antwort(429, kopf={"Retry-After": bald}))
+        assert abrufer.fetch("https://jambase.test/a")
+        assert 25 < sum(uhr.gewartet) <= 31
+
+    @pytest.mark.parametrize("wert,sekunden", [
+        ("7", 7), ("", 0), ("bald", 0), ("-5", 0), ("nan", 0), ("inf", 0),
+        ("Mon, 01 Jan 2024 00:00:00 GMT", 0)])
+    def test_was_sich_nicht_lesen_laesst_verlangt_nichts(self, wert, sekunden):
+        assert gewuenschte_pause(Antwort(429, kopf={"Retry-After": wert})) == sekunden
+        assert PAUSE_MAX > 7
 
 
 FT = "https://www.festivalticker.de"
@@ -227,6 +286,16 @@ class TestAbstand:
                       listenseite(date(2026, 12, 1), 2),
                       "https://www.festivalfinder.eu/find-festival-organisations/p2"):
             assert abrufer.abstand(seite) >= 1.0
+
+    def test_schneller_gefragt_wird_nur_wer_eingetragen_ist(self, abrufer):
+        """Die Anfragen an die Betreiber versprechen „höchstens eine Seite pro
+        Sekunde". Bis Weihnachten 2026 galten für jede neue Quelle vier, bis
+        jemand daran dachte."""
+        assert abrufer.abstand("https://neue-quelle.test/festival/1") == ABSTAND >= 1.0
+        bekannt = {haus(q.startseite) for q in alle()}
+        assert set(ABSTAND_JE_HAUS) <= bekannt
+        schnell = {h for h, sekunden in ABSTAND_JE_HAUS.items() if sekunden < 1.0}
+        assert not schnell & {haus(q.startseite) for q in alle() if q.ruht or q.angehalten}
 
     def test_eine_bitte_um_ruhe_zaehlt_vom_festen_abstand_aus(self, abrufer):
         """jambase bat bei einer Sekunde um Ruhe. „Eine Sekunde Wartezeit"
@@ -388,6 +457,160 @@ class TestHalbeSeiten:
         d = dienst(abrufer, Antwort(200, self.HALB))
         assert abrufer.fetch("https://x.test/a") == self.HALB
         assert d.gefragt == 1
+
+
+class Umleitung(Antwort):
+    def __init__(self, ziel, status=301):
+        super().__init__(status, "", {"Location": ziel} if ziel else {})
+
+
+class Mitleser(Dienst):
+    """Merkt sich, welche Adressen gefragt wurden."""
+
+    def __init__(self, *antworten):
+        super().__init__(*antworten)
+        self.adressen: list[str] = []
+
+    def get(self, url, **k):
+        assert k["allow_redirects"] is False and k["stream"] is True
+        self.adressen.append(url)
+        return super().get(url, **k)
+
+
+class TestWeiterleitung:
+    """Einer Weiterleitung folgte `requests` von selbst: ohne Abstand, ohne
+    robots.txt, zu jedem Rechner der Welt — und was dort stand, lag danach als
+    Seite der Quelle im Speicher."""
+
+    A = "https://www.x.test/festival/a"
+
+    def holen(self, abrufer, *antworten, url=A):
+        d = Mitleser(*antworten)
+        abrufer.session = lambda: d
+        return abrufer.fetch(url), d
+
+    def test_im_selben_auftritt_folgt_er_ihr(self, abrufer):
+        seite, d = self.holen(abrufer, Umleitung("/festival/b"), Antwort(200, "<p>b</p>"))
+        assert seite == "<p>b</p>"
+        assert d.adressen == [self.A, "https://www.x.test/festival/b"]
+        assert abrufer.umgezogen == {self.A: "https://www.x.test/festival/b"}
+        assert abrufer.fetch(self.A) == "<p>b</p>" and len(d.adressen) == 2
+
+    @pytest.mark.parametrize("ziel", ["https://x.test/b", "http://www.x.test/b",
+                                      "https://cdn.x.test/b", "//www.x.test/b#oben"])
+    def test_was_zum_selben_auftritt_gehoert(self, abrufer, ziel):
+        assert self.holen(abrufer, Umleitung(ziel), Antwort(200, "<p>b</p>"))[0] == "<p>b</p>"
+
+    @pytest.mark.parametrize("ziel", ["https://astropolis.test/", "https://boesex.test/b",
+                                      "http://169.254.169.254/latest/meta-data/",
+                                      "http://localhost:8080/", "ftp://www.x.test/b", ""])
+    def test_woandershin_folgt_er_nicht(self, abrufer, ziel):
+        seite, d = self.holen(abrufer, Umleitung(ziel), Antwort(200, "<p>fremd</p>"))
+        assert seite is None and d.adressen == [self.A]
+        assert len(abrufer.fehlgeschlagen) == 1 and not abrufer.verschwunden
+        assert abrufer._lies(abrufer._datei(self.A)) is None
+
+    def test_jeder_schritt_haelt_den_abstand(self, tmp_path, uhr):
+        self.holen(Abrufer(robots=False, cache=tmp_path),
+                   Umleitung("/b"), Umleitung("/c"), Antwort())
+        assert uhr.gewartet == [ABSTAND, ABSTAND]
+
+    def test_im_kreis_geht_er_nicht(self, abrufer):
+        seite, d = self.holen(abrufer, *[Umleitung("/b")] * 20)
+        assert seite is None and d.gefragt == SPRUENGE_MAX + 1
+        assert abrufer.fehlgeschlagen == [f"{self.A} (zu viele Weiterleitungen)"]
+
+    def test_fuer_immer_auf_die_startseite_heisst_es_gibt_sie_nicht_mehr(self, abrufer):
+        assert self.holen(abrufer, Umleitung("https://www.x.test/"))[0] is None
+        assert abrufer.verschwunden == {self.A} and abrufer.fehlgeschlagen == []
+
+    def test_voruebergehend_dorthin_heisst_gerade_stimmt_etwas_nicht(self, abrufer):
+        """Sonst kostete eine Wartungspause die Quelle ihren ganzen Stand."""
+        assert self.holen(abrufer, Umleitung("/", 302))[0] is None
+        assert not abrufer.verschwunden
+        assert abrufer.fehlgeschlagen == [f"{self.A} (leitet auf die Startseite um)"]
+
+    def test_auch_am_ziel_gilt_die_robots_txt(self, mit_robots):
+        abrufer, haus_ = mit_robots(Antwort(200, "User-agent: *\nDisallow: /intern/"))
+        haus_.antworten = [Umleitung("/intern/b")]
+        assert abrufer.fetch(self.A) is None
+        assert haus_.seiten == [self.A] and abrufer.verboten == {"www.x.test": 1}
+
+    def test_die_robots_txt_selbst_darf_umziehen(self, mit_robots):
+        """RFC 9309 verlangt, ihr zu folgen, auch zu einem anderen Rechner —
+        aber nicht in ein fremdes Hausnetz."""
+        abrufer, haus_ = mit_robots(Umleitung("https://zentrale.test/robots.txt"))
+        assert abrufer.fetch(self.A) == "<html>ok</html>" or haus_.robots_gefragt > 1
+        abrufer, haus_ = mit_robots(Umleitung("http://10.0.0.1/robots.txt"))
+        assert abrufer.fetch(self.A + "2") is None and haus_.robots_gefragt == 1
+
+
+class Tropf(Rumpf):
+    """Ein Server, der alle zehn Sekunden ein Byte schickt."""
+
+    def __init__(self, uhr):
+        super().__init__(b"x" * 10_000)
+        self.uhr = uhr
+
+    def read1(self, menge=-1, decode_content=True):
+        self.uhr.jetzt += 10
+        return super().read1(1)
+
+
+class TestGrenzen:
+    """Die Wartezeit von `requests` gilt je Stück. Ein Byte alle zehn Sekunden
+    hielt den Lauf auf, bis GitHub ihn nach sechs Stunden abbrach."""
+
+    def troepfelnd(self, uhr):
+        antwort = Antwort()
+        antwort.raw = Tropf(uhr)
+        return antwort
+
+    def test_wer_troepfelt_wird_abgebrochen(self, tmp_path, uhr):
+        abrufer = Abrufer(robots=False, cache=tmp_path)
+        d = dienst(abrufer, *[self.troepfelnd(uhr) for _ in range(9)])
+        beginn = uhr.jetzt
+        assert abrufer.fetch("https://x.test/0") is None
+        assert uhr.jetzt - beginn < 140 and d.gefragt == 1
+        assert abrufer.fehlgeschlagen == ["https://x.test/0 (zu langsam)"]
+        for i in range(1, 9):
+            abrufer.fetch(f"https://x.test/{i}")
+        assert d.gefragt == UNERREICHBAR_AB
+
+    def test_nach_der_frist_wird_auch_nicht_weitergelesen(self, tmp_path, uhr):
+        abrufer = Abrufer(robots=False, cache=tmp_path, frist_min=1)
+        dienst(abrufer, self.troepfelnd(uhr))
+        assert abrufer.fetch("https://x.test/a") is None
+        assert abrufer.ausgelassen == {"Frist abgelaufen": 1} and not abrufer.fehlgeschlagen
+
+    def test_eine_riesige_seite_kommt_nicht_in_den_speicher(self, abrufer, monkeypatch):
+        monkeypatch.setattr("festivalfinder.netz.abrufer.GROESSE_MAX", 100_000)
+        d = dienst(abrufer, Antwort(200, "x" * 100_001), Antwort(200, "x" * 100_000))
+        assert abrufer.fetch("https://x.test/a") is None
+        assert abrufer.fehlgeschlagen == ["https://x.test/a (zu groß)"] and d.gefragt == 1
+        assert abrufer.fetch("https://x.test/b") == "x" * 100_000
+
+    def test_jede_antwort_wird_geschlossen(self, abrufer):
+        """Sonst bliebe bei jeder 404 eine Verbindung offen liegen."""
+        antworten = [Antwort(404), Antwort(429), Umleitung("/b"), Antwort(500), Antwort()]
+        dienst(abrufer, *antworten)
+        abrufer.fetch("https://x.test/a")
+        abrufer.fetch("https://x.test/b")
+        assert [a.zu for a in antworten] == [1] * 5
+
+
+class TestSchrift:
+    def test_utf8_ist_die_regel(self):
+        assert als_text("Fête de la Musique – Zürich".encode()) == "Fête de la Musique – Zürich"
+        assert als_text(b"\xef\xbb\xbf<html>") == "<html>"
+
+    def test_ein_abgeschnittener_umlaut_macht_keine_andere_schrift(self):
+        roh = "Zürich, Köln, Fürth, Lübeck, Görlitz, Süd und weiter".encode()
+        assert als_text(roh + "ü".encode()[:1]).startswith("Zürich, Köln, Fürth")
+
+    def test_sonst_wird_geraten(self):
+        text = "Größte Bühne für Künstler aus Österreich und der Schweiz, schöne Grüße " * 5
+        assert "Bühne für Künstler" in als_text(text.encode("cp1252"))
 
 
 class TestRuhigerWerden:

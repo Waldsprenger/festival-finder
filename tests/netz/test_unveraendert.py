@@ -15,6 +15,7 @@ festapp, festivalabroad und jambase antworteten auf eine bedingte Anfrage
 mit 304.
 """
 
+import gzip
 import os
 import time
 
@@ -324,6 +325,56 @@ class TestAufraeumen:
         erst.fetch(URL)
         assert erst.vergessen([URL, "https://nie.test/gespeichert"]) == 1
         assert not erst._datei(URL).exists() and not erst._zettel(URL).exists()
+
+    def test_auch_ihre_listen_gehen(self, lauf):
+        """festileaks besteht nur aus Listenseiten, und deren Adressen stehen
+        in keinem Festival. Woher eine Seite kommt, steht in der Datei."""
+        liste, andere = "https://liste.test/agenda?seite=2", "https://bleibt.test/a"
+        abrufer, _ = lauf(Antwort(200, "<p>liste</p>", {"ETag": '"a"'}), Antwort(200, "<p>a</p>"))
+        abrufer.fetch(liste)
+        abrufer.fetch(andere)
+        assert abrufer.haus_vergessen({"liste.test"}) == 1
+        assert not abrufer._datei(liste).exists() and not abrufer._zettel(liste).exists()
+        assert abrufer._lies(abrufer._datei(andere)) == "<p>a</p>"
+        assert abrufer.haus_vergessen(set()) == 0
+
+    def test_eine_alte_seite_ohne_herkunft_bleibt(self, lauf):
+        abrufer, _ = lauf()
+        abrufer._datei(URL).write_bytes(gzip.compress(b"<p>alt</p>"))
+        assert abrufer.haus_vergessen({"x.test", ""}) == 0
+        assert abrufer._lies(abrufer._datei(URL)) == "<p>alt</p>"
+
+    def test_was_es_nicht_mehr_gibt_bleibt_auch_nicht_im_speicher(self, lauf):
+        erst, _ = lauf(Antwort(200, "<p>v1</p>", {"ETag": '"a"'}))
+        erst.fetch(URL)
+        zweit, _ = lauf(Antwort(404))
+        assert zweit.fetch(URL) is None
+        assert not zweit._datei(URL).exists() and not zweit._zettel(URL).exists()
+
+    def test_eine_seite_die_nichts_hergab_kommt_wirklich_neu(self, lauf):
+        """Eine Wartungsseite mit „200 OK" bliebe sonst bis zu sechs Wochen im
+        Speicher: Die Sitemap führt das Festival ja als unverändert."""
+        erst, _ = lauf(Antwort(200, "<p>Wartung</p>"), stand="2026-04-17")
+        erst.fetch(URL)
+        erst.nicht_vertrauen([URL, "https://nie.test/gespeichert"])
+        zweit, dienst = lauf(Antwort(200, "<p>Festival</p>"), stand="2026-04-17")
+        assert zweit.fetch(URL) == "<p>Festival</p>" and dienst.gefragt == 1
+
+    def test_eine_kaputte_datei_zaehlt_als_keine(self, lauf):
+        abrufer, _ = lauf(Antwort(200, "<p>neu</p>"))
+        roh = bytearray(gzip.compress(b"<p>alt</p>" * 500))
+        roh[20:60] = b"\xff" * 40
+        abrufer._datei(URL).write_bytes(bytes(roh))
+        assert abrufer.fetch(URL) == "<p>neu</p>"
+
+    def test_wohin_eine_seite_zog_weiss_auch_der_naechste_lauf(self, lauf):
+        """Er bekommt sie womöglich ohne Anfrage aus dem Speicher."""
+        erst, _ = lauf(Antwort(301, "", {"Location": "/festival/b"}),
+                       Antwort(200, "<p>b</p>"), stand="2026-04-17")
+        erst.fetch(URL)
+        zweit, dienst = lauf(stand="2026-04-17")
+        assert zweit.fetch(URL) == "<p>b</p>" and dienst.gefragt == 0
+        assert zweit.umgezogen == erst.umgezogen == {URL: "https://x.test/festival/b"}
 
     def test_ein_kaputter_vermerk_zaehlt_als_keiner(self, lauf):
         erst, _ = lauf(Antwort(200, "<p>v1</p>"), stand="2026-04-17")

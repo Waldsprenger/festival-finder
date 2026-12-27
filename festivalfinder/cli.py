@@ -31,7 +31,7 @@ from urllib.parse import urlparse
 from . import ausgabe, pruefung, sammeln
 from .bund import lauf
 from .kern.festival import Festival
-from .netz import Abrufer
+from .netz import AUFHEBEN_TAGE, Abrufer, haus
 from .pfade import BASE, CACHE, DATA, lies_json, schreib_json, schreib_text
 from .quellen import alle
 from .werkzeug import (chronik, gazetteer, gedaechtnis, geokodieren, heimlauf, meldung,
@@ -88,6 +88,13 @@ def adressen_abgeschalteter(bestand: list[dict], aktiv: set[str]) -> list[str]:
             if quelle not in aktiv and url]
 
 
+def abgeschaltete_haeuser(adressen: list[str]) -> set[str]:
+    """Die Rechner, von denen keine laufende Quelle mehr liest: die der ruhenden
+    Quellen und die hinter den Adressen entfernter."""
+    return ({haus(q.startseite) for q in alle() if q.ruht} | {haus(u) for u in adressen}
+            ) - {haus(q.startseite) for q in alle() if not q.ruht} - {""}
+
+
 def _netz(args) -> Abrufer:
     return Abrufer(max_age_h=args.max_age, frisch=args.frisch, offline=args.offline,
                    frist_min=getattr(args, "frist", 0) or 0)
@@ -131,9 +138,13 @@ def befehl_sammeln(args) -> int:
     bisher = lies_json(DATA / "festivals.json", []) or []
     aktiv = {q.name for q in alle() if not q.ruht}
     # Seiten von Quellen, die ruhen oder entfernt sind, bleiben nicht im
-    # Zwischenspeicher, bis seine Frist sie erreicht: Ihre Daten sollen gehen.
-    if not args.limit and (weg := netz.vergessen(adressen_abgeschalteter(bisher, aktiv))):
-        print(f"  {weg} gespeicherte Seiten abgeschalteter Quellen gelöscht")
+    # Zwischenspeicher, bis seine Frist sie erreicht: Ihre Daten sollen gehen,
+    # auch ihre Übersichten, deren Adressen in keinem Festival stehen.
+    if not args.limit:
+        adressen = adressen_abgeschalteter(bisher, aktiv)
+        weg = netz.vergessen(adressen) + netz.haus_vergessen(abgeschaltete_haeuser(adressen))
+        if weg:
+            print(f"  {weg} gespeicherte Seiten abgeschalteter Quellen gelöscht")
     if (behalten := lauf.vergangene_behalten(
             festivals, [Festival.aus_json(d) for d in bisher], heute, grenze, aktiv)):
         print(f"  {behalten} vergangene Ausgaben aus dem letzten Bestand behalten")
@@ -258,9 +269,12 @@ def befehl_sammeln(args) -> int:
         print(f"Unverändert, nicht neu geladen: {sum(netz.bestaetigt.values())} Seiten "
               f"laut Sitemap oder Liste, {sum(netz.unveraendert.values())} laut Server (304)")
     if args.frisch and not args.limit and not args.offline:
-        # Alles Verlinkte wurde soeben geschrieben; was seit einer Woche
-        # niemand angefasst hat, ist verwaist.
-        weg, mb = netz.aufraeumen(t0 - 7 * 24 * 3600)
+        # Alles Verlinkte wurde soeben geschrieben; was lange niemand
+        # angefasst hat, ist verwaist. Die Seiten einer Quelle, die nur alle
+        # vier Wochen dran ist, müssen bis dahin liegen bleiben — sonst käme
+        # jede von ihnen neu, auch wenn sich nichts geändert hat.
+        tage = AUFHEBEN_TAGE + max((q.takt_tage for q in alle() if not q.ruht), default=0)
+        weg, mb = netz.aufraeumen(t0 - tage * 24 * 3600)
         print(f"Cache aufgeräumt: {weg} verwaiste Seiten gelöscht ({mb:.1f} MB)")
     print(f"Dauer: {time.time() - t0:.0f}s -> {DATA}")
     return 0

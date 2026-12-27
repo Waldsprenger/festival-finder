@@ -1,12 +1,37 @@
 """Was maschinenlesbar in einer Seite steckt: Datenblatt und Sitemap."""
 
+import time
+
 import pytest
 
-from festivalfinder.netz import json_ld_events
+from festivalfinder.netz import json_ld_events, sitemap_staende
 
 
 def blatt(inhalt: str) -> str:
     return f'<html><script type="application/ld+json">{inhalt}</script></html>'
+
+
+class TestKaputterText:
+    """Die Zeit wächst mit der Länge des Textes, nicht mit ihrem Quadrat. Neben
+    einem Suchmuster arbeitet kein anderer Faden: 32.000 Leerzeichen hinter
+    einem offenen `<lastmod>` hielten alle Quellen an, bis GitHub abbrach."""
+
+    @pytest.mark.parametrize("lesen,text", [
+        (sitemap_staende, "<url><loc>https://x.test/a</loc><lastmod>" + " " * 200_000),
+        (sitemap_staende, "<url>" * 60_000),
+        (sitemap_staende, "<url><loc>https://x.test/a</loc><lastmod>" * 5_000),
+        (json_ld_events, "<script application/ld" * 20_000),
+        (json_ld_events, '<script type="application/ld+json">' * 10_000),
+        (json_ld_events, blatt("[" * 200_000))],
+        ids=["lastmod", "url", "loc", "script", "blatt", "klammern"])
+    def test_er_haelt_den_lauf_nicht_auf(self, lesen, text):
+        beginn = time.perf_counter()
+        lesen(text)
+        assert time.perf_counter() - beginn < 1.0
+
+    def test_leerzeichen_um_das_datum_stoeren_nicht(self):
+        assert sitemap_staende("<url>\n<loc>https://x.test/a</loc>\n<lastmod>\n "
+                               "2026-12-01 </lastmod></url>") == {"https://x.test/a": "2026-12-01"}
 
 
 class TestDatenblatt:

@@ -12,6 +12,11 @@ from ..kern.text import clean, feld, valid_band
 from ..netz import Abrufer
 
 
+#: Länger ist keine Überschrift. Was danach kommt, ist eine kaputte Seite, und
+#: die Suchmuster rechneten daran bis in den nächsten Tag.
+UEBERSCHRIFT_MAX = 300
+
+
 class Quelle:
     """Ein Verzeichnis: wo seine Seiten stehen und wie man sie liest."""
 
@@ -40,6 +45,12 @@ class Quelle:
     def adressen(self, netz: Abrufer, seit: int) -> list[str]:
         """Die Detailseiten ab Jahrgang `seit`."""
         return []
+
+    def ganz(self, html: str) -> bool:
+        """Ist diese Detailseite ganz angekommen? Wenn nicht, wird sie noch
+        zweimal gefragt und nicht gespeichert. Jede der 22.000 Seiten, die im
+        Dezember 2026 im Speicher lagen, endet mit `</html>`."""
+        return "</html" in html[-2000:].lower()
 
     def lesen(self, netz: Abrufer, url: str, html: str) -> Fund | None:
         """Eine Detailseite auswerten; None, wenn nichts Brauchbares dasteht."""

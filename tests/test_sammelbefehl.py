@@ -7,6 +7,8 @@ Vergleich mit dem letzten Lauf darf das nicht für eine Störung halten.
 """
 
 import json
+import os
+import time
 from datetime import date, datetime, timedelta
 
 import pytest
@@ -14,6 +16,7 @@ import pytest
 from festivalfinder import cli, pruefung, sammeln
 from festivalfinder.ausgabe import dateien
 from festivalfinder.kern.fund import fund
+from festivalfinder.netz import Abrufer
 from festivalfinder.quellen import Quelle
 from festivalfinder.werkzeug import chronik, neuheiten, preisverlauf, schnappschuss
 
@@ -88,6 +91,7 @@ def projekt(tmp_path, monkeypatch):
                 monkeypatch.setattr(modul, "date", Heute)
             monkeypatch.setattr(schnappschuss, "datetime", Jetzt)
             netz = AllesDa(weg)
+            netz.cache = tmp_path / "cache"
             monkeypatch.setattr(cli, "_netz", lambda args: netz)
             monkeypatch.setattr(cli, "alle", lambda: quellen)
             monkeypatch.setattr(sammeln, "alle", lambda: quellen)
@@ -177,6 +181,43 @@ class TestZurueckgehalten:
                                         "Festivals gesamt: 20 statt 40"]
         assert projekt.json("quellen_stand.json") == massstab
         assert len(projekt.bestand()) == 40
+
+
+class TestGespeicherteSeiten:
+    """Was im Zwischenspeicher bleibt und was geht."""
+
+    def seiten(self, projekt, *adressen, alter=0):
+        speicher = projekt.ordner / "cache"
+        speicher.mkdir(exist_ok=True)
+        netz = Abrufer(cache=speicher, robots=False)
+        for url in adressen:
+            netz._schreib(url, "<html></html>")
+            zeit = datetime(2026, 12, 28).timestamp() - alter * 86400
+            os.utime(netz._datei(url), (zeit, zeit))
+        return lambda: {u for u in adressen if netz._datei(u).exists()}
+
+    def test_von_einer_abgeschalteten_quelle_bleibt_nichts(self, projekt):
+        """Auch nicht ihre Listen und Sitemaps; deren Adressen kennt kein
+        Festival. Vorher blieben sie bis zu zwei Wochen liegen."""
+        laeuft, ruht = Erfunden("wannafest", termine("a", 3, date(2027, 5, 1))), Erfunden("weg", {})
+        laeuft.startseite, ruht.startseite = "https://wannafest.test/", "https://weg.test/"
+        ruht.ruht = "auf Wunsch des Betreibers"
+        da = self.seiten(projekt, "https://weg.test/sitemap.xml",
+                         "https://weg.test/festival/1", "https://wannafest.test/sitemap.xml")
+        projekt.lauf(DEZEMBER, [laeuft, ruht])
+        assert da() == {"https://wannafest.test/sitemap.xml"}
+
+    def test_seiten_seltener_quellen_warten_auf_ihren_takt(self, projekt):
+        """festivism ist alle vier Wochen dran. Nach einer Woche waren seine
+        5.700 Seiten fort, und jede musste ganz neu kommen."""
+        monatlich = Erfunden("festivism", termine("a", 3, date(2027, 5, 1)))
+        monatlich.takt_tage = 25
+        url = "https://festivism.test/festival/a"
+        frist = time.time() - datetime(2026, 12, 28).timestamp()
+        for alter, bleibt in ((35, {url}), (45, set())):
+            da = self.seiten(projekt, url, alter=alter - frist / 86400)
+            projekt.lauf(DEZEMBER, [monatlich], "--frisch")
+            assert da() == bleibt, alter
 
 
 class TestBericht:

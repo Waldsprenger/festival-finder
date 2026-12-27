@@ -3,6 +3,12 @@
 Drei Wege, die sich die Quellen teilen: der Elementbaum, die Sitemap
 und das Datenblatt nach schema.org. Reine Funktionen ohne Netz — was hier
 hineingeht, ist bereits abgerufen.
+
+Der Text stammt von fremden Rechnern und kann kaputt sein. Gesucht wird deshalb
+so, dass die Zeit mit der Länge wächst und nicht mit ihrem Quadrat: Ein offenes
+`<lastmod>` mit 32.000 Leerzeichen dahinter hielt sonst alle Quellen an, bis
+GitHub den Lauf abbrach — Python lässt neben einem Suchmuster keinen anderen
+Faden arbeiten.
 """
 
 import json
@@ -28,12 +34,25 @@ def sitemap_staende(xml: str | None) -> dict[str, str]:
     da wie in `sitemap_adressen`.
     """
     staende: dict[str, str] = {}
-    for eintrag in re.findall(r"<(?:url|sitemap)\b[^>]*>(.*?)</(?:url|sitemap)>",
-                              xml or "", re.S):
+    for eintrag in re.split(r"</(?:url|sitemap)>", xml or ""):
         if (loc := re.search(r"<loc>([^<]+)</loc>", eintrag)):
-            lastmod = re.search(r"<lastmod>\s*([^<]*?)\s*</lastmod>", eintrag)
-            staende[loc.group(1)] = lastmod.group(1) if lastmod else ""
+            lastmod = re.search(r"<lastmod>([^<]{0,80})</lastmod>", eintrag)
+            staende[loc.group(1)] = lastmod.group(1).strip() if lastmod else ""
     return staende
+
+
+def _datenblaetter(html: str) -> list[str]:
+    """Der Inhalt jedes `<script type="application/ld+json">`."""
+    blaetter = []
+    anfang = html.find("<script")
+    while anfang >= 0 and (auf := html.find(">", anfang)) >= 0:
+        if "application/ld+json" in html[anfang:auf]:
+            if (zu := html.find("</script>", auf)) < 0:
+                break
+            blaetter.append(html[auf + 1:zu])
+            auf = zu
+        anfang = html.find("<script", auf)
+    return blaetter
 
 
 #: Was in einem Datenblatt als Veranstaltung gilt
@@ -50,11 +69,10 @@ def json_ld_events(html: str) -> list[dict]:
     ein Datenblatt nicht unlesbar.
     """
     treffer: list[dict] = []
-    for m in re.finditer(r"<script[^>]*application/ld\+json[^>]*>(.*?)</script>",
-                         html, re.S):
+    for blatt in _datenblaetter(html):
         try:
-            daten = json.loads(m.group(1).strip(), strict=False)
-        except ValueError:
+            daten = json.loads(blatt.strip(), strict=False)
+        except (ValueError, RecursionError):
             continue
         stapel = daten if isinstance(daten, list) else [daten]
         while stapel:

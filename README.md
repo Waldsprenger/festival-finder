@@ -196,10 +196,11 @@ Bericht und Chronik unter `ruhend`. Ihre Daten gehen mit, auch die alten:
 Vergangene Ausgaben, an denen sie beteiligt war, behält der Bestand nicht, ihr
 letzter Stand reist nicht im Gedächtnis des Laufs mit, und schon der nächste
 Bau der Seite lässt weg, was nur sie kannte — auch wenn er, wie nach einem
-Push, aus einem Bestand von vor dem Abschalten baut. Die gespeicherten Seiten
-ihrer Festivals löscht der nächste Lauf sofort, nicht erst nach der Woche, die
-das Aufräumen sonst wartet. In Fußnote und Impressum steht sie nicht: Dort
-stehen nur Seiten, von denen Daten kommen.
+Push, aus einem Bestand von vor dem Abschalten baut. Ihre gespeicherten Seiten
+löscht der nächste Lauf sofort, auch Listen und Sitemaps: Im Kopf jeder Datei
+steht, von welchem Rechner sie kommt. (Bei Dateien von vor dem 28. Dezember 2026
+fehlt das; sie gehen mit dem Aufräumen, spätestens nach sechs Wochen.) In Fußnote
+und Impressum steht sie nicht: Dort stehen nur Seiten, von denen Daten kommen.
 
 Eine ruhende Quelle kann sich einmal im Monat prüfen lassen: Der erste Lauf
 eines Monats, der also die Chronikzeile anlegt, fragt bei ihr nach
@@ -475,10 +476,12 @@ Vorwarnung kam nie — festivalticker sperrt gleich. Auf eine Bitte um Ruhe zu
 warten, wie es bei jambase hilft, konnte hier also nichts ausrichten.
 
 Seither hält der Abrufer zu jedem Rechner einen **Mindestabstand** ein,
-gezählt von Beginn zu Beginn und gleich, wie viele Fäden gerade fragen:
-höchstens vier Anfragen je Sekunde im Allgemeinen, bei festivalplaner, festileaks
-und festivalfinder.eu eine je Sekunde, bei festivalticker eine alle drei Sekunden
-(`ABSTAND_JE_HAUS` in `netz/abrufer.py`). Die Abfragen der
+gezählt von Beginn zu Beginn und gleich, wie viele Fäden gerade fragen: im
+Allgemeinen höchstens eine Anfrage je Sekunde, bei festivalticker eine alle drei
+Sekunden. Sechs große Verzeichnisse antworten seit Monaten auf vier je Sekunde,
+ohne um Ruhe zu bitten, und stehen dafür einzeln in `ABSTAND_JE_HAUS`
+(`netz/abrufer.py`); mit einer Sekunde Abstand passten ihre 17.000 Seiten nicht
+in die Frist des Laufs. Die Abfragen der
 Weiterleitungen zu den Festivalseiten zählen mit, denn sie stehen ebenfalls
 bei festivalticker. Ein voller Durchgang dort dauerte damit gut 100 Minuten
 statt einiger Minuten — das war der Preis dafür, nicht wieder gesperrt zu
@@ -499,7 +502,7 @@ Allein von festivalticker kamen zu dem Zeitpunkt 15 der 5.594 kommenden
 Festivals — die übrigen stehen auch in anderen Quellen.
 
 Vom Aufräumen des Caches ist die Datei nicht betroffen: Das löscht nur Dateien
-unter `cache/`, nur beim `--frisch`-Lauf und nur, was seit einer Woche
+unter `cache/`, nur beim `--frisch`-Lauf und nur, was seit gut fünf Wochen
 niemand angefasst hat. Die Stände liegen unter `data/schnappschuss/`, nicht im
 Cache.
 
@@ -558,7 +561,9 @@ liegen. Seitdem gilt:
   [quellen/basis.py](festivalfinder/quellen/basis.py)). Die Aufgabe in Windows
   startet weiter täglich, zieht den Code nach und hört dort auf.
 * **Zu sehen bleibt der letzte Stand**, der vom 20. Dezember 2026, höchstens
-  acht Wochen lang wie bei jeder Quelle.
+  acht Wochen lang wie bei jeder Quelle. Festivals, die dann schon vorbei sind,
+  bleiben länger: wie alle vergangenen Ausgaben 500 Tage, denn angehalten ist
+  nicht abgeschaltet.
 * **Im Projekt liegt kein Stand und keine Seite mehr davon**, auch nicht in
   älteren Commits (siehe „Am 24. Dezember 2026: das Projekt neu angelegt").
   Der Stand reist im Gedächtnis des Serverlaufs. Geblieben sind einzelne
@@ -597,6 +602,27 @@ Ursachen, drei Antworten im Abrufer:
   auf GitHub): Danach wird nichts mehr abgerufen, und was fehlt, ergänzt der
   letzte gute Stand jeder Quelle.
 
+Die Abnahmeprüfung zu Weihnachten fand vier weitere Lücken:
+
+* **Eine Bitte um Ruhe, die nichts ändert.** Blieb es bei 429, klopfte der Lauf
+  an jeder weiteren Seite noch fünfmal an, bei 2.000 Seiten zehntausendmal.
+  Jetzt ist nach fünf Seiten in Folge Schluss für heute, und ebenso, wenn ein
+  Rechner mehr als zwei Minuten Pause verlangt. Nennt er statt einer Dauer einen
+  Zeitpunkt, versteht der Lauf auch das.
+* **Weiterleitungen gingen überallhin**, ohne Abstand und an der robots.txt
+  vorbei, und was am Ziel stand, galt als Seite der Quelle. Jetzt folgt der
+  Lauf ihnen selbst, Schritt für Schritt, mit denselben Regeln und nur innerhalb
+  desselben Auftritts. Führt eine Adresse für immer auf die Startseite, gibt es
+  das Festival dort nicht mehr; führt sie zu einer anderen Seite, die die Quelle
+  selbst nennt, steht es nicht doppelt da.
+* **Eine tröpfelnde Antwort hielt den Lauf fest.** Die Wartezeit gilt je Stück;
+  ein Byte alle paar Sekunden reichte, bis GitHub den Lauf nach sechs Stunden
+  abbrach. Jetzt muss eine Seite nach zwei Minuten da sein und darf nicht größer
+  sein als 20 MB.
+* **Eine Wartungsseite blieb wochenlang im Speicher.** Kommt sie mit „200 OK"
+  und führt die Sitemap das Festival weiter als unverändert, wurde sie nicht
+  neu geholt. Seiten, die nichts hergaben, gelten nun nie als unverändert.
+
 Und eine halbe Seite galt als ganze. Am 1. Dezember 2026 nannten die
 Jahresseiten von festival-alarm im Lauf 798 statt rund 1.400 Festivals, am
 Morgen des 14. Dezember die für 2027 kein einziges. Beide Male stand kein
@@ -604,9 +630,10 @@ Fehler im Bericht, nur der Einbruch der Funde. Vom eigenen Rechner aus kam
 dieselbe Seite am selben Abend ganz, mit 467 Festivals. festival-alarm läuft
 auf eZ Publish, einem PHP-System; bricht es mitten in einer Seite ab, kann die
 Antwort trotzdem „200 OK" lauten. Seither kann eine Quelle dem Abrufer sagen,
-woran eine ganze Seite zu erkennen ist (`pruefen`). Bei festival-alarm ist das
-ein `</html>` am Ende und, für dieses und das nächste Jahr, mindestens ein
-Festival. Eine halbe Seite fragt der Abrufer noch zweimal, speichert sie nicht
+woran eine ganze Seite zu erkennen ist (`pruefen`). Bei jeder Festivalseite ist
+das ein `</html>` am Ende — alle 22.000 Seiten, die im Dezember 2026 im Speicher
+lagen, haben es — und bei den Jahresseiten von festival-alarm, für dieses und das
+nächste Jahr, dazu mindestens ein Festival. Eine halbe Seite fragt der Abrufer noch zweimal, speichert sie nicht
 und vermerkt sie als „unvollständig". Fehlt eine dieser beiden Jahresseiten,
 auch mit 404, steht das als „Liste nicht ladbar" im Bericht. Was dann fehlt,
 kommt aus dem letzten guten Stand der Quelle; sind das mehr als 15 Prozent
@@ -1413,9 +1440,12 @@ still korrigieren: Ein verschobener Termin käme sonst erst an, wenn die Seite
 ohnehin wieder abgerufen wird. Liegen bleiben darf nur, was die Quelle selbst
 als unverändert ausweist, und auch das höchstens sechs Wochen (siehe „Seit
 Dezember 2026: Was gleich blieb, wird nicht neu geholt"). Anschließend fallen
-Cachedateien weg, die seit einer Woche niemand angefasst hat — sie gehören zu
-Festivals, die es in den Quellen nicht mehr gibt. Was an diesem Tag nur nicht
-antwortete, trägt der letzte gute Stand.
+Cachedateien weg, die seit gut fünf Wochen niemand angefasst hat — sie gehören zu
+Festivals, die es in den Quellen nicht mehr gibt. So lange muss die Frist sein:
+festivism ist nur alle vier Wochen dran, und mit einer Woche waren seine 5.700
+Seiten jedes Mal fort, ehe sie wieder gebraucht wurden. Eine Seite, die mit 404
+antwortet, geht sofort. Was an diesem Tag nur nicht antwortete, trägt der letzte
+gute Stand.
 
 ### Das Gedächtnis des Laufs
 
@@ -1654,9 +1684,10 @@ einmal falsch in den Daten:
 | `tests/kern/test_orte.py` | Länderschreibweisen, Koordinate gegen Land |
 | `tests/kern/test_genres.py` | Freitext zu Oberbegriffen, samt Irreführern |
 | `tests/kern/test_fund.py` | der Trichter — und was ein eingefrorener Datensatz zusagt |
-| `tests/netz/test_abrufer.py` | Abstand je Rechner; 403, 429 und Netzfehler: was der Lauf daraus macht; Frist, robots.txt |
-| `tests/netz/test_lesen.py` | Datenblatt und Sitemap: jede Form, die vorkommt, und was keine ist |
-| `tests/netz/test_robots.py` | robots.txt nach RFC 9309: Sterne, Dollar, längste Regel, eigene Gruppe |
+| `tests/netz/test_abrufer.py` | Abstand je Rechner; 403, 429 und Netzfehler: was der Lauf daraus macht; Frist, robots.txt, Weiterleitungen, endlose und riesige Antworten |
+| `tests/netz/test_leitung.py` | der Abrufer an einem echten kleinen Server auf demselben Rechner: gepackt, in Stücken, abgerissen, tröpfelnd |
+| `tests/netz/test_lesen.py` | Datenblatt und Sitemap: jede Form, die vorkommt, was keine ist, und kaputter Text, an dem früher ein Suchmuster hängen blieb |
+| `tests/netz/test_robots.py` | robots.txt nach RFC 9309: Sterne, Dollar, längste Regel, eigene Gruppe, angeglichene Schreibweise |
 | `tests/netz/test_unveraendert.py` | was gleich blieb, bleibt liegen: Stand der Quelle, bedingte Anfrage (304), Frist von vier bis sechs Wochen, Aufräumen |
 | `tests/quellen/test_korpus.py` | die Leser an 20 echten, eingefrorenen Seiten, fünf davon gekürzt |
 | `tests/quellen/test_eigenheiten.py` | was einzelne Quellen anders machen als alle anderen |

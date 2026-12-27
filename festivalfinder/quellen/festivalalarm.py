@@ -15,7 +15,7 @@ from ..kern.orte import ist_land
 from ..kern.text import clean, valid_band
 from ..netz import Abrufer, json_ld_events, soup
 from ..pfade import JAHRE
-from .basis import Quelle, felder
+from .basis import UEBERSCHRIFT_MAX, Quelle, felder
 
 FA = "https://www.festival-alarm.com"
 
@@ -109,7 +109,7 @@ class FestivalAlarm(Quelle):
     def lesen(self, netz: Abrufer, url: str, html: str) -> Fund | None:
         s = soup(html)
         h1 = s.find("h1")
-        if not (roh := clean(h1.get_text(" ", strip=True)) if h1 else ""):
+        if not (roh := clean(h1.get_text(" ", strip=True)[:UEBERSCHRIFT_MAX]) if h1 else ""):
             return None
 
         von = bis = None

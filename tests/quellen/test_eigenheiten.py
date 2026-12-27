@@ -17,6 +17,7 @@ Liste auf Niederländisch, Seite für Seite.
 
 import json
 import re
+import time
 from datetime import date
 
 import pytest
@@ -1441,3 +1442,15 @@ class TestStandDerQuellen:
         assert netz.staende[karte1] == "2026-12-15T09:27:53+00:00"
         # Artikel und Clubs werden nicht geholt
         assert netz.gefragt == [f"{ta}/sitemap_index.xml", karte1]
+
+
+@pytest.mark.parametrize("name", ["festivalsunited", "festivalalarm"])
+def test_eine_endlose_ueberschrift_haelt_den_lauf_nicht_auf(name):
+    """Eine kaputte Seite mit 100 KB Überschrift: Die Suchmuster für Termine
+    rechneten daran, und solange arbeitete kein anderer Faden."""
+    leser = next(q for q in alle() if q.name == name)
+    for stueck in ("01.01. - ", "1", " ", "(2027 "):
+        html = "<html><h1>Fest " + stueck * (100_000 // len(stueck)) + "</h1></html>"
+        beginn = time.perf_counter()
+        leser.lesen(StillerAbrufer(), leser.startseite + "/festivals/fest", html)
+        assert time.perf_counter() - beginn < 2.0, stueck

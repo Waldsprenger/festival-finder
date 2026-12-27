@@ -406,6 +406,9 @@ class TestJahreswechsel:
 class Neutral(Andere):
     """Liest, was auf der Seite steht: `Name|Termin`."""
 
+    def ganz(self, html):
+        return True
+
     def lesen(self, netz, url, html):
         name, _, tag = html.partition("|")
         return fund(self.name, url, name, von=date.fromisoformat(tag) if tag else None)
@@ -413,6 +416,52 @@ class Neutral(Andere):
 
 def viele(n: int, zeile) -> StillerAbrufer:
     return StillerAbrufer({f"https://ft.test/{i}": zeile(i) for i in range(n)})
+
+
+class TestSeitenOhneAntwort:
+    """Was der Abrufer über eine Seite weiß, entscheidet über ihr Festival."""
+
+    def test_eine_halbe_seite_ist_keine_antwort(self, ordner):
+        vorrat_anlegen("a", "b")
+        netz = StillerAbrufer({"https://ft.test/a": "<html>x</html>",
+                               "https://ft.test/b": "<html><body>abgeschn"})
+        funde, ergebnis = sammeln.funde_sammeln(netz, 2026, quellen=[Andere(["a", "b"])])
+        assert namen(funde) == ["Fest a", "Fest b"]
+        assert ergebnis.frisch == {"wannafest": 1}
+        assert ergebnis.uebernommen == {"wannafest": 1}
+
+    def test_wer_auf_eine_andere_seite_der_quelle_umzieht_steht_nicht_doppelt_da(self, ordner):
+        """Die Quelle hat „a" in „b" aufgehen lassen; ihre Übersicht nennt noch
+        beide, oder nur noch „b"."""
+        for uebersicht in (["a", "b"], ["b"]):
+            vorrat_anlegen("a", "b")
+            netz = netz_mit(["a", "b"])
+            netz.umgezogen = {"https://ft.test/a": "https://ft.test/b"}
+            funde, ergebnis = sammeln.funde_sammeln(netz, 2026, quellen=[Andere(uebersicht)])
+            assert namen(funde) == ["Fest b"], uebersicht
+            assert ergebnis.uebernommen == {}
+
+    def test_wer_an_eine_neue_adresse_zieht_bleibt(self, ordner):
+        vorrat_anlegen("a")
+        netz = netz_mit(["a"])
+        netz.umgezogen = {"https://ft.test/a": "https://ft.test/festival/a"}
+        funde, _ = sammeln.funde_sammeln(netz, 2026, quellen=[Andere(["a"])])
+        assert namen(funde) == ["Fest a"]
+
+    def test_was_nichts_hergab_wird_naechstes_mal_wirklich_geholt(self, ordner):
+        """Ein unlesbares Datenblatt und eine Seite, auf der plötzlich nichts
+        mehr steht: Beide lägen sonst als „unverändert" im Speicher."""
+        class Stumm(Andere):
+            def lesen(self, netz, url, html):
+                return None if url.endswith("/stumm") else super().lesen(netz, url, html)
+
+        vorrat_anlegen("a", "kaputt", "stumm")
+        netz = netz_mit(["a", "kaputt", "stumm"])
+        gemerkt = []
+        netz.nicht_vertrauen = gemerkt.extend
+        sammeln.funde_sammeln(netz, 2026, quellen=[Stumm(["a", "kaputt", "stumm"],
+                                                         kaputt=["kaputt"])])
+        assert sorted(gemerkt) == ["https://ft.test/kaputt", "https://ft.test/stumm"]
 
 
 class TestAntwortOhneInhalt:

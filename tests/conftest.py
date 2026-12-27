@@ -16,6 +16,10 @@ from festivalfinder.netz import Abrufer
 SEITEN = Path(__file__).parent / "seiten"
 
 
+#: Ein Ordner, den es nicht gibt
+KEIN_SPEICHER = Path(__file__).parent / "kein-speicher"
+
+
 class StillerAbrufer(Abrufer):
     """Holt nichts aus dem Netz. Was er liefern soll, bekommt er vorgelegt.
 
@@ -25,8 +29,10 @@ class StillerAbrufer(Abrufer):
     """
 
     def __init__(self, seiten: dict[str, str] | None = None, **kw):
-        # Ohne robots.txt: Er fragt niemanden, also auch nicht danach
-        super().__init__(**{"robots": False, **kw})
+        # Ohne robots.txt: Er fragt niemanden, also auch nicht danach. Und ohne
+        # Zwischenspeicher: Der voreingestellte ist der echte des Projekts, und
+        # dort soll kein Test aufräumen.
+        super().__init__(**{"robots": False, "cache": KEIN_SPEICHER, **kw})
         self.seiten = seiten or {}
         self.gefragt: list[str] = []
 

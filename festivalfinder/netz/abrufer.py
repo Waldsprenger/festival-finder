@@ -19,13 +19,25 @@ Rücksicht in fünf Stufen:
   sagt), dann eine Sekunde mehr Abstand. Nach einer Reihe ruhiger Antworten
   wird der Abstand wieder kürzer. Ohne das galt eine einzige Bitte für den
   ganzen Lauf, und acht Sekunden je Seite machten aus 3.000 Seiten sieben
-  Stunden — länger, als ein Lauf auf GitHub dauern darf.
+  Stunden — länger, als ein Lauf auf GitHub dauern darf. Hilft alle Geduld
+  nicht, fünf Seiten in Folge, oder verlangt der Rechner eine längere Pause,
+  als der Lauf sie einlegt, bleibt er für den Rest des Laufs in Ruhe.
 * **403** ist eine Absage. Kein zweiter Anlauf, und nach fünf Absagen bleibt
   der Rechner für den Rest des Laufs in Ruhe. Umgangen wird nichts.
 * **Keine Leitung** (Zeitüberschreitung, Verbindungsfehler, 5xx): Nach fünf
   Seiten in Folge gilt der Rechner für diesen Lauf als nicht erreichbar.
   festival-alarm nahm im Dezember 2026 keine Verbindung von GitHub-Servern an,
   und jede Seite hing dreimal 45 Sekunden.
+
+Jede dieser Regeln gilt auch für das Ziel einer **Weiterleitung**: Der Lauf
+folgt ihr selbst, Schritt für Schritt, und nur innerhalb desselben Auftritts.
+Führt sie zu einem anderen Rechner, zählt die Seite als nicht geladen — eine
+fremde Seite ist keine Auskunft dieser Quelle.
+
+Und keine Antwort darf den Lauf aufhalten: Eine Seite, die größer ist als
+`GROESSE_MAX` oder nach `DAUER_MAX` Sekunden noch tröpfelt, wird abgebrochen.
+Die Wartezeit von `requests` gilt nur je Stück; ein Byte alle paar Sekunden
+hielte die Leitung sonst bis zum Abbruch des ganzen Laufs.
 
 Dazu eine **Frist** für den ganzen Lauf: Ist sie um, kommt nur noch, was im
 Zwischenspeicher liegt. Was dann fehlt, ergänzt der letzte gute Stand der
@@ -57,15 +69,21 @@ Beides steht im Vermerk neben der gespeicherten Seite (`<sha1>.zettel.json`).
 
 import gzip
 import hashlib
+import io
+import ipaddress
 import json
+import math
 import os
 import re
 import sys
 import threading
 import time
+import zlib
 from collections.abc import Callable
+from datetime import UTC, datetime
+from email.utils import parsedate_to_datetime
 from pathlib import Path
-from urllib.parse import urlparse
+from urllib.parse import urldefrag, urljoin, urlparse
 
 import requests
 
@@ -88,37 +106,53 @@ SPERRE_AB = 5
 UNERREICHBAR_AB = 5
 #: Weiter als so wächst der Abstand nach Bitten um Ruhe nicht
 VERZOEGERUNG_MAX = 8.0
-#: Länger hält ein „Retry-After" den Rechner nicht am Stück an
+#: Eine längere Pause als diese legt der Lauf nicht ein. Verlangt ein Rechner
+#: mehr („Retry-After: 3600"), wird er heute nicht mehr gefragt — nach zwei
+#: Minuten wiederzukommen, hieße seine Bitte zu übergehen.
 PAUSE_MAX = 120.0
 #: So oft wird eine Bitte um Ruhe erfüllt, bevor die Seite liegen bleibt
 GEDULD_429 = 4
+#: Bleiben so viele Seiten in Folge auf diese Weise liegen, ist für heute Schluss
+UEBERLASTET_AB = 5
 #: Nach so vielen ruhigen Antworten in Folge wird der Abstand wieder kürzer …
 RUHIG_NACH = 25
 #: … und zwar um so viele Sekunden, bis hinunter zum festen Abstand
 RUHIG_SCHRITT = 0.5
 #: Mindestabstand in Sekunden zwischen zwei Anfragen an denselben Rechner:
-#: höchstens vier je Sekunde.
-ABSTAND = 0.25
-#: Rechner, die mehr Abstand brauchen, als ihre Antworten verraten.
-#: festivalticker sperrt bei zu dichter Folge die Adresse, statt um Ruhe zu
-#: bitten; seit dem 24. Dezember 2026 fragt dort kein Lauf mehr.
-#: festivalplaner ist das Verzeichnis eines kleinen Verlags; sein erster Lauf
-#: holt 2.700 Seiten am Stück — mit einer Sekunde Abstand eine Dreiviertelstunde.
-#: thatfestivalsite (ruht noch) liefert Seiten zu je anderthalb Megabyte.
-#: festivalfinder.eu bat am 21. Dezember 2026 so beharrlich um Ruhe, dass 40
-#: Trefferlisten liegen blieben; mit einer Sekunde Abstand dauern ihre gut
-#: 2.000 Seiten eine gute halbe Stunde.
-#: festileaks pflegt eine Gemeinschaft von Freiwilligen, und jede Seite der
-#: Liste ist dort eine Datenbankabfrage; bei gut 20 Seiten kostet die Sekunde
-#: nichts.
-ABSTAND_JE_HAUS = {"www.festivalticker.de": 3.0, "www.festivalplaner.de": 1.0,
-                   "www.thatfestivalsite.com": 1.0, "www.festivalfinder.eu": 1.0,
-                   "festileaks.com": 1.0}
+#: höchstens eine je Sekunde. So steht es in den Anfragen an die Betreiber, und
+#: so gilt es für jede neue Quelle, ohne dass jemand daran denken muss.
+#: Kleine Verzeichnisse brauchen das: festivalplaner gehört einem kleinen
+#: Verlag, festileaks einer Gemeinschaft von Freiwilligen, und
+#: festivalfinder.eu bat am 21. Dezember 2026 bei vier Anfragen je Sekunde so
+#: beharrlich um Ruhe, dass 40 Trefferlisten liegen blieben.
+ABSTAND = 1.0
+#: Ausnahmen, einzeln eingetragen. festivalticker sperrt bei zu dichter Folge
+#: die Adresse, statt um Ruhe zu bitten; seit dem 24. Dezember 2026 fragt dort
+#: kein Lauf mehr. Die übrigen antworten seit Monaten auf vier Anfragen je
+#: Sekunde, ohne um Ruhe zu bitten; mit einer Sekunde Abstand passten ihre
+#: 17.000 Seiten nicht in die Frist des Laufs.
+ABSTAND_JE_HAUS = {"www.festivalticker.de": 3.0,
+                   "www.festivalsunited.com": 0.25, "www.festival-alarm.com": 0.25,
+                   "www.festivalhopper.de": 0.25, "wannafest.com": 0.25,
+                   "www.festivalabroad.com": 0.25, "www.festivism.com": 0.25}
 #: Sekunden bis zum Verbindungsaufbau: Wer in zehn Sekunden keine Verbindung
 #: annimmt, nimmt sie auch in 45 nicht an.
 WARTEN_VERBINDUNG = 10
 #: Sekunden bis zur Antwort, wenn die Verbindung steht
 WARTEN_ANTWORT = 45
+#: Größer darf eine Seite nicht werden, entpackt und in Bytes. Die größte, die
+#: bisher kam, hat gut vier Megabyte.
+GROESSE_MAX = 20_000_000
+#: Sekunden, bis eine Seite ganz da sein muss
+DAUER_MAX = 120.0
+#: Bytes, die auf einmal gelesen werden
+STUECK = 65_536
+#: So vielen Weiterleitungen folgt der Lauf je Seite
+SPRUENGE_MAX = 5
+#: So viele Tage bleibt eine Seite liegen, die niemand mehr liest. Zwei
+#: ausgefallene Wochen kosten sie damit nicht; wer Quellen seltener als jede
+#: Woche fragt, schlägt deren Takt auf (`aufraeumen`).
+AUFHEBEN_TAGE = 15
 #: Gleichzeitige Anfragen an denselben Rechner. Je Rechner statt über alle:
 #: Früher teilten sich alle Quellen acht Leitungen, und ein Rechner, der nicht
 #: antwortete, hielt vier davon fest.
@@ -135,6 +169,10 @@ ZETTEL = ".zettel.json"
 NICHTS = object()
 
 
+class Abgebrochen(Exception):
+    """Eine Antwort, die der Lauf nicht zu Ende liest: zu groß oder zu langsam."""
+
+
 def code_von(exc: Exception) -> int | None:
     """Der Statuscode hinter einem Fehler, falls es einen gibt."""
     return getattr(getattr(exc, "response", None), "status_code", None)
@@ -142,6 +180,57 @@ def code_von(exc: Exception) -> int | None:
 
 def haus(url: str) -> str:
     return urlparse(url).netloc
+
+
+def gleicher_auftritt(a: str, b: str) -> bool:
+    """Gehören beide Adressen zum selben Auftritt? „www." zählt nicht, und ein
+    Unterrechner gehört dazu (`cdn.beispiel.de` zu `www.beispiel.de`)."""
+    eins, zwei = ((urlparse(u).hostname or "").removeprefix("www.") for u in (a, b))
+    return bool(eins and zwei) and (eins == zwei or eins.endswith("." + zwei)
+                                    or zwei.endswith("." + eins))
+
+
+def oeffentlich(rechner: str) -> bool:
+    """Steht dieser Rechner im offenen Netz? Nicht: `localhost`, eine Adresse
+    des eigenen Netzes oder die, unter der ein Mietrechner seine Zugangsdaten
+    herausgibt (169.254.169.254)."""
+    try:
+        return ipaddress.ip_address(rechner).is_global
+    except ValueError:
+        return "." in rechner and not rechner.endswith((".local", ".internal", ".localhost"))
+
+
+def als_text(inhalt: bytes) -> str:
+    """Der Inhalt einer Antwort als Text.
+
+    Fast jede Seite ist UTF-8. Erst wenn sie es nicht sein kann, wird die
+    Schrift geraten. Ein paar kaputte Zeichen, etwa ein mitten im Umlaut
+    abgeschnittener Text, machen aus einer UTF-8-Seite noch keine andere.
+    """
+    text = inhalt.decode("utf-8-sig", "replace")
+    if (kaputt := text.count("\ufffd")):
+        sonder = sum(1 for z in text if z > "\x7f")
+        if kaputt * 5 > sonder:
+            schrift = requests.models.chardet.detect(inhalt)["encoding"] or "utf-8"
+            return str(inhalt, schrift, errors="replace")
+    return text
+
+
+def gewuenschte_pause(antwort) -> float:
+    """„Retry-After" in Sekunden. Es kommt als Zahl oder als Zeitpunkt
+    („Mon, 28 Dec 2026 04:00:00 GMT"); was sich nicht lesen lässt, zählt nicht."""
+    wert = str((getattr(antwort, "headers", None) or {}).get("Retry-After") or "")
+    try:
+        sekunden = float(wert)
+    except ValueError:
+        try:
+            zeitpunkt = parsedate_to_datetime(wert)
+        except (TypeError, ValueError):
+            return 0.0
+        if zeitpunkt.tzinfo is None:
+            zeitpunkt = zeitpunkt.replace(tzinfo=UTC)
+        sekunden = (zeitpunkt - datetime.now(UTC)).total_seconds()
+    return max(0.0, sekunden) if math.isfinite(sekunden) else 0.0
 
 
 def vertrauen_tage(url: str) -> int:
@@ -189,8 +278,10 @@ class Abrufer:
         self.fehlgeschlagen: list[str] = []
         #: Hinweise für den Bericht, etwa auf eine Listenseite ohne Inhalt
         self.meldungen: list[str] = []
-        #: Adressen, die es nicht mehr gibt (404, 410)
+        #: Adressen, die es nicht mehr gibt (404, 410, für immer zur Startseite)
         self.verschwunden: set[str] = set()
+        #: Adresse → wohin ihre Weiterleitung führte
+        self.umgezogen: dict[str, str] = {}
         #: Rechner → Absagen (403)
         self.abgewiesen: dict[str, int] = {}
         #: Rechner → Seiten, die dieser Lauf wirklich über das Netz bekam
@@ -219,6 +310,8 @@ class Abrufer:
         self._ruhig: dict[str, int] = {}
         #: Rechner → Seiten in Folge ohne Leitung
         self._ohne_leitung: dict[str, int] = {}
+        #: Rechner → Seiten in Folge, die trotz aller Geduld liegen blieben (429)
+        self._ueberlastet: dict[str, int] = {}
         #: Rechner → Leitungen, die gerade belegt werden dürfen
         self._leitungen: dict[str, threading.Semaphore] = {}
         #: Rechner → gelesene robots.txt (None: keine da, NICHTS: nicht zu bekommen)
@@ -246,7 +339,7 @@ class Abrufer:
     def _lies(self, pfad: Path) -> str | None:
         try:
             return gzip.decompress(pfad.read_bytes()).decode("utf-8", "replace") or None
-        except (OSError, EOFError):
+        except (OSError, EOFError, zlib.error):
             return None
 
     def _gut(self, pfad: Path, pruefen: Callable[[str], bool] | None) -> str | None:
@@ -269,9 +362,21 @@ class Abrufer:
         vermerk = dict(merkmale_)
         if (stand := self.staende.get(url)):
             vermerk["stand"] = stand
+        if (ziel := self.umgezogen.get(url)):
+            vermerk["ziel"] = ziel
         if vermerk:
             schreib_json(self._zettel(url), vermerk, kompakt=True)
         else:
+            self._zettel(url).unlink(missing_ok=True)
+
+    def nicht_vertrauen(self, urls) -> None:
+        """Den Vermerk dieser Seiten löschen: Sie kamen, gaben aber nichts her.
+
+        Eine Wartungsseite mit „200 OK" läge sonst wochenlang im Speicher und
+        käme von dort, solange die Sitemap das Festival als unverändert führt.
+        Ohne Vermerk holt der nächste Lauf sie wirklich neu.
+        """
+        for url in urls:
             self._zettel(url).unlink(missing_ok=True)
 
     def staende_merken(self, staende: dict[str, str]) -> None:
@@ -311,9 +416,16 @@ class Abrufer:
         except OSError:
             pass
 
-    def _schreib(self, pfad: Path, text: str) -> None:
+    def _schreib(self, url: str, text: str) -> None:
+        """Die Seite ablegen, gepackt. Im Kopf der Datei steht, von welchem
+        Rechner sie kommt — der Dateiname verrät es nicht, und verlangt ein
+        Betreiber die Löschung, muss alles von ihm zu finden sein."""
+        puffer = io.BytesIO()
         # mtime 0: sonst unterschiede sich die gepackte Datei bei jedem Lauf
-        schreib_bytes(pfad, gzip.compress(text.encode("utf-8"), 6, mtime=0))
+        with gzip.GzipFile(filename=haus(url), mode="wb", compresslevel=6,
+                           fileobj=puffer, mtime=0) as gepackt:
+            gepackt.write(text.encode("utf-8"))
+        schreib_bytes(self._datei(url), puffer.getvalue())
 
     def _frisch_genug(self, pfad: Path) -> bool:
         if self.offline:
@@ -347,10 +459,17 @@ class Abrufer:
                        "Zwischenspeicher liegt")
         return True
 
+    def will_ruhe(self, url: str) -> bool:
+        """Hat dieser Rechner so beharrlich um Ruhe gebeten, dass der Lauf ihn
+        für heute in Ruhe lässt?"""
+        return self._ueberlastet.get(haus(url), 0) >= UEBERLASTET_AB
+
     def _gesperrt(self, url: str) -> str:
         """Warum dorthin in diesem Lauf nicht mehr gefragt wird; leer, wenn doch."""
         if self.weist_ab(url):
             return "abgewiesen"
+        if self.will_ruhe(url):
+            return "bittet um Ruhe"
         if self.unerreichbar(url):
             return "nicht erreichbar"
         if self.frist_um():
@@ -405,12 +524,20 @@ class Abrufer:
         gilt, und nur einmal je Schub: Vier zugleich abgewiesene Fäden haben
         eine Bitte gehört. Erst eine Anfrage, die nach der letzten Bremsung
         losging (`gefragt_um`), zählt als neue.
+
+        Verlangt der Rechner mehr als `PAUSE_MAX`, fragt der Lauf dort heute
+        nichts mehr.
         """
         h = haus(url)
-        try:
-            gewuenscht = float(antwort.headers.get("Retry-After", "") or 0)
-        except (ValueError, AttributeError):
-            gewuenscht = 0.0
+        gewuenscht = gewuenschte_pause(antwort)
+        if gewuenscht > PAUSE_MAX:
+            with self._takt:
+                melden = self._ueberlastet.get(h, 0) < UEBERLASTET_AB
+                self._ueberlastet[h] = UEBERLASTET_AB
+            if melden:
+                self.melde(f"{h} bittet um {gewuenscht / 60:.0f} Minuten Ruhe (429) - "
+                           f"keine weiteren Anfragen dorthin")
+            return gewuenscht
         with self._takt:
             jetzt = time.monotonic()
             if gefragt_um is None or gefragt_um >= self._gebremst.get(h, float("-inf")):
@@ -461,13 +588,29 @@ class Abrufer:
             self.melde(f"{h} weist den Lauf ab (403) - keine weiteren Anfragen dorthin")
         return absagen >= SPERRE_AB
 
+    def _liegen_geblieben(self, url: str) -> None:
+        """Eine Seite kam trotz aller Geduld nicht (429)."""
+        h = haus(url)
+        with self._takt:
+            self._ueberlastet[h] = folge = self._ueberlastet.get(h, 0) + 1
+        if folge == UEBERLASTET_AB:
+            self.melde(f"{h} bittet weiter um Ruhe ({folge} Seiten in Folge blieben "
+                       f"liegen) - keine weiteren Anfragen dorthin")
+
+    def _geantwortet(self, url: str) -> None:
+        """Eine brauchbare Antwort: Die Folge liegen gebliebener Seiten ist zu Ende."""
+        h = haus(url)
+        with self._takt:
+            if self._ueberlastet.get(h, 0) < UEBERLASTET_AB:
+                self._ueberlastet.pop(h, None)
+
     def _ohne_leitung_vermerken(self, url: str) -> None:
         h = haus(url)
         with self._takt:
             self._ohne_leitung[h] = folge = self._ohne_leitung.get(h, 0) + 1
         if folge == UNERREICHBAR_AB:
             self.melde(f"{h} ist nicht erreichbar ({folge} Seiten in Folge ohne "
-                       f"Antwort) - keine weiteren Anfragen dorthin")
+                       f"brauchbare Antwort) - keine weiteren Anfragen dorthin")
 
     def _leitung_steht(self, url: str) -> None:
         """Eine Antwort kam an: Die Folge ohne Leitung ist unterbrochen."""
@@ -562,14 +705,59 @@ class Abrufer:
         """Die robots.txt holen: Status und Text, ohne Zwischenspeicher."""
         if self.offline:
             return None, ""
-        status, text, _art, _merkmale = self._holen(adresse)
+        status, text, _art, _merkmale = self._holen(adresse, ueberall=True)
         return status, text
 
     # ---------------- Abruf ----------------
 
+    def _inhalt(self, antwort) -> bytes:
+        """Eine Antwort Stück für Stück lesen, mit Grenzen für Größe und Dauer."""
+        beginn = time.monotonic()
+        stuecke: list[bytes] = []
+        groesse = 0
+        while (stueck := antwort.raw.read1(STUECK, decode_content=True)):
+            stuecke.append(stueck)
+            groesse += len(stueck)
+            if groesse > GROESSE_MAX:
+                raise Abgebrochen("zu groß")
+            if time.monotonic() - beginn > DAUER_MAX or self.frist_um():
+                raise Abgebrochen("zu langsam")
+        return b"".join(stuecke)
+
+    def _weiter(self, start: str, von: str, antwort, spruenge: int,
+                ueberall: bool) -> tuple[str, int | None, str]:
+        """Wohin eine Weiterleitung führt und ob der Lauf ihr folgt.
+
+        Zurück kommt das Ziel — oder, wenn er nicht folgt, ein leeres Ziel mit
+        Status und Fehlerart. `ueberall` erlaubt den Wechsel zu einem anderen
+        Rechner; RFC 9309 verlangt das für die robots.txt.
+
+        Führt der Weg für immer auf die Startseite, gibt es die Seite nicht
+        mehr. Vorübergehend dorthin heißt dagegen, dass gerade etwas nicht
+        stimmt; gelöscht wird deshalb nichts.
+        """
+        ort = str(antwort.headers.get("Location") or "")
+        ort = ort.encode("latin-1", "ignore").decode("utf-8", "replace")
+        ziel = urldefrag(urljoin(von, ort)).url
+        teile = urlparse(ziel)
+        if not ort or teile.scheme not in ("http", "https") or not teile.hostname:
+            return "", None, "Weiterleitung ohne Ziel"
+        if spruenge >= SPRUENGE_MAX:
+            return "", None, "zu viele Weiterleitungen"
+        if not gleicher_auftritt(start, ziel) and not (ueberall and oeffentlich(teile.hostname)):
+            return "", None, f"leitet um nach {teile.netloc[:60]}"
+        if (not ueberall and teile.path in ("", "/") and not teile.query
+                and urlparse(start).path not in ("", "/")):
+            if antwort.status_code in (301, 308):
+                return "", 410, ""
+            return "", None, "leitet auf die Startseite um"
+        if not ueberall and not self.erlaubt(ziel):
+            return "", None, ""
+        return ziel, None, ""
+
     def _holen(self, url: str, retries: int = 3,
                pruefen: Callable[[str], bool] | None = None,
-               kopf: dict[str, str] | None = None
+               kopf: dict[str, str] | None = None, ueberall: bool = False
                ) -> tuple[int | None, str, str, dict[str, str]]:
         """Eine Anfrage mit allen Rücksichten.
 
@@ -578,45 +766,64 @@ class Abrufer:
         erst gefragt wurde — und die `merkmale` der Antwort. Eine Seite, die
         `pruefen` nicht besteht, gilt als nicht angekommen. `kopf` geht mit
         der Anfrage hinaus, etwa für eine bedingte Anfrage; deren „304" kommt
-        ohne Text zurück.
+        ohne Text zurück. Weiterleitungen folgt die Schleife selbst, mit
+        denselben Rücksichten wie bei der ersten Adresse (`_weiter`).
         """
-        versuch = gebeten = 0
+        versuch = gebeten = spruenge = 0
+        ziel = url
         while True:
-            if (grund := self._gesperrt(url)):
+            if (grund := self._gesperrt(ziel)):
                 self._auslassen(grund)
                 return None, "", "", {}
+            r = None
             try:
                 # Erst die Leitung, dann der Zeitpunkt. Andersherum wartete ein
                 # Faden mit längst fälligem Zeitpunkt auf eine Leitung, und
                 # wurden zwei zugleich frei, fragten zwei Fäden im selben
                 # Augenblick.
-                with self._leitung(url):
-                    self._anstellen(url)
+                with self._leitung(ziel):
+                    self._anstellen(ziel)
                     # Beim Warten kann die Frist ablaufen oder ein anderer
                     # Faden den Rechner als abweisend erkannt haben
-                    if (grund := self._gesperrt(url)):
+                    if (grund := self._gesperrt(ziel)):
                         self._auslassen(grund)
                         return None, "", "", {}
                     gefragt_um = time.monotonic()
                     r = self.session().get(
-                        url, timeout=(WARTEN_VERBINDUNG, WARTEN_ANTWORT), headers=kopf)
+                        ziel, timeout=(WARTEN_VERBINDUNG, WARTEN_ANTWORT), headers=kopf,
+                        stream=True, allow_redirects=False)
+                    inhalt = self._inhalt(r) if 200 <= r.status_code < 300 else b""
                 if r.status_code < 500:
-                    self._leitung_steht(url)
-                if r.status_code in (404, 410):
-                    return r.status_code, "", "", {}
+                    self._leitung_steht(ziel)
                 if r.status_code == 429:
                     gebeten += 1
                     # Gewartet wird beim nächsten Anstellen — für alle Fäden
-                    self.langsamer_werden(url, r, gefragt_um)
+                    self.langsamer_werden(ziel, r, gefragt_um)
                     if gebeten <= GEDULD_429:
                         continue
+                    self._liegen_geblieben(ziel)
                     return 429, "", "HTTPError 429", {}
+                if r.status_code < 500 and r.status_code != 403:
+                    self._geantwortet(ziel)
+                if r.status_code in (301, 302, 303, 307, 308):
+                    naechstes, code, art = self._weiter(url, ziel, r, spruenge, ueberall)
+                    if not naechstes:
+                        return code, "", art, {}
+                    ziel, spruenge = naechstes, spruenge + 1
+                    continue
+                if r.status_code in (404, 410):
+                    return r.status_code, "", "", {}
+                if spruenge:
+                    with self._takt:
+                        self.umgezogen[url] = ziel
                 if r.status_code == 304:
-                    self.ruhiger_werden(url)
+                    self.ruhiger_werden(ziel)
                     return 304, "", "", merkmale(r)
                 r.raise_for_status()
-                r.encoding = r.apparent_encoding or "utf-8"
-                if pruefen is not None and not pruefen(r.text):
+                if not 200 <= r.status_code < 300:
+                    return r.status_code, "", f"Status {r.status_code}", {}
+                text = als_text(inhalt)
+                if pruefen is not None and not pruefen(text):
                     # Die Leitung steht, nur die Seite ist nicht ganz. Das
                     # zählt nicht als Störung des Rechners.
                     versuch += 1
@@ -624,19 +831,29 @@ class Abrufer:
                         return None, "", "unvollständig", {}
                     time.sleep(2.0 * versuch)
                     continue
-                self.ruhiger_werden(url)
-                return r.status_code, r.text, "", merkmale(r)
+                self.ruhiger_werden(ziel)
+                return r.status_code, text, "", merkmale(r)
+            except Abgebrochen as exc:
+                # Wer zwei Minuten lang tröpfelt, tut es gleich noch einmal
+                if self.frist_um():
+                    self._auslassen("Frist abgelaufen")
+                    return None, "", "", {}
+                self._ohne_leitung_vermerken(ziel)
+                return None, "", str(exc), {}
             except Exception as exc:
                 # 403 ist zu achten, 503 abzuwarten — gegen ein 403 hilft auch
                 # kein zweiter Anlauf.
                 code = code_von(exc)
                 versuch += 1
                 if versuch >= retries or code == 403:
-                    self.abweisung_vermerken(url, code)
+                    self.abweisung_vermerken(ziel, code)
                     if code is None or code >= 500:
-                        self._ohne_leitung_vermerken(url)
+                        self._ohne_leitung_vermerken(ziel)
                     return code, "", exc.__class__.__name__ + (f" {code}" if code else ""), {}
                 time.sleep(2.0 * versuch)
+            finally:
+                if r is not None:
+                    r.close()
 
     def fetch(self, url: str, retries: int = 3,
               pruefen: Callable[[str], bool] | None = None) -> str | None:
@@ -666,6 +883,8 @@ class Abrufer:
             # dass sie noch in Gebrauch ist.
             self._anfassen(self._zettel(url))
             self._mitzaehlen(self.bestaetigt, url)
+            if vermerk.get("ziel"):
+                self.umgezogen[url] = vermerk["ziel"]
             return gespeichert
         if (grund := self._gesperrt(url)):
             self._auslassen(grund)
@@ -682,7 +901,7 @@ class Abrufer:
         if status == 304 and gespeichert is not None:
             # Unverändert: Die gespeicherte Seite gilt jetzt als heute geholt
             self._anfassen(pfad)
-            alte_merkmale = {k: v for k, v in vermerk.items() if k != "stand"}
+            alte_merkmale = {k: v for k, v in vermerk.items() if k in ("etag", "geaendert")}
             self._vermerken(url, {**alte_merkmale, **neue_merkmale})
             self._mitzaehlen(self.unveraendert, url)
             self._mitzaehlen(self.geholt, url)
@@ -690,13 +909,14 @@ class Abrufer:
         if status == 304:
             art = "304 ohne gespeicherte Seite"
         if status is not None and 200 <= status < 300:
-            self._schreib(pfad, text)
+            self._schreib(url, text)
             self._vermerken(url, neue_merkmale)
             self._mitzaehlen(self.geholt, url)
             return text
         if status in (404, 410):
             with self._takt:
                 self.verschwunden.add(url)
+            self.vergessen([url])
         elif art:
             with self._takt:
                 self.fehlgeschlagen.append(f"{url} ({art})")
@@ -761,13 +981,44 @@ class Abrufer:
             zettel.unlink(missing_ok=True)
         return weg
 
+    @staticmethod
+    def _herkunft(pfad: Path) -> str:
+        """Von welchem Rechner eine gespeicherte Seite stammt; leer, wenn es
+        nicht dabeisteht (vor dem 28. Dezember 2026 geschrieben)."""
+        try:
+            with open(pfad, "rb") as datei:
+                kopf = datei.read(300)
+        except OSError:
+            return ""
+        # RFC 1952: Byte 3 nennt die Felder; der Name folgt nach zehn Bytes
+        if kopf[:2] != b"\x1f\x8b" or len(kopf) < 11 or kopf[3] != 8:
+            return ""
+        return kopf[10:].split(b"\0", 1)[0].decode("latin-1")
+
+    def haus_vergessen(self, haeuser: set[str]) -> int:
+        """Alles löschen, was von diesen Rechnern gespeichert ist: Festivals,
+        Übersichten, Sitemaps. Gibt zurück, wie viele Seiten es waren.
+
+        `vergessen` braucht die Adressen, und die kennt der Bestand nur von
+        Festivals. festileaks besteht aber nur aus Listenseiten.
+        """
+        weg, haeuser = 0, haeuser - {""}
+        for datei in self.cache.glob("*.html.gz") if haeuser else ():
+            if self._herkunft(datei) in haeuser:
+                datei.unlink()
+                datei.with_name(datei.name.split(".")[0] + ZETTEL).unlink(missing_ok=True)
+                weg += 1
+        return weg
+
     def aufraeumen(self, seit: float) -> tuple[int, float]:
         """Cachedateien löschen, die seit „seit" niemand angefasst hat.
 
         Nach einem frischen Lauf ist jede noch verlinkte Seite gerade neu
         geschrieben oder bestätigt; was älter als die Frist ist, gehört zu
         Festivals, die es in den Quellen nicht mehr gibt. Eine Seite, die heute
-        nicht antwortet, behält dank der Frist von einer Woche ihren Stand.
+        nicht antwortet, behält ihren Stand, solange die Frist reicht. Sie muss
+        deshalb länger sein als der Abstand zwischen zwei Läufen: Mit genau
+        einer Woche war jede Seite nach dem ersten Ausfall ihrer Quelle fort.
 
         Eine Seite, die ihre Quelle als unverändert auswies, kam vielleicht vor
         Wochen und ist trotzdem in Gebrauch. Das zeigt ihr Vermerk, den jede

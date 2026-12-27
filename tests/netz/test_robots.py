@@ -5,6 +5,10 @@ Regel statt der längsten. Drei der Quellen schreiben Muster wie
 „Disallow: /festival/*/termin-melden" (Stand Dezember 2026).
 """
 
+import time
+
+import pytest
+
 from festivalfinder.netz import ROBOTS_NAME, Regeln
 
 
@@ -38,6 +42,32 @@ class TestMuster:
         text = "User-agent: *\nDisallow: /a.b+c\n"
         assert not erlaubt(text, "/a.b+c/d")
         assert erlaubt(text, "/aXbbc/d")
+
+
+    def test_regel_und_adresse_werden_gleich_geschrieben(self):
+        """RFC 9309 vergleicht nach dem Angleichen. „/münchen" sperrte vorher
+        nichts, denn gefragt wird immer „/m%C3%BCnchen"."""
+        assert not erlaubt("User-agent: *\nDisallow: /münchen", "/m%C3%BCnchen/fest")
+        assert not erlaubt("User-agent: *\nDisallow: /m%c3%bcnchen", "/m%C3%BCnchen/fest")
+        assert not erlaubt("User-agent: *\nDisallow: /*?*art[0]=", "/liste?art%5B0%5D=music")
+        assert not erlaubt("User-agent: *\nDisallow: /%66estival", "/festival/a")
+        # Ein kodierter Schrägstrich trennt keine Ordner
+        assert erlaubt("User-agent: *\nDisallow: /a%2Fb", "/a/b")
+
+    def test_viele_sterne_rechnen_nicht_endlos(self):
+        """Neun Sterne und sechzig gleiche Buchstaben hielten den ganzen Lauf
+        an: Neben einem Suchmuster arbeitet kein anderer Faden."""
+        beginn = time.perf_counter()
+        assert erlaubt("User-agent: *\nDisallow: /" + "*a" * 9 + "*b", "/" + "a" * 5000)
+        assert time.perf_counter() - beginn < 1.0
+
+    @pytest.mark.parametrize("regel,pfad,frei", [
+        ("/a*b*c$", "/a-b-c", False), ("/a*b*c$", "/a-b-c-d", True),
+        ("/a*b*c$", "/a-c", True), ("/a*bb$", "/a-b", True), ("/*bb*b$", "/bb", True),
+        ("/*bb*b$", "/bbb", False), ("/a*$", "/a", False), ("*.php", "/x/y.php?z", False),
+        ("/$", "/", False), ("/$", "/a", True)])
+    def test_sterne_und_ende_zusammen(self, regel, pfad, frei):
+        assert erlaubt(f"User-agent: *\nDisallow: {regel}", pfad) is frei
 
 
 class TestVorrang:
