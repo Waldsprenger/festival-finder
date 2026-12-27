@@ -1053,6 +1053,13 @@ class TestFestivalhopper:
                                     f"<p>Für das <b>Southside 2027</b> {satz}:{karten}</p>")
         assert f.lineup == namen
 
+    def test_die_bands_eines_anderen_festivals_zaehlen_nicht(self, netz):
+        """Unten auf der Seite von Full Force 2026 steht eine Meldung über Summer
+        Breeze: „50 Bands bestätigt. Die Vorfreude steigt …"."""
+        f = self.lesen(netz, kasten='<ul><li><a href="/bands/karten/x.php">Atreyu</a></li></ul>'
+                                    "<p>Schon 50 Bands bestätigt. Dabei: Edguy, Adovany</p>")
+        assert f.lineup == ("Atreyu",)
+
     def test_oesterreich_beginnt_mit_einem_umlaut(self, netz):
         """Das Muster, das Bildzeichen überspringen sollte, fraß auch das Ö. Aus
         „sterreich" wurde kein Land, und Nova Rock, Donauinselfest und 36
