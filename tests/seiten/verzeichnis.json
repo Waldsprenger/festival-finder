@@ -23,12 +23,12 @@
  "festivalabroad_2.html.gz": {
   "quelle": "festivalabroad",
   "url": "https://www.festivalabroad.com/festivals/cinetrip-sparty",
-  "hinweis": "Als Ort nennt die Seite eine Straße. Dass es Budapest ist, steht nicht darin.",
+  "hinweis": "Als Ort nennt die Seite eine Straße. Dass es Budapest ist, steht nicht darin, der Ort bleibt leer.",
   "erwartet": {
    "name": "Cinetrip Sparty",
    "von": "2026-01-31",
    "bis": "2026-12-30",
-   "stadt": "Allatkerti krt. -",
+   "stadt": null,
    "land": "HU",
    "preis": null,
    "acts": 0,

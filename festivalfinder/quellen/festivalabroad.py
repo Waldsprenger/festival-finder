@@ -9,7 +9,7 @@ import re
 
 from ..kern import zeit
 from ..kern.fund import Fund, fund
-from ..kern.orte import ist_land, zahl_oder_nichts
+from ..kern.orte import ist_land, land_code, zahl_oder_nichts
 from ..kern.text import clean, feld
 from ..netz import (Abrufer, erstes_objekt, json_ld_events, sitemap_adressen,
                     sitemap_staende, soup)
@@ -21,6 +21,32 @@ FB = "https://www.festivalabroad.com"
 TITEL = re.compile(r"^(.*?)\s+[–-]\s+(.*?)(?:\s+(\d{4}))?$")
 #: Verweis auf die Länderseite, beschriftet mit dem Ort: „Bend, United States"
 LAENDERSEITE = re.compile(r"^/festivals-in-")
+
+#: Die Quelle streicht aus der Anschrift nur die Ziffern: Von „1012 AB Amsterdam"
+#: bleibt „AB Amsterdam", von „20121 Milano MI" „Milano MI". Je Land, denn
+#: „A Coruña" heißt so.
+_REST = {land: re.compile(muster) for land, muster in {
+    "NL": r"^[A-Z]{2} (?=\S{2})", "AD": r"^AD (?=\S)", "IT": r" [A-Z]{2}$", "CH": r" [A-Z]{2}$",
+    "GB": r"(?: [A-Z]{1,2}){1,2}$", "MT": r" [A-Z]{3}$", "DK": r" [A-Z]$", "SG": r" \d{6}$",
+    "AU": r" (?:ACT|NSW|NT|QLD|SA|TAS|VIC|WA)$"}.items()}
+#: Nur noch das Kürzel: „D YC" war einmal Dublin, „PG" Perugia
+_KUERZEL = re.compile(r"[A-Z]{1,4}(?: [A-Z]{1,3})?")
+_MIT_KUERZEL = {"GB", "IE", "IT", "MT", "NL", "PT"}
+#: Eine Straße statt des Orts: „Rue Ravenstein", „Jamaica Street", „Unterer
+#: Stadtplatz -". Neustadt an der Weinstrasse und Adwick le Street sind Orte.
+_STRASSE = re.compile(
+    r"(?:a )?(?:rue|avenue|via|ul\.) .+|.+ -|\d+ min\b.*|"
+    r"(?!.*\b(?:an der|le) )(?:.*\S)?(?:stra(?:ß|ss)e|straat| street| road|vej)", re.I)
+
+
+def ort_aus(angabe: str, land: str) -> str:
+    """Der Ort aus „Dresden, Germany": Er steht vorn. Leer, wenn dort keiner steht."""
+    ort, land = angabe.split(",")[0].strip(), land_code(land)
+    if land in _REST:
+        ort = _REST[land].sub("", ort).strip()
+    if _STRASSE.fullmatch(ort) or land in _MIT_KUERZEL and _KUERZEL.fullmatch(ort):
+        return ""
+    return ort
 
 
 class FestivalAbroad(Quelle):
@@ -59,8 +85,8 @@ class FestivalAbroad(Quelle):
             return fund(
                 self.name, url, name,
                 von=zeit.aus_iso(d.get("startDate")), bis=zeit.aus_iso(d.get("endDate")),
-                # „Dresden, Germany" — der Ort steht vorn, das Land dahinter
-                stadt=feld(anschrift.get("addressLocality")).split(",")[0],
+                stadt=ort_aus(feld(anschrift.get("addressLocality")),
+                              feld(anschrift.get("addressCountry"))),
                 land=feld(anschrift.get("addressCountry")),
                 ort=feld(platz.get("name")),
                 lat=zahl_oder_nichts(geo.get("latitude")),
@@ -94,5 +120,5 @@ class FestivalAbroad(Quelle):
             return None
         # Ein abgeschnittener Titel macht aus „United States" „United State…";
         # was kein Land mehr ergibt, bleibt lieber leer als falsch.
-        return fund(self.name, url, name, stadt=teile[0],
-                    land=teile[-1] if ist_land(teile[-1]) else "")
+        land = teile[-1] if ist_land(teile[-1]) else ""
+        return fund(self.name, url, name, stadt=ort_aus(teile[0], land), land=land)

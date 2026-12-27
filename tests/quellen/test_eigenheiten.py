@@ -27,6 +27,7 @@ from festivalfinder.kern.orte import ist_land
 from festivalfinder.kern.text import valid_band
 from festivalfinder.quellen import alle
 from festivalfinder.quellen.festileaks import listenseite, termin
+from festivalfinder.quellen.festivalabroad import ort_aus
 from festivalfinder.quellen.festivalinfo import monate, monatsseite
 from festivalfinder.quellen.festivalticker import bands as ft_bands
 from festivalfinder.quellen.thatfestivalsite import acts as tfs_acts
@@ -56,6 +57,38 @@ class TestFestivalabroad:
         assert f.webseite == "https://www.jazztage-dresden.de"
         assert (f.kapazitaet, f.besucher) == ("18000", "")
         assert "Jazz" in f.genre
+
+    @pytest.mark.parametrize("angabe,land,ort", [
+        ("Dresden, Germany", "DE", "Dresden"),
+        # Reste der Postleitzahl, der Provinz, des Kantons, des Bundesstaats
+        ("AB Amsterdam, Netherlands", "NL", "Amsterdam"),
+        ("AK 's-Hertogenbosch, Netherlands", "NL", "'s-Hertogenbosch"),
+        ("KD Afferden Gld, Netherlands", "NL", "Afferden Gld"),
+        ("AD Andorra la Vella, Andorra", "AD", "Andorra la Vella"),
+        ("Reggio Emilia RE, Italy", "IT", "Reggio Emilia"),
+        ("Steinhausen ZG, Switzerland", "CH", "Steinhausen"),
+        ("London E LN, United Kingdom", "GB", "London"),
+        ("Waltham Abbey EN AB, United Kingdom", "GB", "Waltham Abbey"),
+        ("Attard ATD, Malta", "MT", "Attard"), ("Kobenhavn K, Denmark", "DK", "Kobenhavn"),
+        ("Launceston TAS, Australia", "Australia", "Launceston"),
+        ("Singapore 018947, Singapore", "SG", "Singapore"),
+        # Kein Ort mehr übrig
+        ("BH ND, United Kingdom", "GB", ""), ("D YC, Ireland", "IE", ""), ("PG, Italy", "IT", ""),
+        ("Rue Ravenstein, Belgium", "BE", ""), ("Jamaica Street, United Kingdom", "GB", ""),
+        ("ul. Mickiewicza, Poland", "PL", ""), ("Glemmtaler Landesstrasse, Austria", "AT", ""),
+        ("Allatkerti krt. -, Hungary", "HU", ""), ("Galileistraat, Netherlands", "NL", ""),
+        ("90 min. from Vienna, Austria", "AT", ""), ("Unnamed Road, Turkey", "TR", ""),
+        # So heißen die Orte
+        ("A Coruña, Spain", "ES", "A Coruña"), ("Les 2 Alpes, France", "FR", "Les 2 Alpes"),
+        ("NYC, USA", "US", "NYC"), ("Viareggio, Italy", "IT", "Viareggio"),
+        ("Neustadt an der Weinstrasse, Germany", "DE", "Neustadt an der Weinstrasse"),
+        ("Adwick le Street, United Kingdom", "GB", "Adwick le Street"),
+        ("St Andrews, United Kingdom", "GB", "St Andrews"), ("", "", ""),
+    ])
+    def test_reste_der_anschrift_sind_kein_ort(self, angabe, land, ort):
+        """Aus der Anschrift streicht die Quelle nur die Ziffern. Auf der Seite
+        stand deshalb „BW Amsterdam", „Roma RM" oder „Jamaica Street"."""
+        assert ort_aus(angabe, land) == ort
 
     def test_ohne_datenblatt_zaehlt_der_titel(self, netz):
         """„2000trees – Gloucestershire, United Kingdom 2027": Der Termin steht
@@ -801,7 +834,7 @@ class TestThatfestivalsite:
         f = self.lesen(netz, tfs_seite(festivalYears=jahre))
         assert (f.von, f.bis) == (date(2027, 6, 23), date(2027, 6, 27))
         assert (f.stadt, f.ort, f.land) == ("Pilton", "Worthy Farm", "GB")
-        assert (f.besucher, f.lineup) == ("210000", ("Pulp",))
+        assert (f.kapazitaet, f.besucher, f.lineup) == ("210000", "", ("Pulp",))
 
     def test_ohne_passende_ausgabe_zaehlt_das_festival(self, netz):
         f = self.lesen(netz, tfs_seite())

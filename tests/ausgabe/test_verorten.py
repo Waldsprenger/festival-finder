@@ -218,6 +218,21 @@ class TestZweiVonDrei:
                  )[:2] == (43.34, -96.0)
         assert v(fest(**gorge, plz="51237", quellen={"festivalabroad": "x"}))[:2] == (43.34, -96.0)
 
+    def test_auch_in_der_naehe_gilt_die_spielstaette(self):
+        """Das Winnipeg Folk Festival spielt im Birds Hill Park, 31 Kilometer vor
+        der Stadt. Bis Dezember 2026 galt bei 1.871 Festivals die Stadtmitte,
+        obwohl die Quelle das Gelände kannte."""
+        folk = dict(stadt="Winnipeg", land="CA", lat=50.0558, lon=-96.7909)
+        verortung = {"plz": [["R3C", 49.89, -97.14, "CA"]],
+                     "orte": [["Winnipeg", 49.8955, -97.1385, "CA"]]}
+        v = Verorter([], {}, verortung, [], [])
+        assert v(fest(**folk, quellen={"festivalabroad": "x"}))[:2] == (50.0558, -96.7909)
+        assert v.berichtigt == 0, "genauer, aber kein Widerspruch"
+        for mehr in ({"quellen": {"festivalabroad": "x", "festivalsunited": "y"}},
+                     {"quellen": {"wannafest": "x"}}):
+            assert v(fest(**folk, **mehr))[:2] == (49.8955, -97.1385)
+        assert v(fest(**folk, plz="R3C", quellen={"festivalabroad": "x"}))[:2] == (49.89, -97.14)
+
     def test_aber_nicht_mit_einem_zahlendreher(self):
         """Rockaway Beach in Bognor Regis: Die Breite stimmt, der Länge fehlt
         das Minus."""

@@ -16,8 +16,8 @@ Leverkusener Jazztage in Südkorea und Rolling Loud Melbourne in England.
 
 Und zwei von drei Angaben schlagen eine: Liegt der Punkt der Quellseite bei
 einem Ort des genannten Namens und der gewählte weit daneben, gilt der Punkt
-der Quellseite (siehe `_quelle_hat_recht`). Dasselbe gilt ohne Postleitzahl,
-wenn die Quelle die Spielstätte kennt (`_spielstaette`).
+der Quellseite (siehe `_quelle_hat_recht`). Kennt die Quelle die Spielstätte,
+gilt ihr Punkt immer vor dem bloßen Ortsnamen (`_spielstaette`).
 
 Warum der Cache vor dem Ortsverzeichnis steht: Bei mehrdeutigen Namen wählen
 beide verschieden — „Bernau" gibt es dreimal in Deutschland. Keiner hat
@@ -203,8 +203,8 @@ class Verorter:
                 herkunft, punkt = "quelle", quelle
             elif (self._quelle_hat_recht(quelle, punkt, herkunft, stadt, land, code)
                   or not code and self._spielstaette(f, quelle, punkt)):
+                self.berichtigt += entfernung(*quelle, *punkt) > WEIT_DANEBEN
                 herkunft, punkt = "quelle", quelle
-                self.berichtigt += 1
         if not punkt:
             return None, None, land
 
@@ -267,13 +267,16 @@ class Verorter:
         """Kennt die Quellseite die Spielstätte, und der gewählte Punkt kam nur
         vom Ortsnamen?
 
-        Kleine Orte fehlen im Verzeichnis, und dann gewinnt der gleichnamige
+        In der Nähe ist ihr Punkt der genauere: Das Winnipeg Folk Festival liegt
+        31 Kilometer vor der Stadt. Weit daneben liegt meist der Ortsname, denn
+        kleine Orte fehlen im Verzeichnis, und dann gewinnt der gleichnamige
         größere: Das Gorge Amphitheatre in George, Washington, lag in Iowa. Von
         170 solchen Festivals hatte bei neun von zehn die Quellseite recht.
         """
-        return (KENNT_SPIELSTAETTE in f.quellen and NUR_UNGEFAEHR not in f.quellen
-                and entfernung(*quelle, *punkt) > WEIT_DANEBEN
-                and min(abs(quelle[0] - punkt[0]), abs(quelle[1] - punkt[1])) > VERTIPPT)
+        if KENNT_SPIELSTAETTE not in f.quellen or NUR_UNGEFAEHR in f.quellen:
+            return False
+        return (entfernung(*quelle, *punkt) <= WEIT_DANEBEN
+                or min(abs(quelle[0] - punkt[0]), abs(quelle[1] - punkt[1])) > VERTIPPT)
 
     def im_land(self, lat: float, lon: float, land: str) -> bool:
         """Kennt das Verzeichnis im Umkreis von ein, zwei Grad einen Ort dieses

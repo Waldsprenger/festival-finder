@@ -128,7 +128,7 @@ class ThatFestivalSite(Quelle):
             stadt=stadt, land=feld(festival.get("country")), ort=ort,
             lat=zahl_oder_nichts(ausgabe.get("latitude") or festival.get("latitude")),
             lon=zahl_oder_nichts(ausgabe.get("longitude") or festival.get("longitude")),
-            besucher=feld(ausgabe.get("capacity")),
+            kapazitaet=feld(ausgabe.get("capacity")),
             abgesagt="cancel" in feld(ausgabe.get("status")).lower(),
             lineup=acts(ausgabe),
         )

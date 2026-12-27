@@ -311,7 +311,10 @@ Abschnitts in [quellen/](festivalfinder/quellen/). Sieben Beispiele:
   für die, deren nächster Termin noch aussteht („TBA — last edition: 8 Jul
   2026"). Name, Ort und Land stehen dort im Seitentitel; sie kommen terminlos
   mit. Schneidet der Titel das Land ab („United State…"), bleibt das Feld leer
-  statt falsch.
+  statt falsch. Aus der Anschrift streicht die Quelle nur die Ziffern: „AB
+  Amsterdam", „Roma RM", und wo sie die Straße für den Ort hält, „Jamaica
+  Street". Bis Dezember 2026 stand das so auf der Seite, bei gut 100 Festivals;
+  jetzt fällt der Rest weg, und statt der Straße bleibt der Ort leer.
 - **festivism** ist ein Nachschlagewerk: Es führt das Fest, nicht seine nächste
   Ausgabe, und nennt deshalb nie ein Datum. Seine 17 Veranstaltungen im Land
   „XW" sind Konzerte in Minecraft und Roblox — die gibt es wirklich, hinfahren
@@ -1142,12 +1145,14 @@ und Isle of Wight. Die Quellseite allein genügt nicht: Bei der Festung
 Königstein zeigt sie in den Taunus.
 
 Eine Ausnahme gilt für festivalabroad, denn dort steht der Punkt der Spielstätte.
-Fehlt die Postleitzahl und liegt der bloße Ortsname weit daneben, gilt er auch
-allein. Das Gorge Amphitheatre steht bei George in Washington; das Verzeichnis
-kennt nur ein George in Iowa, und vier Festivals lagen 1.900 Kilometer daneben.
-Rund 160 Festivals liegen seither woanders. Von Hand durchgesehen hatte bei neun
-von zehn die Quellseite recht, beim zehnten war auch ihr Punkt falsch oder
-fraglich. Stimmt eine der beiden Zahlen genau
+Fehlt die Postleitzahl, gilt er vor dem bloßen Ortsnamen. In der Nähe ist er der
+genauere: Das Winnipeg Folk Festival liegt 31 Kilometer vor der Stadt, und bis
+Dezember 2026 rechnete die Seite bei 1.871 Festivals ab der Stadtmitte. Weit
+daneben liegt meist der Name: Das Gorge Amphitheatre steht bei George in
+Washington; das Verzeichnis kennt nur ein George in Iowa, und vier Festivals
+lagen 1.900 Kilometer daneben. Rund 160 solche liegen seither woanders. Von Hand
+durchgesehen hatte bei neun von zehn die Quellseite recht, beim zehnten war auch
+ihr Punkt falsch oder fraglich. Stimmt eine der beiden Zahlen genau
 und die andere gar nicht, ist sie vertippt, und es bleibt beim Ortsnamen.
 
 **Das Land ist Bedingung, nicht Wunsch.** Beim Geokodieren stand es einmal nur
@@ -2193,7 +2198,7 @@ Montagslauf auch als Issue ([sperrliste.py](festivalfinder/sperrliste.py)).
 pip install -r requirements.txt && python -m pytest tests -q
 ```
 
-2.165 Tests in rund einer halben Minute, ohne Netz und ohne Datenbestand. Sie halten
+2.198 Tests in rund einer halben Minute, ohne Netz und ohne Datenbestand. Sie halten
 fest, warum die Regeln so aussehen, wie sie aussehen — fast jeder Fall stand
 einmal falsch in den Daten:
 
