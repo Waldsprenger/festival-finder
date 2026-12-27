@@ -154,14 +154,8 @@
   const laenderZu = (kuerzel) => [ISO.has(kuerzel) ? kuerzel : '', KANTONE.has(kuerzel) ? 'CH' : '']
     .filter(Boolean);
 
-  /** Wie nah liegt ein Land? Das eigene zählt zehnfach — das des Browsers und
-      das des schon gesetzten Wohnorts —, weitere Heimatländer fünffach, die
-      übrigen ein- bis dreifach, je nachdem, wie viele Festivals es dort gibt:
-      Gemeint ist eher Valencia in Spanien als das in Venezuela. */
   let festivalsJeLand = null;
-  function landWert(cc, heimat) {
-    if (cc === heimat[0] || (FF.state.home && FF.state.home.land === cc)) return 10;
-    if (heimat.includes(cc)) return 5;
+  function festivalsIn(cc) {
     if (!festivalsJeLand) {
       festivalsJeLand = new Map();
       for (const r of FF.F) {
@@ -169,7 +163,17 @@
         festivalsJeLand.set(land, (festivalsJeLand.get(land) || 0) + 1);
       }
     }
-    return 1 + Math.min(2, (festivalsJeLand.get(cc) || 0) / 50);
+    return festivalsJeLand.get(cc) || 0;
+  }
+
+  /** Wie nah liegt ein Land? Das eigene zählt zehnfach — das des Browsers und
+      das des schon gesetzten Wohnorts —, weitere Heimatländer fünffach, die
+      übrigen ein- bis dreifach, je nachdem, wie viele Festivals es dort gibt:
+      Gemeint ist eher Valencia in Spanien als das in Venezuela. */
+  function landWert(cc, heimat) {
+    if (cc === heimat[0] || (FF.state.home && FF.state.home.land === cc)) return 10;
+    if (heimat.includes(cc)) return 5;
+    return 1 + Math.min(2, festivalsIn(cc) / 50);
   }
 
   /* ---------------- Bundesstaaten ---------------- */
@@ -210,7 +214,7 @@
     { re: muster('([A-Z]{3})\\s?\\d{4}'), laender: ['MT'] },
   ];
   // Vier Ziffern und zwei Buchstaben: „1012 AB" in den Niederlanden — oder
-  // eine Postleitzahl mit Land, „1010 AT", „2000 AU"
+  // eine Postleitzahl mit Land oder Kanton, „1010 AT", „2000 AU", „9000 SG"
   const VIER_ZWEI = muster('(\\d{4})\\s?([A-Z]{2})');
   // Ziffern mit höchstens einem Trenner: „97209", „114 55", „100-0001", „01310-100"
   const ZIFFERN = muster('(\\d{2,7})(?:[-\\s](\\d{2,5}))?');
@@ -242,9 +246,10 @@
     for (const m of gross.matchAll(VIER_ZWEI)) {
       // „1052 Le Mont", „9434 Au": So schreibt man ein Wort, kein Kürzel
       if (/^\p{Lu}\p{Ll}$/u.test(text.slice(m.index, m.index + m[0].length).slice(-2))) continue;
-      if (ISO.has(m[2])) {
-        laender.push(m[2]);
-        dazu(m[1], m[1], [m[2]], 0, m.index, true);
+      const moeglich = laenderZu(m[2]);
+      if (moeglich.length) {
+        laender.push(...moeglich);
+        dazu(m[1], m[1], moeglich, 0, m.index, true);
       }
       dazu(m[0], m[1], ['NL'], 0, m.index);
     }
@@ -836,14 +841,25 @@
     const imOrtsland = (t) => !!gefunden && gefunden.kandidaten.some((o) => o.cc === t.cc);
     const plzSuchen = (welt) => {
       const rangVon = (cc) => { const i = vorzug().indexOf(cc); return i < 0 ? 999 : i; };
+      // „1012 BE" ist für Niederländer Amsterdam, nicht Belgien
+      const eigeneForm = (t) => t.cc === heimat[0] && !!t.k.laender && t.k.laender.length === 1;
       return z.plz.flatMap((k) => plzNachschlagen(k, geo, welt)).sort((a, b) =>
-        (amOrt(b) - amOrt(a)) || (imOrtsland(b) - imOrtsland(a)) || (a.k.rang - b.k.rang)
+        (amOrt(b) - amOrt(a)) || (imOrtsland(b) - imOrtsland(a))
+        || (eigeneForm(b) - eigeneForm(a)) || (a.k.rang - b.k.rang)
         || (rangVon(a.cc) - rangVon(b.cc)) || (b.k.teil - a.k.teil) || (b.k.index - a.k.index)
-        || (landWert(b.cc, heimat) - landWert(a.cc, heimat)));
+        || (landWert(b.cc, heimat) - landWert(a.cc, heimat))
+        || (festivalsIn(b.cc) - festivalsIn(a.cc)));
     };
-    const vorzug = () => [...z.hinweise.laender, ...z.hinweise.staaten.map((s) => s.cc), ...heimat, ...DACH];
-    const eindeutig = (t) => !!t && (amOrt(t) > 0 || z.hinweise.laender.includes(t.cc)
-      || (!!t.k.laender && t.k.laender.length === 1));
+    // „BE" ist Belgien und der Kanton Bern. Schweizer meinen den Kanton
+    const daheimZuerst = (a, b) => (b === heimat[0]) - (a === heimat[0]);
+    const vorzug = () => [...[...z.hinweise.laender].sort(daheimZuerst),
+                          ...z.hinweise.staaten.map((s) => s.cc), ...heimat, ...DACH];
+    const eindeutig = (t) => {
+      if (!t) return false;
+      const [land, ...weitere] = z.hinweise.laender;
+      return amOrt(t) > 0 || (land === t.cc && !weitere.length)
+        || (!!t.k.laender && t.k.laender.length === 1);
+    };
 
     // Beides zuerst im kleinen Verzeichnis, die großen nur bei Bedarf
     ortSuchen(false);
@@ -863,9 +879,13 @@
     }
     // Die Welttabelle nur, wenn DE/AT/CH nicht schon die gemeinte Antwort ist:
     // Wer in Würzburg „97209" eingibt, lädt keine zwei Megabyte Postleitzahlen.
+    // Nur die Form „1012 AB" haben allein die Niederlande: Dort sieht sie nach,
+    // auch wenn es eine 1012 in Lausanne gibt.
+    const fremd = (cc) => !DACH.includes(cc);
+    const auswaerts = z.plz.filter((k) => (k.laender || formenTabelle[k.form] || []).some(fremd));
     const zuerst = treffer.length ? vorzug().slice(0, vorzug().indexOf(treffer[0].cc)) : ['?'];
-    if (!eindeutig(treffer[0]) && zuerst.some((cc) => !DACH.includes(cc))
-      && z.plz.some((k) => (k.laender || formenTabelle[k.form] || []).some((cc) => !DACH.includes(cc)))) {
+    if (!eindeutig(treffer[0]) && auswaerts.length
+      && (zuerst.some(fremd) || auswaerts.some((k) => k.rang < treffer[0].k.rang))) {
       const welt = await plzDerWelt();
       if (welt) treffer = plzSuchen(welt);
       else if (!einzelseite()) { fehlt = true; treffer = []; }
@@ -885,9 +905,12 @@
       };
       const t = treffer[0];
       // „1010" gibt es in Wien und in Lausanne. Wer nichts zum Land gesagt hat
-      // und nicht im eigenen gelandet ist, soll wählen können.
+      // und nicht im eigenen gelandet ist, soll wählen können. Bei „3000 BE"
+      // geht es nur noch um Leuven oder Bern.
+      const { laender } = z.hinweise;
       const sonst = eindeutig(t) || t.cc === heimat[0] ? []
         : treffer.filter((x, i) => x.k === t.k && x.cc !== t.cc
+                                   && (!laender.includes(t.cc) || laender.includes(x.cc))
                                    && treffer.findIndex((y) => y.k === x.k && y.cc === x.cc) === i);
       const andere = sonst.slice(0, HOECHSTENS).map(beschriften);
       return { ...beschriften(t), offen: andere.length > 0, andere };
