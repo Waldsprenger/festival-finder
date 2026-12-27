@@ -1392,8 +1392,8 @@ der 1.135 kommenden Festivals mit Lineup mindestens einen Vorschlag.
 dieselbe Seite, derselbe Service Worker. Gemerkte Suchen, Merkliste und
 Neuigkeiten funktionieren dort genauso, auch offline: `data.js` liegt mitsamt
 `D.neu` im Vorrat des Service Workers. Was im Browser schon gemerkt ist, steht
-unter Android und am Rechner auch in der App. Auf iPhone und iPad beginnt sie
-leer.
+unter Android und am Rechner in Chrome und Edge auch in der App. Auf iPhone und
+iPad beginnt sie leer, ebenso eine App, die Safari am Mac anlegt.
 
 **Was es (noch) nicht gibt: Push und E-Mail.** Beides ginge, kostet aber sehr
 Verschiedenes. Eine Push-Meldung darf inhaltsleer sein — der Service Worker
