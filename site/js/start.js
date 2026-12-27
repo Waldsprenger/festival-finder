@@ -597,7 +597,9 @@
 
     // Die Geodaten im Leerlauf vorladen: Bis jemand „Suchen" drückt oder die
     // Karte öffnet, sind sie meist da — und der erste Bildaufbau wartet nicht.
-    (window.requestIdleCallback || ((f) => setTimeout(f, 300)))(() => FF.geo());
+    // Steht die Frage nach dem Ort noch an, rechnet auch die Suche schon vor.
+    (window.requestIdleCallback || ((f) => setTimeout(f, 300)))(
+      () => (state.antwort.ort ? FF.geo() : FF.wohnortVorbereiten()));
   }
 
   document.addEventListener('DOMContentLoaded', init);

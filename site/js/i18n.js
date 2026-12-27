@@ -1355,7 +1355,7 @@ window.I18N = {
       pl: '{ort}, w pobliżu: {stadt}',
       pt: '{ort}, perto de {stadt}',
       cs: '{ort}, poblíž: {stadt}',
-      fi: '{ort}, lähin kaupunki {stadt}',
+      fi: '{ort}, lähellä: {stadt}',
       sv: '{ort}, nära {stadt}',
       nb: '{ort}, nær {stadt}',
       hr: '{ort}, u blizini: {stadt}',

@@ -997,7 +997,9 @@ Prüfwert über den Inhalt, und eine Datei mit Stand im Namen ändert sich nie.
 Der Service Worker hält sie deshalb ohne Rückfrage vor; neu geladen wird erst,
 wenn sich das Verzeichnis wirklich ändert. Die Seite zeichnet die Liste, bevor
 `geo.js` da ist, und holt sie im Leerlauf nach — Karte und Wohnortsuche warten
-darauf, die Liste nicht.
+darauf, die Liste nicht. Ist die Frage nach dem Ort noch offen, rechnet sie dabei
+in kleinen Stücken vor, was die Suche braucht: Auf einem langsamen Handy dauerte
+die erste Suche sonst drei Sekunden.
 
 Der Code liegt in zwölf Teilen: `karte.js` zeichnet die Landkarte und kennt vom
 Rest nur vier Handgriffe (`start`, `zeichnen`, `setzePins`, `zentrieren`), die
