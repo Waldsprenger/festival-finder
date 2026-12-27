@@ -33,6 +33,9 @@ AUFBEWAHREN_TAGE = 500
 #: Quellen, die nicht Besucher zählen, sondern Plätze
 NENNT_KAPAZITAET = frozenset({"festivalsunited", "festivalplaner", "festivalabroad"})
 
+#: Quellen, die nie einen Termin nennen, also auch keinen mitbestimmt haben
+OHNE_TERMINE = frozenset({"festivism"})
+
 
 def zusammenfuehren(funde: list[Fund], namen: dict[str, str], kuerzel: Kuerzel,
                     heute: date | None = None) -> list[Festival]:
@@ -125,6 +128,10 @@ def vergangene_behalten(festivals: list[Festival], alt: list[Festival], heute: d
     (`_bewahren`): Im Januar führt oft nur noch eines von drei Verzeichnissen
     das alte Jahr, und das Lineup kannte ein anderes.
 
+    Eine Band heißt danach überall, wie sie heute heißt: Die Schreibweise
+    bestimmt die Mehrheit der Funde, und die ändert sich, wenn das alte Jahr
+    herausfällt. 491 Bands standen sonst im Januar doppelt in der Bandsuche.
+
     Mit den vergangenen Ausgaben zur Hand werden danach die kommenden ergänzt
     (`_aus_frueheren_lernen`). Ergänzt und ordnet `festivals`; gibt zurück, wie
     viele dazukamen.
@@ -132,6 +139,8 @@ def vergangene_behalten(festivals: list[Festival], alt: list[Festival], heute: d
     # Erst bereinigen, dann vergleichen: „AMF" steht im alten Bestand neben dem
     # „Amsterdam Music Festival" und ist nach dem neuen Zweitnamen dasselbe
     alt = [_bereinigt(a) for a in alt]
+    schluessel_von = Kuerzel({}).band_key       # ohne Kürzel: LP ist nicht Linkin Park
+    schreibweise = {schluessel_von(b): b for f in festivals for b in f.lineup}
     heute_unter = _im_neuen_bestand(festivals, alt, heute)
     paare = [(a, heute_unter(a)) for a in alt
              if a.von and grenze <= (a.bis or a.von) < heute
@@ -150,6 +159,8 @@ def vergangene_behalten(festivals: list[Festival], alt: list[Festival], heute: d
             einmal[schluessel] = a
     dazu = list(einmal.values())
     festivals.extend(dazu)
+    for f in festivals:
+        f.bands = {k: schreibweise.get(schluessel_von(b), b) for k, b in f.bands.items()}
     _aus_frueheren_lernen(festivals, heute)
     festivals.sort(key=_reihenfolge)
     kennungen_eindeutig(festivals)
@@ -183,11 +194,15 @@ def _im_neuen_bestand(neu: list[Festival], alt: list[Festival],
 
         Später ist ein anderer Termin auf derselben Seite kein Umzug mehr,
         sondern die nächste Ausgabe: Bo-Mit-Rock gibt es im März und im
-        September.
+        September. Außer es ist der Rest von `a`: Fiel eine Quelle weg und nennt
+        die verbliebene einen Tag, der auch vorbei ist und den der alte Bestand
+        nicht kannte, war sie bisher überstimmt. So stand North Sea Jazz im
+        Januar ein zweites Mal da, im November.
         """
-        if (heute - (a.bis or a.von)).days > NAHER_TERMIN:
-            return None
-        return next((b for b in neue.auf_seite(a) if b.von.year == a.von.year), None)
+        frisch = (heute - (a.bis or a.von)).days <= NAHER_TERMIN
+        return next((b for b in neue.auf_seite(a) if b.von.year == a.von.year
+                     and (frisch or b.quellen.keys() < a.quellen.keys()
+                          and (b.bis or b.von) < heute and not vergeben(b, a))), None)
 
     def heute_unter(a: Festival) -> Festival | None:
         w = _woche(a.von)
@@ -253,6 +268,11 @@ def _dieselbe_ausgabe(a: Festival, b: Festival) -> bool:
                  or dieselbe_veranstaltung(a.name, b.name, a.stadt)))
 
 
+#: Was eine vergangene Ausgabe behält, wenn eine ihrer Quellen sie fallen lässt
+_VORHER = ("name", "jahr", "von", "bis", "stadt", "land", "ort", "plz", "lat", "lon",
+           "preis", "webseite", "genre", "besucher", "hinweis")
+
+
 def _bewahren(neu: Festival, alt: Festival) -> None:
     """Einer vergangenen Ausgabe zurückgeben, was sie bis eben noch hatte.
 
@@ -266,6 +286,12 @@ def _bewahren(neu: Festival, alt: Festival) -> None:
     aber nur, wenn eine Quelle wegfiel: Kürzen es dieselben, haben sie es
     berichtigt. Mit den Angaben kommt der Verweis auf die Quelle zurück. Ohne
     ihn wüsste niemand, was zu gehen hat, wenn sie einmal abgeschaltet wird.
+
+    Fiel eine weg, gilt auch bei Termin, Ort und allem Übrigen, was vorher
+    dastand: Das haben alle zusammen gesagt. Die eine, die noch übrig ist,
+    verlegte sonst im Januar 54 Feste, die längst gewesen sind — Sick New World
+    dauerte ein halbes Jahr, und Yard zog von Portugal nach Schweden. War es
+    nur eine ohne Termine, gilt, was die übrigen heute sagen.
     """
     weg = alt.quellen.keys() - neu.quellen.keys()
     if weg or not neu.bands:
@@ -274,6 +300,11 @@ def _bewahren(neu: Festival, alt: Festival) -> None:
     if weg:
         neu.abgesagt = neu.abgesagt or alt.abgesagt
     neu.quellen.update((q, url) for q, url in alt.quellen.items() if q in weg)
+    if weg - OHNE_TERMINE:
+        jetzt = replace(neu)
+        for feld in _VORHER:
+            setattr(neu, feld, getattr(alt, feld))
+        alt = jetzt                      # ergänzt nur noch, was vorher fehlte
     for feld in ("preis", "besucher", "hinweis"):
         setattr(neu, feld, getattr(neu, feld) or getattr(alt, feld))
     if neu.lat is None and (not neu.stadt or derselbe_ort(neu, alt)):

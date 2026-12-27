@@ -191,6 +191,61 @@ class TestVergangeneBehalten:
                fest("Anderes Fest", date(2026, 6, 13), hinweis="Ausverkauft")]
         assert [f.hinweis for f in behalten([], alt)[1]] == ["", "Ausverkauft"]
 
+    def test_eine_band_heisst_auch_im_alten_lineup_wie_heute(self):
+        """Fällt das alte Jahr aus den Funden, kippt die Mehrheit der
+        Schreibweisen. Die Seite führte dieselbe Band dann zweimal, einmal mit
+        den vergangenen und einmal mit den kommenden Festen. LP bleibt LP."""
+        alt = [fest("Kieler Woche", date(2026, 6, 20),
+                    bands={b: b for b in ("Deborah De Luca", "LP", "Nur Damals")})]
+        neu = [fest("Rockharz", date(2027, 7, 1),
+                    bands={b: b for b in ("Deborah de Luca", "Linkin Park")})]
+        assert behalten(neu, alt)[1][0].lineup == ["Deborah de Luca", "LP", "Nur Damals"]
+
+    def test_eine_einzelne_quelle_verlegt_kein_vergangenes_fest(self):
+        """Im Januar räumt eine Quelle ihr 2026 ab, und die verbliebene war
+        überstimmt: Yard zog so von Portugal nach Schweden, und Release Athens
+        dauerte statt zwei Monaten fünf Tage."""
+        alt = [fest("Release Athens", date(2026, 6, 1), date(2026, 7, 31), stadt="Athen",
+                    land="GR", quellen=("festivalticker", "festivalalarm"))]
+        neu = [fest("Release Athens", date(2026, 6, 1), date(2026, 6, 5), stadt="Palaio Faliro",
+                    land="GR", quellen=("festivalalarm",), preis="ab 50 €")]
+        n, [einzig] = behalten(neu, alt)
+        assert (n, einzig.stadt, einzig.bis) == (0, "Athen", date(2026, 7, 31))
+        assert einzig.preis == "ab 50 €"             # was vorher fehlte, kommt dazu
+
+    def test_ein_ueberstimmter_termin_wird_kein_zweites_fest(self):
+        """North Sea Jazz war im Juli. Eine Quelle nannte den November und stand
+        allein, bis die anderen im Januar ihr 2026 abräumten."""
+        alt = [fest("North Sea Jazz", date(2026, 7, 10), date(2026, 7, 12), stadt="Rotterdam",
+                    land="NL", quellen=("festivalticker", "festivalalarm"))]
+        neu = [fest("North Sea Jazz", date(2026, 11, 14), stadt="Rotterdam", land="NL",
+                    quellen=("festivalalarm",))]
+        n, [einzig] = behalten(neu, alt)
+        assert (n, einzig.von, einzig.bis) == (0, date(2026, 7, 10), date(2026, 7, 12))
+
+    def test_die_zweite_ausgabe_desselben_jahres_bleibt_eine_zweite(self):
+        """Bo-Mit-Rock im März und im September, beide vorbei und beide bekannt."""
+        alt = [fest("Bo-Mit-Rock", date(2026, 3, 7)), fest("Bo-Mit-Rock", date(2026, 9, 12))]
+        neu = [fest("Bo-Mit-Rock", date(2026, 9, 12))]
+        n, festivals = behalten(neu, alt)
+        assert n == 1 and [f.von.month for f in festivals] == [3, 9]
+
+    def test_ein_verzeichnis_ohne_termine_haelt_keinen_alten_termin_fest(self):
+        """festivism nennt nie einen Tag. Steht seine Seite jetzt für sich,
+        gilt der berichtigte Termin der übrigen: SXSW begann am 12. März."""
+        alt = [fest("SXSW", date(2026, 3, 10), stadt="Austin", land="US",
+                    quellen=("festivalticker", "festivism"))]
+        neu = [fest("SXSW", date(2026, 3, 12), stadt="Austin", land="US")]
+        festivals = list(neu)
+        vergangene_behalten(festivals, alt, HEUTE, GRENZE, AKTIV | {"festivism"})
+        [einzig] = festivals
+        assert einzig.von == date(2026, 3, 12) and "festivism" in einzig.quellen
+
+    def test_dieselben_quellen_duerfen_sich_berichtigen(self):
+        alt = [fest("Kieler Woche", date(2026, 6, 20), date(2026, 6, 28))]
+        neu = [fest("Kieler Woche", date(2026, 6, 21), date(2026, 6, 28))]
+        assert behalten(neu, alt)[1][0].von == date(2026, 6, 21)
+
 
 class TestAusFrueherenLernen:
     """Einer Ankündigung ohne Termin fehlt meist noch mehr. Was sich von Jahr

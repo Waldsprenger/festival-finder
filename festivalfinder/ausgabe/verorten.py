@@ -16,7 +16,8 @@ Leverkusener Jazztage in Südkorea und Rolling Loud Melbourne in England.
 
 Und zwei von drei Angaben schlagen eine: Liegt der Punkt der Quellseite bei
 einem Ort des genannten Namens und der gewählte weit daneben, gilt der Punkt
-der Quellseite (siehe `_quelle_hat_recht`).
+der Quellseite (siehe `_quelle_hat_recht`). Dasselbe gilt ohne Postleitzahl,
+wenn die Quelle die Spielstätte kennt (`_spielstaette`).
 
 Warum der Cache vor dem Ortsverzeichnis steht: Bei mehrdeutigen Namen wählen
 beide verschieden — „Bernau" gibt es dreimal in Deutschland. Keiner hat
@@ -39,6 +40,14 @@ NAH_AM_ORT = 25
 #: bei Auhausen, die Quellseite zeigt elf Kilometer neben das größere Dornstadt
 #: bei Ulm. Wo die Postleitzahl wirklich irrte, waren es keine sieben.
 NAH_TROTZ_PLZ = 10
+
+#: festivalabroad nennt den Punkt der Spielstätte. Der von festivalsunited ist
+#: oft ein Ersatz, die Mitte Deutschlands oder Basel für die ganze Schweiz.
+KENNT_SPIELSTAETTE = "festivalabroad"
+NUR_UNGEFAEHR = "festivalsunited"
+#: Stimmt eine der beiden Zahlen so genau, in Grad, und die andere gar nicht,
+#: ist sie vertippt: Rockaway Beach in Bognor Regis fehlt das Minus der Länge.
+VERTIPPT = 0.02
 
 #: Wo GeoNames nur den vorderen Teil der Postleitzahl führt („PO30 2DN" als
 #: „PO30", „5991 XC" als „5991"), und wie viele Zeichen hinten fehlen.
@@ -192,7 +201,8 @@ class Verorter:
         if (quelle := self.quellkoordinate(f, land)):
             if not punkt:
                 herkunft, punkt = "quelle", quelle
-            elif self._quelle_hat_recht(quelle, punkt, herkunft, stadt, land, code):
+            elif (self._quelle_hat_recht(quelle, punkt, herkunft, stadt, land, code)
+                  or not code and self._spielstaette(f, quelle, punkt)):
                 herkunft, punkt = "quelle", quelle
                 self.berichtigt += 1
         if not punkt:
@@ -251,6 +261,19 @@ class Verorter:
         if land in PLZ_REST:
             zeugen.append(self.nach_plz.get((code[:-PLZ_REST[land]], land)))
         return any(z and entfernung(*quelle, *z) <= nah for z in zeugen)
+
+    @staticmethod
+    def _spielstaette(f: Festival, quelle: tuple, punkt: tuple) -> bool:
+        """Kennt die Quellseite die Spielstätte, und der gewählte Punkt kam nur
+        vom Ortsnamen?
+
+        Kleine Orte fehlen im Verzeichnis, und dann gewinnt der gleichnamige
+        größere: Das Gorge Amphitheatre in George, Washington, lag in Iowa. Von
+        170 solchen Festivals hatte bei neun von zehn die Quellseite recht.
+        """
+        return (KENNT_SPIELSTAETTE in f.quellen and NUR_UNGEFAEHR not in f.quellen
+                and entfernung(*quelle, *punkt) > WEIT_DANEBEN
+                and min(abs(quelle[0] - punkt[0]), abs(quelle[1] - punkt[1])) > VERTIPPT)
 
     def im_land(self, lat: float, lon: float, land: str) -> bool:
         """Kennt das Verzeichnis im Umkreis von ein, zwei Grad einen Ort dieses

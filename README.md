@@ -739,7 +739,8 @@ Stage"; das fällt weg. Bei „19 Uhr Friffer Galore" und „Kinderband uvm" geh
 nur der Zusatz, die Band bleibt. Englische Wochentage bleiben auch: Wednesday
 und Thursday sind Bands. Und das weiche Trennzeichen, eine unsichtbare Marke
 für den Zeilenumbruch, verschwindet ersatzlos. Mit ihm im Namen stand das
-Bundesjugendorchester zwar im Lineup, aber keine Suche fand es.
+Bundesjugendorchester zwar im Lineup, aber keine Suche fand es. Dasselbe gilt
+für das „¡" mitten im Wort, als das es bei festivalticker ankommt („Bern¡stein").
 
 **Kürzel** stehen in [data/band_aliase.json](data/band_aliase.json) (TBS → The
 Butcher Sisters, ADTR → A Day to Remember …) und wirken an zwei Stellen: Beim
@@ -1029,7 +1030,9 @@ gestanden, und eine echte Störung wäre dahinter nicht zu sehen gewesen.
   Festivals eine übrig, und DAS FEST Karlsruhe verschwand hinter dem Unifest
   Karlsruhe. Nur ein verlegtes Fest geht: Nennt seine Seite in den zwei Wochen
   nach dem alten Termin einen anderen Tag im selben Jahr, hat es an dem alten
-  nie stattgefunden.
+  nie stattgefunden. Und nennt eine Seite nachträglich einen zweiten Tag, der
+  auch schon vorbei ist und den der Bestand nie kannte, war das ein überstimmter
+  Termin und kein zweites Fest.
 * **Und keine Angabe.** Im Januar führt von drei Verzeichnissen oft nur noch
   eines das alte Jahr. Das Fest steht dann noch da, aber Lineup und Preis
   kannte ein anderes. Nachgerechnet für den 4. Januar 2027 hätten 5.917
@@ -1037,8 +1040,13 @@ gestanden, und eine echte Störung wäre dahinter nicht zu sehen gewesen.
   Eintrag fehlt, bekommt er deshalb aus dem alten zurück, mit dem Verweis auf
   die Quelle. Kürzen dieselben Quellen ihr Lineup, haben sie es berichtigt, und
   das kürzere gilt.
+* **Und keine Mehrheit.** Name, Termin und Ort einer vergangenen Ausgabe haben
+  mehrere Quellen zusammen bestimmt. Räumt eine davon ab, bleibt es dabei: Sonst
+  hätte im Januar die zuvor überstimmte Quelle 54 Feste nachträglich verlegt
+  und 110 in eine andere Stadt gesetzt.
 * **Nach den Regeln von heute.** Neue Zweitnamen gelten auch für alte Einträge,
-  und was keine Band ist, fällt auch dort aus dem Lineup.
+  und was keine Band ist, fällt auch dort aus dem Lineup. Jede Band heißt dort
+  so wie in den heutigen Funden, sonst stünde sie zweimal in der Bandsuche.
 * **Nichts von ruhenden Quellen.** War an einem Eintrag eine Quelle beteiligt,
   die ruht oder entfernt ist, bleibt er nicht. Welche Angaben von ihr stammen,
   weiß der Bestand nicht mehr, und ruht eine Quelle, sollen ihre Daten gehen,
@@ -1132,6 +1140,13 @@ gerutscht, wo das größere Dornstadt liegt. Im Dezember 2026 rückte das 104
 Festivals zurecht, darunter Jazzfest Gronau, Rock for People, Electric Picnic
 und Isle of Wight. Die Quellseite allein genügt nicht: Bei der Festung
 Königstein zeigt sie in den Taunus.
+
+Eine Ausnahme gilt für festivalabroad, denn dort steht der Punkt der Spielstätte.
+Fehlt die Postleitzahl und liegt der bloße Ortsname weit daneben, gilt er auch
+allein. Das Gorge Amphitheatre steht bei George in Washington; das Verzeichnis
+kennt nur ein George in Iowa, und vier Festivals lagen 1.900 Kilometer daneben.
+Rund 160 Festivals rückten so an ihren Ort. Stimmt eine der beiden Zahlen genau
+und die andere gar nicht, ist sie vertippt, und es bleibt beim Ortsnamen.
 
 **Das Land ist Bedingung, nicht Wunsch.** Beim Geokodieren stand es einmal nur
 im ersten von vier Versuchen; scheiterte der, suchte der zweite weltweit — und

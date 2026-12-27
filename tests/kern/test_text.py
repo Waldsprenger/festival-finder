@@ -113,6 +113,14 @@ class TestEntschluesseln:
         assert clean(roh) == "Bundesjugendorchester"
         assert fold(clean(roh)) == "bundesjugendorchester"
 
+    def test_auch_wenn_es_als_umgedrehtes_ausrufezeichen_ankommt(self):
+        """So liefert festivalticker 74 Namen auf der Seite des Reeperbahn
+        Festivals. Am Wortanfang gehört das Zeichen dagegen zum Namen."""
+        assert clean("Ab¡so¡lu¡te Treat") == "Absolute Treat"
+        assert clean("Kelly McMi¡cha¡el") == "Kelly McMichael"
+        assert clean("¡Pendejo!") == "¡Pendejo!"
+        assert clean("Hola ¡Globalquerque!") == "Hola ¡Globalquerque!"
+
 
 class TestBandKey:
     def test_getrennt_und_zusammen_ist_dieselbe_band(self):
@@ -211,7 +219,8 @@ class TestValidBand:
         "Freitag", "Freitag 23.", "Samstag – 01.08.2026", "Sonntag, 9. August",
         "10.7.: 16 bis 24 Uhr Sonntag", "11.7.: 15 bis 22 Uhr", "ab 18 Uhr",
         "To be announced", "TBA!", "Surprise", "Secret Act", "Special Guests",
-        "Open Stage", "Programm 2026", "uvm.", "siehe auch BaDaBoom"])
+        "Open Stage", "Programm 2026", "uvm.", "siehe auch BaDaBoom",
+        "Read More", "Many More", "Local Support", "TBD soon", "Zum Line-up"])
     def test_was_der_zeitplan_ins_lineup_traegt(self, kein_name):
         assert bandname(kein_name) == "" and not valid_band(kein_name)
 
