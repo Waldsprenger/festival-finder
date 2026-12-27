@@ -177,6 +177,14 @@ class TestStehenbleiben:
         assert klick.index("const erster = treffer[gezeigt];") < klick.index("nachlegen();")
         assert "$(erster.eintragId).querySelector('button.merk').focus(" in klick
 
+    def test_die_sortierung_ist_am_telefon_zu_lesen(self):
+        """Neben Beschriftung, Fragezeichen und Kartenknopf blieb der Auswahl
+        auf 360 Pixeln nur der Pfeil. Jetzt steht die Beschriftung darüber."""
+        schmal = [inhalt for auswahl, inhalt in re.findall(r"(?m)^  (\.sort-row \w+) \{([^}]*)\}", STIL)
+                  if auswahl in (".sort-row label", ".sort-row select")]
+        assert any("flex: 1 0 100%" in x for x in schmal)
+        assert any("flex: 1 1 11rem" in x for x in schmal)
+
 
 def test_der_haken_fuer_unbekannte_lineups_bleibt_gemerkt():
     """Beim Merken, beim Auspacken und beim Öffnen einer Suche. Ältere Suchen
