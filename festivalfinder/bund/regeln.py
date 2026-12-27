@@ -88,9 +88,9 @@ def dieselbe_veranstaltung(a: str, b: str, ort: str = "") -> bool:
     Zeit stehen. Dann ist ein Unterschied in Ausgabenummer, Ortsnamen,
     Landesnamen oder Umlautschreibung kein Unterschied mehr.
 
-    Nicht darunter fällt ein zusätzliches Wort mit eigener Bedeutung: „Gay
-    Pride Festival" und „Hunkering Gay Pride Festival" stehen am selben Tag in
-    Amsterdam und sind zwei Veranstaltungen.
+    Nicht darunter fällt ein zusätzliches Wort mit eigener Bedeutung: „Innings
+    Festival" und „Extra Innings Festival" laufen am selben Wochenende in Tempe
+    und sind zwei Veranstaltungen.
     """
     if not zahlen_passen(a, b):
         return False

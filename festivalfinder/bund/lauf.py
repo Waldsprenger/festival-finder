@@ -16,8 +16,8 @@ from ..kern import zeit
 from ..kern.festival import Festival, kennungen_eindeutig
 from ..kern.fund import Fund
 from ..kern.orte import land_code, punkt_passt_zum_land
-from ..kern.text import (Kuerzel, band_key, bandname, clean, festival_key, festival_name,
-                         jahr_im_namen)
+from ..kern.text import (Kuerzel, band_key, bandname, city_key, clean, festival_key,
+                         festival_name, jahr_im_namen)
 from ..quellen import RANG
 from . import bandnamen
 from .naehe import derselbe_ort
@@ -129,14 +129,26 @@ def vergangene_behalten(festivals: list[Festival], alt: list[Festival], heute: d
     (`_aus_frueheren_lernen`). Ergänzt und ordnet `festivals`; gibt zurück, wie
     viele dazukamen.
     """
+    # Erst bereinigen, dann vergleichen: „AMF" steht im alten Bestand neben dem
+    # „Amsterdam Music Festival" und ist nach dem neuen Zweitnamen dasselbe
+    alt = [_bereinigt(a) for a in alt]
     heute_unter = _im_neuen_bestand(festivals, alt, heute)
     paare = [(a, heute_unter(a)) for a in alt
              if a.von and grenze <= (a.bis or a.von) < heute
              and a.quellen and set(a.quellen) <= aktiv]
-    dazu = [_bereinigt(a) for a, b in paare if b is None]
     for a, b in paare:
         if b is not None and (b.bis or b.von) < heute:
-            _bewahren(b, _bereinigt(a))
+            _bewahren(b, a)
+    # Auch zwei alte Einträge können nach einem neuen Zweitnamen derselbe sein:
+    # „Different Sounds Festival" ist das Lubliner „Inne Brzmienia"
+    einmal: dict[tuple, Festival] = {}
+    for a in sorted((a for a, b in paare if b is None), key=lambda a: -len(a.quellen)):
+        schluessel = (festival_key(a.name), city_key(a.stadt), a.von)
+        if schluessel in einmal:
+            _bewahren(einmal[schluessel], a)
+        else:
+            einmal[schluessel] = a
+    dazu = list(einmal.values())
     festivals.extend(dazu)
     _aus_frueheren_lernen(festivals, heute)
     festivals.sort(key=_reihenfolge)

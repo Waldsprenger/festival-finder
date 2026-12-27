@@ -53,7 +53,7 @@ class TestFestivalabroad:
         assert f.ort == "Weingut Zimmerling"
         assert (round(f.lat, 3), round(f.lon, 3)) == (51.049, 13.856)
         assert f.webseite == "https://www.jazztage-dresden.de"
-        assert f.besucher == "18000"
+        assert (f.kapazitaet, f.besucher) == ("18000", "")
         assert "Jazz" in f.genre
 
     def test_ohne_datenblatt_zaehlt_der_titel(self, netz):
@@ -794,8 +794,7 @@ class TestThatfestivalsite:
 
     def test_ohne_passende_ausgabe_zaehlt_das_festival(self, netz):
         f = self.lesen(netz, tfs_seite())
-        assert (f.von, f.bis, f.stadt, f.ort) == (date(2027, 6, 23), date(2027, 6, 23),
-                                                  "Somerset", "")
+        assert (f.von, f.bis, f.stadt, f.ort) == (date(2027, 6, 23), None, "Somerset", "")
         assert (f.lat, f.lon) == (51.159085, -2.5834795)
 
     def test_abgesagt(self, netz):
@@ -1138,14 +1137,14 @@ class TestFestivalplaner:
         assert f.name == "Hurricane"
         assert (f.von, f.bis) == (date(2027, 6, 18), date(2027, 6, 20))
         assert (f.stadt, f.land) == ("Scheeßel", "DE")
-        assert (f.preis, f.besucher) == ("199 Euro", "78001")
+        assert (f.preis, f.kapazitaet) == ("199 Euro", "78001")
         assert f.webseite == "https://www.hurricane.de"
         assert f.lineup[:2] == ("Muse", "Phoebe Bridgers") and len(f.lineup) > 40
 
     def test_ausland_mit_ungefaehrem_preis(self, netz):
         f = self.lesen(netz, seite("festivalplaner_2.html.gz"), "roskilde")
         assert (f.name, f.stadt, f.land) == ("Roskilde", "Roskilde", "DK")
-        assert (f.preis, f.besucher) == ("ca. 348 Euro", "100000")
+        assert (f.preis, f.kapazitaet) == ("ca. 348 Euro", "100000")
 
     def test_jedes_jahr_faellt_aus_dem_namen(self, netz):
         """So steht es im Datenblatt der Seite lowlands-2016."""

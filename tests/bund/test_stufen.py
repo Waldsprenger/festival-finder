@@ -1,18 +1,24 @@
-"""Die acht Stufen: Was gehört zusammen — und was ausdrücklich nicht.
+"""Die neun Stufen: Was gehört zusammen — und was ausdrücklich nicht.
 
 Die Fälle sind echte: Jeder stand einmal falsch in den Daten und hat eine
 Stufe oder eine Sicherung nach sich gezogen.
 """
 
+from datetime import date
+
 import pytest
 
 from festivalfinder.bund.lauf import vorbereiten, zusammenfuehren
-from festivalfinder.bund.regeln import (dieselbe_veranstaltung, kernname,
-                                        name_deckt_sich, name_steckt_drin,
+from festivalfinder.bund.regeln import (adresse, dieselbe_veranstaltung, kernname,
+                                        kuendigt_an, name_deckt_sich,
+                                        name_steckt_drin, namen_verwandt,
                                         ort_deckt_sich, schreibweise_gleich,
                                         zahlen_passen)
 from festivalfinder.kern.fund import fund
 from festivalfinder.kern.zeit import aus_deutsch, ueberlappt
+
+#: Welche Ausgabe eine Seite ohne Termin meint, hängt vom Tag des Laufs ab
+HEUTE = date(2026, 1, 1)
 
 
 def f(quelle, name, *, von=None, bis=None, stadt="", land="DE", lineup=(), seite="",
@@ -23,10 +29,10 @@ def f(quelle, name, *, von=None, bis=None, stadt="", land="DE", lineup=(), seite
                 stadt=stadt, land=land, lineup=list(lineup), **rest)
 
 
-def bund(*funde):
+def bund(*funde, heute=HEUTE):
     liste = list(funde)
     namen, _statistik, _doppelt, kuerzel = vorbereiten(liste)
-    return zusammenfuehren(liste, namen, kuerzel)
+    return zusammenfuehren(liste, namen, kuerzel, heute)
 
 
 class TestStufe1Exakt:
@@ -301,6 +307,64 @@ class TestStufe6OhneTermin:
         assert len(nach_termin[aus_deutsch("01.06.2026")].quellen) == 2
         assert len(nach_termin[aus_deutsch("01.06.2027")].quellen) == 1
 
+    def test_eine_vergangene_ausgabe_kuendigt_niemand_an(self):
+        """Im Winter stehen die Seiten der nächsten Ausgabe ohne Termin da.
+        Hunderte davon gingen in der Ausgabe vom letzten Sommer auf, und in
+        der Suche nach vorn fehlten sie."""
+        a = f("festivalticker", "Alle Für Malle", von="27.02.2026", stadt="Hamburg")
+        b = f("festivalsunited", "Alle für Malle", stadt="Hamburg", jahr="2027",
+              hinweis="Termin offen; letzte gefundene Ausgabe 2026")
+        c = f("festivism", "Alle Für Malle", stadt="Hamburg")
+        vorbei, offen = bund(a, b, c, heute=date(2026, 12, 28))
+        assert (vorbei.jahr, vorbei.hinweis, set(vorbei.quellen)) == (
+            "2026", "", {"festivalticker"})
+        assert (offen.jahr, offen.von) == ("2027", None)
+        assert set(offen.quellen) == {"festivalsunited", "festivism"}
+
+    def test_ohne_jahr_ist_die_naechste_gemeint(self):
+        a = f("festivalticker", "Beispielfest", von="01.06.2026", stadt="Bonn")
+        b = f("festivalticker", "Beispielfest", von="01.06.2027", stadt="Bonn")
+        c = f("festivism", "Beispielfest", stadt="Bonn")
+        vorbei, kommend = bund(a, b, c, heute=date(2026, 12, 28))
+        assert set(kommend.quellen) == {"festivalticker", "festivism"}
+        assert set(vorbei.quellen) == {"festivalticker"}
+
+    def test_das_genannte_jahr_gilt(self):
+        a = f("festivalticker", "Beispielfest", von="01.06.2026", stadt="Bonn")
+        b = f("festivalsunited", "Beispielfest", stadt="Bonn", jahr="2027")
+        c = f("festivism", "Beispielfest 2026", stadt="Bonn")
+        erste, zweite = bund(a, b, c)
+        assert (erste.jahr, set(erste.quellen)) == ("2026", {"festivalticker", "festivism"})
+        assert (zweite.jahr, set(zweite.quellen)) == ("2027", {"festivalsunited"})
+
+    def test_die_seite_mit_termin_bleibt_der_verweis(self):
+        """Führt eine Quelle das Fest zweimal, mit und ohne Termin, überschrieb
+        die Seite ohne Termin den Verweis auf die mit."""
+        a = f("festivalsunited", "Beispielfest", von="01.06.2026", stadt="Bonn", seite="2026")
+        b = f("festivalsunited", "Beispielfest", stadt="Bonn", seite="offen",
+              hinweis="Termin noch nicht veröffentlicht")
+        [ergebnis] = bund(a, b)
+        assert ergebnis.quellen == {"festivalsunited": "https://festivalsunited.example/2026"}
+        assert ergebnis.hinweis == ""
+
+    def test_ein_aehnlicher_name_ist_noch_kein_anderer_eintrag(self):
+        """Das Silobrand Festival hing am „Silobrand Frostival", Présences
+        électronique an Présences."""
+        for mit, ohne in (("Silobrand Frostival", "Silobrand Festival"),
+                          ("Présences", "Présences électronique"),
+                          ("Pori Jazz Kids", "Pori Jazz")):
+            a = f("festivalticker", mit, von="24.06.2026", stadt="Bonn")
+            b = f("festivism", ohne, stadt="Bonn")
+            assert len(bund(a, b)) == 2, ohne
+
+    def test_dieselbe_ankuendigung_aus_zwei_quellen(self):
+        """Eine mit Jahr und Adresse, eine nur mit Name und Land."""
+        a = f("festivalsunited", "Africa Festival", stadt="Würzburg", jahr="2027",
+              webseite="https://www.africafestival.org")
+        b = f("festivism", "Africa Festival")
+        [ergebnis] = bund(a, b, heute=date(2026, 12, 28))
+        assert (ergebnis.jahr, ergebnis.stadt) == ("2027", "Würzburg")
+
     def test_ohne_ortsangabe_hilft_die_offizielle_adresse(self):
         # Vier von fünf terminlosen Einträgen nennen keinen Ort. Die Adresse
         # kosmosfestival.fi gehört aber genau einem Fest.
@@ -344,6 +408,15 @@ class TestStufe6OhneTermin:
         c = f("festivism", "Beispielfest")
         assert len(bund(a, b, c)) == 3
 
+    def test_die_karte_kennt_uebersetzte_orte(self):
+        """„Lüttich" und „Liège" sind eine Stadt, „Bonn" und „Köln" zwei."""
+        def drei(ort_a, ort_b, land):
+            a = f("festivalticker", "Les Ardentes", von="02.07.2026", stadt=ort_a, land=land)
+            b = f("festivalabroad", "Les Ardentes", von="01.07.2027", stadt=ort_b, land=land)
+            return bund(a, b, f("festivism", "Les Ardentes", land=land))
+        assert len(drei("Lüttich", "Liège", "BE")) == 2
+        assert len(drei("Bonn", "Köln", "DE")) == 3
+
 
 class TestStufe7GleicheQuelle:
     def test_dieselbe_quelle_zweimal_mit_anderer_schreibweise(self):
@@ -371,6 +444,114 @@ class TestStufe8GleicherPunkt:
         b = f("festivalabroad", "Ganz anderes Fest", von="11.09.2026", stadt="Attard",
               land="MT", lat=35.89, lon=14.44)
         assert len(bund(a, b)) == 2
+
+
+class TestStufe9GleicheAdresse:
+    """Dieselbe eigene Adresse, derselbe erste Tag, ein verwandter Name."""
+
+    def paar(self, a, b, orte=("Lissabon", "Lisbon"), land="PT", seite="https://rockinriolisboa.pt"):
+        return bund(*(f("festivalabroad", name, von="20.06.2026", bis="28.06.2026",
+                        stadt=ort, land=land, webseite=seite)
+                      for name, ort in zip((a, b), orte)))
+
+    def test_eine_quelle_fuehrt_das_fest_unter_zwei_namen(self):
+        assert len(self.paar("Rock in Rio Tejo", "Rock in Rio Tejo Portugal")) == 1
+
+    def test_in_zwei_staedten_sind_es_zwei(self):
+        """Desertfest, Summer Sonic und das Fantasy Filmfest laufen unter einer
+        Adresse am selben Tag in mehreren Städten."""
+        assert len(self.paar("Fantasy Filmfest", "Fantasy Filmfest Nights",
+                             ("Hamburg", "Berlin"), "DE", "https://fantasyfilmfest.com")) == 2
+
+    def test_wer_nur_zu_gast_ist_bleibt_fuer_sich(self):
+        assert len(self.paar("De HangOut", "HOMEGROUND × Killacutz at De HangOut",
+                             ("Velsen-Noord", "Velsen-Noord"), "NL", "https://dehangout.nl")) == 2
+
+    def test_facebook_ist_keine_eigene_adresse(self):
+        """„Sunrise Festival" in Kolberg und in Faro, zwei Tage nacheinander."""
+        a = f("festivalticker", "Sunrise Festival", von="10.07.2026", stadt="Kolberg", land="PL",
+              webseite="https://www.facebook.com/sunrisepl")
+        b = f("festivalabroad", "Sunrise Festival", von="12.07.2026", stadt="Faro", land="PT",
+              webseite="https://www.facebook.com/sunrisept")
+        assert len(bund(a, b)) == 2
+
+
+class TestAnkuendigungMitAndererAdresse:
+    """festivalsunited kündigt 2027 oft nur mit Name und Adresse an."""
+
+    @staticmethod
+    def feste(name, stadt, seite, alte_orte=()):
+        neu = f("festivalsunited", name, jahr="2027", land="DE", webseite=seite)
+        da = f("festivalticker", name, von="06.08.2027", stadt=stadt, land="DE",
+               webseite="https://krachambach.de")
+        alte = [f("festivalticker", name, von=f"{10 + n}.07.2026", stadt=ort, land="DE", seite=ort)
+                for n, ort in enumerate(alte_orte)]
+        return [x for x in bund(neu, da, *alte) if x.jahr == "2027"]
+
+    def test_heissen_mehrere_so_entscheidet_die_adresse(self):
+        assert len(self.feste("Krach am Bach", "Beelen", "http://krachambachfestival.de",
+                              ("Prölsdorf", "Schmiedeberg"))) == 2
+
+    def test_gibt_es_nur_eines_hat_es_die_adresse_gewechselt(self):
+        assert len(self.feste("Baden in Blut", "Weil am Rhein", "https://baden-in-blut.example",
+                              ("Weil am Rhein",))) == 1
+
+
+class TestGleicherNameLautKarte:
+    def test_uebersetzter_ort_und_anderer_beginn(self):
+        """festivalsunited zählt bei den I-Days die ganze Reihe, festivalabroad
+        ab dem zweiten Konzert, und jede nennt Mailand in ihrer Sprache."""
+        a = f("festivalsunited", "I-Days Festival", von="01.06.2026", bis="10.09.2026",
+              stadt="Mailand", land="IT")
+        b = f("festivalabroad", "I-Days Festival", von="25.06.2026", bis="10.09.2026",
+              stadt="Milan", land="IT")
+        assert len(bund(a, b)) == 1
+
+    def test_zwei_staedte_bleiben_zwei(self):
+        a = f("festivalsunited", "Sommer im Park", von="01.06.2026", bis="10.09.2026",
+              stadt="Vellmar")
+        b = f("festivalhopper", "Sommer im Park", von="25.06.2026", bis="10.09.2026", stadt="Gera")
+        assert len(bund(a, b)) == 2
+
+    @pytest.mark.parametrize("zweite_seite, wie_viele", [
+        ("https://paradisecity.be/", 2), ("https://www.facebook.com/x", 3), ("", 3)])
+    def test_was_die_karte_nicht_kennt_klaert_die_adresse(self, zweite_seite, wie_viele):
+        """wannafest nennt nur den letzten Tag und die Nachbargemeinde. Und es
+        führt den Namen ein zweites Mal, deshalb hält sich Stufe 2 zurück."""
+        a = f("festivalsunited", "Paradise City Festival", von="26.06.2026", bis="28.06.2026",
+              stadt="Perk", land="BE", webseite="https://paradisecity.be")
+        b = f("wannafest", "Paradise City", von="28.06.2026", bis="29.06.2026",
+              stadt="Steenokkerzeel", land="BE", webseite=zweite_seite)
+        c = f("wannafest", "Paradise City Open Air", von="05.09.2026", stadt="Brussel", land="BE")
+        assert len(bund(a, b, c)) == wie_viele
+
+    def test_dieselbe_postleitzahl_ist_derselbe_ort(self):
+        a = f("festivalticker", "Beach Bitch Rock", von="22.08.2026", stadt="Alfeld (Leine)",
+              plz="31061", land="DE", webseite="https://www.beachbitchrock.de")
+        b = f("festivalalarm", "Beach B!tch Rock Festival", von="22.08.2026",
+              stadt="Alfeld OT Wispenstein", plz="31061", land="DE",
+              webseite="https://www.beachbitchrock.de/")
+        assert len(bund(a, b)) == 1
+
+
+class TestBesucherUndKapazitaet:
+    def test_besucher_gehen_vor(self):
+        """Ins Ulmer Zelt passen 1.000 Menschen, und über den Sommer kommen
+        80.000. festivalsunited nennt den Platz und steht im Rang vor
+        festivalhopper."""
+        a = f("festivalsunited", "Ulmer Zelt", von="20.05.2026", stadt="Ulm", kapazitaet="1.000")
+        b = f("festivalhopper", "Ulmer Zelt", von="20.05.2026", stadt="Ulm", besucher="80.000")
+        assert bund(a, b)[0].besucher == "80000"
+
+    def test_sonst_zaehlt_die_kapazitaet(self):
+        a = f("festivalsunited", "Ulmer Zelt", von="20.05.2026", stadt="Ulm", kapazitaet="1.000")
+        assert bund(a)[0].besucher == "1000"
+
+    def test_ein_alter_stand_nannte_die_kapazitaet_besucher(self):
+        """Der gespeicherte Stand einer Quelle ist vor der Trennung gelesen."""
+        a = f("festivalsunited", "Ulmer Zelt", von="20.05.2026", stadt="Ulm", besucher="1.000")
+        b = f("festivalhopper", "Ulmer Zelt", von="20.05.2026", stadt="Ulm", besucher="80.000")
+        assert bund(a, b)[0].besucher == "80000"
 
 
 class TestReihenfolgeSpieltKeineRolle:
@@ -423,6 +604,57 @@ class TestVergleiche:
         assert ueberlappt(a0, a1, b0, b1) == ueberlappt(b0, b1, a0, a1) is True
 
 
+class TestAdresse:
+    @pytest.mark.parametrize("url", [
+        "https://www.facebook.com/sunrisepl", "https://m.facebook.com/x",
+        "https://instagram.com/x", "https://linktr.ee/x", "https://www.eventbrite.de/e/1",
+        "https://shop.ticket.io/x", "https://www.eventim.de/x", "", "kein Link"])
+    def test_was_vielen_gehoert_zaehlt_nicht(self, url):
+        assert adresse(url) == ""
+
+    @pytest.mark.parametrize("url, wirt", [
+        ("https://www.Kosmosfestival.fi/", "kosmosfestival.fi"),
+        ("http://tickets.wacken.com/x", "tickets.wacken.com"),
+        ("https://ticketfestival.de", "ticketfestival.de")])
+    def test_eine_eigene_seite_schon(self, url, wirt):
+        assert adresse(url) == wirt
+
+
+class TestNamenVerwandt:
+    def test_nur_ganze_woerter(self):
+        """„Fest Karlsruhe" steckt als Zeichenkette in „Unifest Karlsruhe". Lief
+        nur noch das Unifest, verschwand DAS FEST aus dem Bestand."""
+        assert not namen_verwandt("DAS FEST Karlsruhe", "Unifest Karlsruhe")
+        assert namen_verwandt("Kunst!Rasen", "Kunst!Rasen Bonn")
+
+    @pytest.mark.parametrize("a, b", [
+        ("Innings Festival", "Extra Innings Festival"),
+        ("La Route du Rock", "La Route du Rock Winter"),
+        ("De HangOut", "Homeground at De HangOut"), ("Ruigoord", "Outdoor Series @ Ruigoord")])
+    def test_was_daran_erinnert_ist_noch_nicht_dasselbe(self, a, b):
+        assert not namen_verwandt(a, b)
+
+
+class TestKuendigtAn:
+    """Ohne Termin schützt nur der Name davor, zwei Feste zu verbinden."""
+
+    @pytest.mark.parametrize("a, b, ort", [
+        ("Elbriot Festival", "Elb Riot Festival", "Hamburg"),
+        ("Slottsfjellfestivalen", "Slottsfjell Festival", "Tønsberg"),
+        ("63rd Musical Evenings at St Donatus", "Musical Evenings in St. Donatus", "Zadar"),
+        ("Bumbershoot", "Bumbershoot Music & Arts Festival", "Seattle")])
+    def test_dasselbe_fest(self, a, b, ort):
+        assert kuendigt_an(a, b, ort) and kuendigt_an(b, a, ort)
+
+    @pytest.mark.parametrize("a, b, ort", [
+        ("Cheltenham Music Festival", "Cheltenham Science Festival", "Cheltenham"),
+        ("Bratislava Music Festival", "World Music Festival Bratislava", "Bratislava"),
+        ("Tuska", "Puska", "Helsinki"), ("Awakenings", "Awakenings Upclose", "Spaarnwoude"),
+        ("Let It Roll", "Let It Roll Winter", "Prag")])
+    def test_zwei_feste_einer_stadt(self, a, b, ort):
+        assert not kuendigt_an(a, b, ort) and not kuendigt_an(b, a, ort)
+
+
 class TestDieselbeVeranstaltung:
     """Was zwei Quellen am Namen verschieden handhaben — und was nicht.
 
@@ -452,7 +684,7 @@ class TestDieselbeVeranstaltung:
 
     @pytest.mark.parametrize("a,b,ort", [
         # Ein Wort mit eigener Bedeutung — zwei Feste am selben Tag
-        ("Gay Pride Festival", "Hunkering Gay Pride Festival", "Amsterdam"),
+        ("Innings Festival", "Extra Innings Festival", "Tempe"),
         ("Amsterdam Open Air", "Amsterdam Dance Event", "Amsterdam"),
         # Zwei Abende einer nummerierten Reihe
         ("ИОНОСФЕРА №15", "ИОНОСФЕРА №24", "Sankt-Peterburg"),
@@ -524,12 +756,12 @@ class TestDubletteAusEinerQuelle:
         assert len(bund(a, b)) == 1
 
     def test_zwei_feste_am_selben_tag_bleiben_zwei(self):
-        """„Gay Pride Festival" und „Hunkering Gay Pride Festival" stehen am
-        selben Tag in Amsterdam."""
-        a = f("wannafest", "Gay Pride Festival", von="01.08.2026",
-              stadt="Amsterdam", land="NL")
-        b = f("wannafest", "Hunkering Gay Pride Festival", von="01.08.2026",
-              stadt="Amsterdam", land="NL")
+        """„Innings Festival" und „Extra Innings Festival" laufen im Februar 2027
+        am selben Wochenende in Tempe, unter derselben Adresse."""
+        a = f("festivalabroad", "Innings Festival", von="26.02.2027", stadt="Tempe",
+              land="US", webseite="https://www.inningsfestival.com")
+        b = f("festivalabroad", "Extra Innings Festival", von="26.02.2027", stadt="Tempe",
+              land="US", webseite="https://www.inningsfestival.com")
         assert len(bund(a, b)) == 2
 
     def test_zwei_ausgaben_im_jahr_bleiben_zwei(self):

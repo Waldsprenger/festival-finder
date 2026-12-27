@@ -207,6 +207,12 @@ def orte_passen(gruppe: list[tuple]) -> bool:
                    for a in feste if not a.von for b in feste)
 
 
+def _andere_adresse(a: Festival, b: Festival) -> bool:
+    """Nennen beide eine eigene Adresse, und es sind zwei verschiedene?"""
+    seiten = {adresse(a.webseite), adresse(b.webseite)}
+    return "" not in seiten and len(seiten) == 2
+
+
 def webseite_passt(a: Festival, b: Festival) -> bool:
     """Dieselbe offizielle Adresse — dann ist es dasselbe Fest."""
     seite = adresse(a.webseite)
@@ -242,9 +248,20 @@ def stufe2_quellenpaare(bestand: Bestand) -> None:
     Namens („Kattowitz" und „Katowice").
     """
     nach_name: dict[tuple[str, str], list[tuple]] = {}
+    mit_ort: dict[str, list[Festival]] = {}
     for key, rec in bestand.items():
         for jahrgang in _jahrgaenge(rec):
             nach_name.setdefault((key[0], jahrgang), []).append((key, rec))
+        if rec.stadt:
+            mit_ort.setdefault(fold(rec.name), []).append(rec)
+
+    def meint_ein_anderes(ohne: Festival, gruppe: list[tuple]) -> bool:
+        """Eine Ankündigung ohne Termin und Ort, aber mit einer anderen eigenen
+        Adresse. „Baden in Blut" hat seine nur gewechselt; „Krach am Bach"
+        heißen in Deutschland drei Feste, und dann entscheidet sie."""
+        return (any(_andere_adresse(ohne, rec) for _, rec in gruppe)
+                and not eine_stadt([f for f in mit_ort.get(fold(ohne.name), [])
+                                    if not anderes_land(f.land, ohne.land)]))
 
     for gruppe in nach_name.values():
         gruppe = [(key, rec) for key, rec in gruppe if key in bestand]
@@ -262,6 +279,9 @@ def stufe2_quellenpaare(bestand: Bestand) -> None:
         if len(set(quellen)) != len(quellen):
             continue
         if not (termine_passen(gruppe) and laender_passen(gruppe) and orte_passen(gruppe)):
+            continue
+        if any(meint_ein_anderes(rec, gruppe) for _, rec in gruppe
+               if not rec.von and not rec.stadt):
             continue
         gruppe = sorted(gruppe, key=lambda kr: kr[1].rang)
         _, keep = gruppe[0]
@@ -305,7 +325,9 @@ def stufe4_ueberlappung(bestand: Bestand) -> None:
     Einträge nie.
 
     Wer genau gleich heißt, muss nur noch laut Karte am selben Ort liegen: „I-Days"
-    in „Mailand" und in „Milan", „Paradise City" in Perk und in Steenokkerzeel.
+    in „Mailand" und in „Milan", „Krach am Bach" in Rauhenebrach und im Ortsteil
+    Prölsdorf. Kennt sie einen der Orte nicht, bürgt dieselbe eigene Adresse:
+    „Paradise City" in Perk und in Steenokkerzeel.
     """
     gruppen: dict[tuple[str, str], list[tuple]] = {}
     for key, rec in bestand.items():
@@ -322,8 +344,14 @@ def stufe4_ueberlappung(bestand: Bestand) -> None:
     for key, rec in bestand.items():
         for jahrgang in _jahrgaenge(rec) if rec.von else ():
             gleichnamig.setdefault((jahrgang, key[0]), []).append((key, rec))
-    _paarweise(bestand, gleichnamig,
-               lambda ka, a, kb, b: ueberlappt(a, b) and derselbe_ort(a, b))
+
+    def passt(ka, a, kb, b):
+        if not ueberlappt(a, b):
+            return False
+        am_selben_ort = derselbe_ort(a, b)
+        return webseite_passt(a, b) if am_selben_ort is None else am_selben_ort
+
+    _paarweise(bestand, gleichnamig, passt)
 
 
 def stufe5_schreibweise(bestand: Bestand) -> None:
@@ -488,8 +516,8 @@ def stufe7_gleiche_quelle(bestand: Bestand) -> None:
     Deshalb zum Schluss diese Ausnahme, an drei Seiten gesichert: gleiche
     Stadt, gleicher Jahrgang, überlappender Zeitraum — und derselbe Namenskern.
     Der Kern verzeiht Ausgabenummer, Orts- und Landesnamen im Titel und die
-    Umlautschreibung, sonst nichts: „Gay Pride Festival" und „Hunkering Gay
-    Pride Festival" stehen am selben Tag in Amsterdam und bleiben zwei.
+    Umlautschreibung, sonst nichts: „Innings Festival" und „Extra Innings
+    Festival" laufen am selben Wochenende in Tempe und bleiben zwei.
     """
     gruppen: dict[tuple[str, str], list[tuple]] = {}
     for key, rec in bestand.items():

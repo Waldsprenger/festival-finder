@@ -177,7 +177,7 @@ def _wiedererkannt(festivals: list[Festival], bekannt: dict[str, dict]) -> dict[
     """
     auf_seite: dict[str, list[str]] = {}
     for kennung, e in bekannt.items():
-        for url in e["seiten"]:
+        for url in e.get("seiten") or ():
             auf_seite.setdefault(url, []).append(kennung)
 
     gefunden: dict[str, set[str]] = {}

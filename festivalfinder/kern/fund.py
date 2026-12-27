@@ -83,8 +83,8 @@ def fund(quelle: str, url: str, name: str, *,
       in dem Land, das die Quelle nennt.
     * Preis, Besucherzahl und Webseite müssen sein, was sie behaupten; aus der
       Webseite fallen Werbeparameter wie `utm_source=wannafest`.
-    * Die Kapazität steht für sich: DAS FEST in Karlsruhe hat Platz für 20.000
-      und 250.000 Besucher.
+    * Die Kapazität steht für sich: Ins Ulmer Zelt passen 1.000 Menschen, und
+      über den Sommer kommen 80.000.
     * Ein Act steht einmal im Lineup, auch wenn er an zwei Tagen spielt.
     * Halbe Emojis fallen aus allen Texten heraus.
     """

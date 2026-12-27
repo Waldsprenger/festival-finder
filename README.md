@@ -13,7 +13,7 @@ ohne dass ein Rechner dafür laufen muss.
         │  quellen/          je Quelle eine Datei: Adressen finden, Seite lesen
         ▼
    23.635 Funde              Fund: eingefrorener Datensatz mit festen Feldern
-        │  bund/             acht Stufen gegen Dubletten
+        │  bund/             neun Stufen gegen Dubletten
         ▼
    13.950 Festivals   →   data/festivals.json
         │  ausgabe/          Koordinaten, Preise, Genres, Zahlenreihen
@@ -63,8 +63,10 @@ nichts voneinander.
 | **`bund/`** | **zusammenführen** |
 | `festivalfinder/bund/bandnamen.py` | verbindliche Schreibweisen, Kürzelkollisionen |
 | `festivalfinder/bund/regeln.py` | wann zwei Einträge dasselbe Fest meinen |
-| `festivalfinder/bund/stufen.py` | die acht Stufen |
-| `festivalfinder/bund/lauf.py` | Reihenfolge festlegen, Stufen ausführen |
+| `festivalfinder/bund/termine.py` | über den Zeitraum abstimmen; ein Fest oder zwei Ausgaben |
+| `festivalfinder/bund/naehe.py` | ob zwei Ortsangaben denselben Ort meinen, notfalls nach der Karte |
+| `festivalfinder/bund/stufen.py` | die neun Stufen |
+| `festivalfinder/bund/lauf.py` | Reihenfolge festlegen, Stufen ausführen, Vergangenes behalten |
 | `festivalfinder/bund/webseiten.py` | eine bessere offizielle Adresse, wenn die erste ein altes Jahr nennt |
 | **`ausgabe/`** | **was der Lauf hinterlässt** |
 | `festivalfinder/ausgabe/dateien.py` | `data/festivals.json` und drei CSV-Tabellen |
@@ -701,8 +703,8 @@ zugleich fragten — genau das Drängeln, das der Abstand verhindern soll.
 ## Vom Fund zum Festival
 
 Jede Quelle liefert denselben Datensatz — Name, Zeitraum, Ort, Land,
-Postleitzahl, Spielstätte, Preis, Genre, Besucherzahl, Webseite, Absagestatus,
-Lineup. Danach wird zusammengeführt.
+Postleitzahl, Spielstätte, Preis, Genre, Besucherzahl, Kapazität, Webseite,
+Absagestatus, Lineup. Danach wird zusammengeführt.
 
 **Namen** laufen durch einen gemeinsamen Schlüssel: Kleinschreibung, Akzente
 aufgelöst, `&`/`and` vereinheitlicht, führendes „The", Satzzeichen und
@@ -713,7 +715,18 @@ ein leerer Schlüssel.
 
 **Bandnamen** gruppiert derselbe Schlüssel; je Gruppe gewinnt die häufigste
 Schreibweise. Ein Großbuchstabe am Anfang hat Vorrang, sonst gewänne bei
-Akronymen `b.o.s.c.h.` gegen `B.O.S.C.H.`.
+Akronymen `b.o.s.c.h.` gegen `B.O.S.C.H.`. Bei 1.095 Bands kommen zwei
+Schreibweisen gleich oft vor, „NAFT" und „Naft" je elfmal. Dann entscheidet
+eine feste Reihenfolge und nicht, welche Seite zuerst zurückkam: Sonst hieße
+die Band von Woche zu Woche anders.
+
+Nicht alles, was im Lineup steht, ist eine Band. Gerät der Zeitplan hinein,
+heißt es dort „Freitag 23.", „11.7.: 15 bis 22 Uhr", „Secret Act" oder „Open
+Stage"; das fällt weg. Bei „19 Uhr Friffer Galore" und „Kinderband uvm" geht
+nur der Zusatz, die Band bleibt. Englische Wochentage bleiben auch: Wednesday
+und Thursday sind Bands. Und das weiche Trennzeichen, eine unsichtbare Marke
+für den Zeilenumbruch, verschwindet ersatzlos. Mit ihm im Namen stand das
+Bundesjugendorchester zwar im Lineup, aber keine Suche fand es.
 
 **Kürzel** stehen in [data/band_aliase.json](data/band_aliase.json) (TBS → The
 Butcher Sisters, ADTR → A Day to Remember …) und wirken an zwei Stellen: Beim
@@ -728,29 +741,34 @@ verschiedener Quellen und treffen sich erst beim Zusammenführen.
 
 **Zweitnamen.** Was kein Buchstabenvergleich findet, steht in
 [data/festival_aliase.json](data/festival_aliase.json): „Carnival of Cultures"
-ist der Berliner „Karneval der Kulturen", „Spoorpark Live" heißt ab 2027 „Live
-At Spoorpark", und „Die Schagernacht München" ist ein Tippfehler in genau dem
-Wort, das den Namen ausmacht. Die Liste lässt sich ohne Codeänderung erweitern;
-der Name wird schon beim Einlesen ersetzt, sodass alle Stufen und die Anzeige
-dieselbe Schreibweise sehen. Verglichen wird der ganze Name samt Artikel: Bis
+ist der Berliner „Karneval der Kulturen", das „Danube Island Festival" das
+Donauinselfest, „Spoorpark Live" heißt ab 2027 „Live At Spoorpark", und „Die
+Schagernacht München" ist ein Tippfehler in genau dem Wort, das den Namen
+ausmacht. Die Liste lässt sich ohne Codeänderung erweitern; der Name wird schon
+beim Einlesen ersetzt, sodass alle Stufen und die Anzeige dieselbe Schreibweise
+sehen. Auch der gespeicherte Stand einer Quelle und der alte Bestand gehen
+hindurch, ein neuer Zweitname wirkt also sofort überall. Verglichen wird der
+ganze Name samt Artikel: Bis
 Weihnachten 2026 fiel der weg, und „The Fest", ein Punkfestival in Florida, stand
 als „DAS FEST Karlsruhe" auf der Seite.
 
-**Acht Stufen** führen die Einträge zusammen. Die ersten sechs verlangen
-verschiedene Quellen — dieselbe Quelle führt kein Festival zweimal, wohl aber
-zwei gleichnamige an verschiedenen Orten. Die siebte ist die eng gefasste
-Ausnahme davon:
+**Neun Stufen** führen die Einträge zusammen. Sie verlangen verschiedene
+Quellen — dieselbe Quelle führt kein Festival zweimal, wohl aber zwei
+gleichnamige an verschiedenen Orten. Ausgenommen sind nur Stufe 6, denn eine
+Seite ohne Termin ist eine Übersicht und kein zweites Fest, und die Stufen 7
+und 9, die dafür enger gefasst sind:
 
 | Stufe | Kriterium | Fängt ab |
 |---|---|---|
-| 1 | Name + Jahr + Stadt exakt — außer eine Quelle nennt selbst zwei weit entfernte Termine, oder die Länder unterscheiden sich bei weit entferntem oder fehlendem Termin | den Normalfall; getrennt bleiben Bo-Mit-Rock im März und im September, „Bergenfest" (NO) und „Bergen Live" (NL) |
+| 1 | Name + Jahr + Stadt exakt — außer es sind zwei Ausgaben eines Jahres, oder die Länder unterscheiden sich bei weit entferntem oder fehlendem Termin | den Normalfall; getrennt bleiben Bo-Mit-Rock im März und im September, „Bergenfest" (NO) und „Bergen Live" (NL) |
 | 2 | eindeutige Quellenpaare zu Name + Jahr, Termine höchstens 14 Tage auseinander, kein anderes Land — außer bei derselben offiziellen Adresse | abweichende Ortsschreibweisen („Stemwede" / „Wehdem", „Kattowitz" / „Katowice") |
 | 3 | gleicher Starttermin, dazu derselbe Name **oder** gleicher Ort und gemeinsamer Namensteil | „Kosmos Festival" gegen „Kosmos Festival Chemnitz" |
-| 4 | überlappender Zeitraum + Ort **oder Spielstätte**, Name steckt im anderen, kein Beiprogramm („Road to", „Warm-up", „Afterparty") | um einen Tag versetzte Termine (Neuborn Open Air), Gemeinde gegen Spielstätte (Thallichtenberg / Burg Lichtenberg) |
+| 4 | überlappender Zeitraum + Ort **oder Spielstätte**, Name steckt im anderen, kein Beiprogramm („Road to", „Warm-up", „Afterparty"); bei gleichem Namen genügt derselbe Ort laut Karte | um einen Tag versetzte Termine (Neuborn Open Air), Gemeinde gegen Spielstätte (Thallichtenberg / Burg Lichtenberg), die I-Days in „Mailand" und in „Milan" |
 | 5 | ähnliche Schreibweise (82 %), gleicher Ort, überlappender Zeitraum | „SonneMondSterne", „Elbriot", „Szigit" |
-| 6 | gleicher Name, eine Quelle ohne Termin, gleicher Ort **oder dieselbe offizielle Adresse** | Übersichtsseiten ohne bestätigtes Datum |
+| 6 | eine Quelle ohne Termin, gleicher oder verwandter Name, gleicher Ort **oder dieselbe offizielle Adresse** — und die Ausgabe steht noch bevor | Ankündigungen und Übersichtsseiten ohne bestätigtes Datum |
 | 7 | derselbe Namenskern, gleicher Ort, überlappender Termin — auch aus einer Quelle | „Glücksgefühle" und „Gluecksgefuehle" in Hockenheim; „Time Warp Festival" und „Time Warp Germany" in Mannheim |
 | 8 | gleiche Koordinate, gleicher Tag, verwandter Name | „Hard Summer" und „HARD Summer Music Festival"; „BitterSweet" in Poznań und in Posen |
+| 9 | dieselbe offizielle Adresse, gleicher erster Tag, verwandter Name, höchstens 15 km auseinander — auch aus einer Quelle | „Sea You" am Tunisee und „See You" in Freiburg; „Deichbrand Festival" in Nordholz und „Deichbrand Rockfestival am Meer" in Cuxhaven |
 
 Die Stadt gehört ab Stufe 1 zum Schlüssel, sonst verschmölze das *Irish Spring
 Festival* seine 30 Auftrittsorte zu einem Eintrag. Stufe 2 verzichtet auf den
@@ -776,22 +794,37 @@ Portugal und das in Stockholm sind dagegen wirklich zwei.
 In Stufe 4 genügt ein Überlapp, dafür muss ein
 Name vollständig im anderen stecken — ein gemeinsames Wort allein reicht nicht,
 sonst träfen sich „METAStadt Open Air Wien" und „Afrika Tage Wien" über die
-Stadt im Namen. Stufe 6 sucht über den Namen statt über den Jahrgang, den
-terminlose Einträge gar nicht haben; kommen mehrere Jahrgänge infrage, gewinnt
-der früheste Termin. Vier von fünf terminlosen Einträgen nennen allerdings auch
-keinen Ort — mit dem Ortsvergleich allein blieben 222 Doppeleinträge stehen,
-Karten ohne Termin, ohne Stadt, ohne Preis. Sie nennen aber die offizielle
-Adresse, und `kosmosfestival.fi` gehört genau einem Fest; führt dieselbe
-Adresse zu mehreren Städten, bleibt der Eintrag lieber stehen. Und nennt ein
-terminloser Eintrag weder Ort noch Adresse — 2.493 tun das —, zählt allein der
-Name, aber nur, wenn er im ganzen Land auf eine einzige Stadt zeigt. Zwei
-Schreibweisen gelten dabei als eine Stadt: „Antwerp" und „Antwerpen". Ein Ort,
-der zu keiner Ausgabe passt, zählt wie keiner: festivism nennt oft den Bezirk
-oder den Bundesstaat, „Queensland" etwa für Woodford.
+Stadt im Namen.
 
-Stufe 7 lässt zum Schluss auch zwei Einträge derselben Quelle zusammen. Das ist
-die ausdrückliche Ausnahme von der Regel, dass eine Quelle kein Fest doppelt
-führt; sie sichert sich stattdessen am **Namenskern**.
+**Ohne Termin heißt: die nächste Ausgabe.** Eine Seite ohne Termin kündigt an,
+was kommt, nicht, was war. Nennt sie ein Jahr, gehört sie in Stufe 6 zur
+Ausgabe dieses Jahres und zu keiner anderen. Nennt sie keines, gehört sie zur
+frühesten, die noch nicht vorbei ist. Steht die noch nicht im Bestand, bleibt
+der Eintrag für sich: „Termin offen". Bis Weihnachten 2026 gewann der früheste
+Termin überhaupt, und 1.358 solcher Seiten gingen in einem Fest auf, das vorbei
+war. Von den Festen, die festivalsunited für 2027 schon ohne Tag ankündigt,
+zeigte die Seite 32; jetzt sind es rund 490.
+
+Erkannt wird die Ausgabe am verwandten Namen im selben Ort, sonst an derselben
+offiziellen Adresse. festivism nennt aber nie eine Adresse und nur bei jedem
+zweiten Eintrag eine Stadt. Dort zählt allein der Name, und nur, wenn er im
+ganzen Land auf eine einzige Stadt zeigt. Zwei Schreibweisen gelten dabei als
+eine Stadt: „Antwerp" und „Antwerpen", laut Karte auch „Lüttich" und „Liège".
+Ein Ort, der zu keiner Ausgabe passt, zählt wie keiner: festivism nennt oft den
+Bezirk oder den Bundesstaat, „Queensland" etwa für Woodford. Eine andere eigene
+Adresse spricht dagegen, wenn im Land mehrere Feste so heißen: „Krach am Bach"
+gibt es in Prölsdorf, in Schmiedeberg und in Beelen. Kündigen mehrere Seiten
+dasselbe Fest ohne Termin an, werden sie nach denselben Regeln eins.
+
+Was so für sich bleibt, ist oft karg. Stadt, Land, Postleitzahl, Spielstätte,
+offizielle Adresse und Genre bekommt es deshalb von der jüngsten vergangenen
+Ausgabe desselben Festes, soweit sie fehlen. Termin, Lineup, Preis und
+Besucherzahl nie: Sonst fände eine Suche nach vorn, was vorbei ist. Eine Stadt
+haben damit rund 2.670 statt 1.660 der Einträge ohne Termin, eine Adresse 860
+statt 37.
+
+Stufe 7 lässt auch zwei Einträge derselben Quelle zusammen und sichert sich
+dafür am **Namenskern**.
 
 **Der Namenskern** ist der Name ohne das, was zwei Quellen verschieden
 handhaben: die Ausgabenummer („37. Fränkische Musiktage"), den Ort im Namen
@@ -800,15 +833,27 @@ Unterschied zwischen „ü" und „ue" („Glücksgefühle" gegen „Gluecksgefu
 Alle vier standen doppelt in den Daten.
 
 Er verzeiht aber nichts darüber hinaus. Ein zusätzliches Wort mit eigener
-Bedeutung bleibt ein Unterschied: „Gay Pride Festival" und „Hunkering Gay Pride
-Festival" stehen am selben Tag in Amsterdam und sind zwei Veranstaltungen. Eine
+Bedeutung bleibt ein Unterschied: „Innings Festival" und „Extra Innings
+Festival" laufen am selben Wochenende in Tempe und sind zwei Veranstaltungen. Eine
 Ziffer ebenfalls: „ИОНОСФЕРА №15" und „№24" sind zwei Abende einer Reihe und zu
 90 % dieselbe Zeichenkette — nennen beide Namen Zahlen und sind es andere,
 gehören sie auseinander. Und der Ort fällt nur weg, wenn er auch der Ort des
 Festivals ist, sonst verlöre „Rock am Ring" seinen Ring.
 
+**Stufe 9 fragt die offizielle Adresse.** Was bis dahin doppelt blieb, führt
+meist eine einzige Quelle unter zwei Namen, die keine andere Regel für gleich
+hält. Dieselbe eigene Adresse und derselbe erste Tag bürgen dafür, dass es ein
+Fest ist. Der Name muss trotzdem verwandt sein, und zwar in ganzen Wörtern: „La
+Route du Rock Winter" ist eine andere Ausgabe als „La Route du Rock", und
+„Homeground at De HangOut" findet nur dort statt. Und die Orte dürfen höchstens
+15 km auseinanderliegen: Desertfest, Summer Sonic und das Fantasy Filmfest
+laufen unter einer Adresse am selben Wochenende in mehreren Städten. Eine eigene
+Adresse ist nur, was nicht vielen gehört — Facebook, Instagram, linktr.ee und
+die Ticketshops zählen in keiner Stufe als gemeinsame Adresse.
+
 Zwei Ausgaben desselben Festivals im selben Jahr (Heartbeatz im Juni und im
-September) trennt weiterhin der Termin.
+September) trennt weiterhin der Termin. Ein Fest über Silvester gehört dagegen
+zu beiden Jahren und steht trotzdem nur einmal da.
 
 **Wo der genaue Schlüssel zu viel verbindet.** Stufe 1 fragte bis Oktober 2026
 nur nach Name, Jahr und Stadt. Das verband dreierlei, was nicht zusammengehört:
@@ -817,9 +862,14 @@ nur nach Name, Jahr und Stadt. Das verband dreierlei, was nicht zusammengehört:
   in Münster fünfmal, festivalticker Bo-Mit-Rock im März und im September — je
   mit eigener Seite. Daraus wurde ein Eintrag mit dem frühesten Termin und der
   Adresse der zuletzt gelesenen Seite. Jetzt gilt: Nennt **eine Quelle selbst**
-  zwei Termine, die mehr als 14 Tage auseinanderliegen, sind es zwei Feste.
-  Nennt nur eine Quelle einen abweichenden Termin, irrt sie meist —
-  festival-alarm datierte Elbjazz auf den Juni —, und es bleibt bei einem.
+  zwei getrennte Termine, sind es zwei Ausgaben, auch an zwei Wochenenden
+  hintereinander wie beim Mittelalterfest in Bückeburg. Tage, die aneinander
+  anschließen, sind eine: Das Irish Heartbeat Festival in Eisleben hat je Abend
+  eine eigene Seite. Zwei sind es auch, wenn **zwei Quellen gemeinsam** einen
+  anderen Termin nennen als die übrigen: London Calling in Amsterdam gibt es im
+  Mai und im Oktober, und jede Quelle führt nur eines davon. Nennt dagegen eine
+  einzelne Quelle einen abweichenden Termin, irrt sie meist — festival-alarm
+  datierte Elbjazz auf den Juni —, und es bleibt bei einem.
 * **Zwei Länder.** „Bergenfest" in Norwegen und „Bergen Live" in den
   Niederlanden haben denselben Schlüssel. Und festivism führt „Edgefest" für
   Kanada, Neuseeland und die USA ohne Ort und Termin; aus allen dreien wurde
@@ -835,14 +885,37 @@ nur nach Name, Jahr und Stadt. Das verband dreierlei, was nicht zusammengehört:
   Konzertreihe ICÓNICA in Sevilla beginnt bei drei Quellen am 29. Mai, am 1.
   und am 17. Juni und ist trotzdem eine.
 
-Zusammen 24 Festivals mehr, jedes mit dem Link auf seine eigene Seite. Weil sich die getrennten Einträge Name, Jahr und Ort teilen, bekommen
-sie für Preisgeschichte und Neuzugänge einen Zusatz zur Kennung — das Land oder
-den Termin. Der früheste behält die bisherige, damit kein bekanntes Fest über
-Nacht als neu erscheint.
+Jedes der getrennten Feste führt auf seine eigene Seite. Weil sich die Einträge
+Name, Jahr und Ort teilen, bekommen sie für Preisgeschichte und Neuzugänge einen
+Zusatz zur Kennung — das Land oder den Termin. Der früheste behält die
+bisherige.
 
 Beim Verbinden füllt jede Quelle die Lücken der anderen, Genres werden
-gesammelt statt ersetzt, eine Absage aus einer Quelle genügt, und der Zeitraum
-spannt vom frühesten Beginn bis zum spätesten Ende.
+gesammelt statt ersetzt, und eine Absage aus einer Quelle genügt. Besucherzahl
+und Kapazität bleiben auseinander: Ins Ulmer Zelt passen 1.000 Menschen, und
+über den Sommer kommen 80.000. festivalsunited, festivalplaner und
+festivalabroad nennen den Platz, die übrigen die Besucher. Die Besucherzahl geht
+vor; die Kapazität steht nur da, wenn niemand Besucher nennt.
+
+**Über den Zeitraum stimmen die Quellen ab.** Die eine zählt den Anreisetag mit,
+die andere nennt nur den Haupttag, die dritte rechnet bis zum Morgen danach.
+Früher spannte der Zeitraum vom frühesten Beginn bis zum spätesten Ende, und
+damit gewann immer, wer sich nach außen irrte. Jetzt gilt für Beginn und Ende je
+der Tag, den die meisten nennen, bei Gleichstand der Rang der Quelle.
+
+* **Wer kein Ende nennt, stimmt darüber nicht mit ab.** „Ende unbekannt" ist
+  etwas anderes als ein eintägiges Fest. Erst wenn niemand eines kennt, zählt
+  der eine Tag.
+* **wannafest zählt nur, wenn sonst niemand einen Termin nennt.** Es führt
+  mehrtägige Feste meist mit dem letzten Tag und rechnet ihn bis zum Morgen
+  danach. Bei 144 Festen, für die sich zwei andere Quellen einig sind, stimmte
+  dort der Beginn 33-mal und das Ende 45-mal.
+* **Ein vertipptes Ende fällt auf.** Dauert ein Fest über 31 Tage und nennen zwei
+  Quellen oder eine andere Ausgabe höchstens 14, gilt die kürzere Dauer. „Rock im
+  Feld" stand mit „20.08. bis 22.12." sonst in jeder Suche des Herbstes.
+
+An den Funden vom Dezember 2026 änderte das den Zeitraum von rund 110
+Festivals.
 
 **Die offizielle Adresse** kommt von der Quelle, die im Rang vorn steht. Nennt sie
 ein früheres Jahr als das des Festivals („wurzelfestival2022.reservix.de"), gilt
@@ -894,18 +967,20 @@ mit „Rock In Rio Lisbon" und „Les Eurockéennes" mit „Les Eurockéennes de
 Belfort". „Krach am Bach" bleibt vierfach, weil festivalticker drei der vier
 Orte selbst führt — die Regel schützt genau diesen Fall.
 
-Drei Paare bleiben getrennt, jedes aus einem Grund, der die Regel nicht
-aufweicht:
+Drei Paare blieben damals getrennt, jedes aus einem Grund, der die Regel nicht
+aufweicht: Eine weitere Lockerung träfe auch die 45 Paare, die zwei Jahrgänge
+oder zwei Ausgaben desselben Jahres sind — und die gehören auseinander. Seit
+Weihnachten 2026 stehen auch diese drei nicht mehr doppelt da: Release Athens
+erkennt Stufe 4 am gleichen Namen und an der Karte, „Nig Rock Festival" ist als
+Zweitname von „Nigrock" eingetragen, und das Land Beyond Festival führt nur noch
+eine Quelle.
 
-| Paar | Warum getrennt |
-|---|---|
-| Release Athens, 1.6. und 17.6. | 16 Tage; die Frist liegt bei 14 |
-| Land Beyond Festival, 1.5. und 24.5. | 23 Tage |
-| „Nig Rock Festival" / „Nigrock" | Schlüssel „nig rock" gegen „nigrock" — die Stufe für Schreibweisen verlangt denselben Ort, hier steht „Geestland - Bad Bederkesa" gegen „Bad Bederkesa" |
-
-Drei von 13.496 sind die Grenze dessen, was ohne Raten zu holen ist. Jede
-weitere Lockerung träfe auch die 45 Paare, die zwei Jahrgänge oder zwei
-Ausgaben desselben Jahres sind — und die gehören auseinander.
+An den 19.518 Funden vom Dezember 2026 noch einmal nachgezählt, vor und nach dem
+Umbau: 71 Feste, die doppelt dastanden, sind jetzt eines, jedes einzeln
+angesehen, und drei teilten sich zu Recht in zwei Ausgaben. Getrennt bleibt, was
+nur ähnlich klingt.
+Zwei echte Festivals zu einem zu machen, wiegt schwerer als eine übrige
+Doppelung.
 
 ### Vergangenes bleibt 500 Tage
 
@@ -931,16 +1006,26 @@ gestanden, und eine echte Störung wäre dahinter nicht zu sehen gewesen.
 * **Nichts doppelt.** Steht dieselbe Ausgabe noch da, gilt der neue Eintrag —
   auch unter anderem Namen: Räumt die Quelle ab, die bisher den Namen gab,
   gibt ihn jetzt eine andere. Verlangt werden derselbe Termin auf zwei Wochen
-  genau, dasselbe Land und ein gleicher oder verwandter Name, bei verwandtem
-  Namen auch derselbe Ort. Zwei Stadtfeste am selben Wochenende sind zwei
-  Feste.
-* **Nichts geht verloren.** Im Januar führt von drei Verzeichnissen oft nur
-  noch eines das alte Jahr. Das Fest steht dann noch da, aber Lineup und Preis
+  genau und dieselbe Quellseite, oder derselbe Ort und ein gleicher oder
+  verwandter Name. Zwei Stadtfeste am selben Wochenende sind zwei Feste. Das
+  Land darf abweichen, wenn Name, Ort und Tag gleich sind: Es wird mitunter
+  berichtigt oder nachgetragen.
+* **Kein Fest geht verloren.** Beschreibt eine Quellseite inzwischen die nächste
+  Ausgabe, bleibt die vergangene trotzdem stehen. Und der Ort zählt auch bei
+  gleichem Namen: Vorher blieb von den vierundzwanzig Stationen des Irish Folk
+  Festivals eine übrig, und DAS FEST Karlsruhe verschwand hinter dem Unifest
+  Karlsruhe. Nur ein verlegtes Fest geht: Nennt seine Seite in den zwei Wochen
+  nach dem alten Termin einen anderen Tag im selben Jahr, hat es an dem alten
+  nie stattgefunden.
+* **Und keine Angabe.** Im Januar führt von drei Verzeichnissen oft nur noch
+  eines das alte Jahr. Das Fest steht dann noch da, aber Lineup und Preis
   kannte ein anderes. Nachgerechnet für den 4. Januar 2027 hätten 5.917
   vergangene Ausgaben 29.000 ihrer 52.000 Auftritte verloren. Was dem neuen
   Eintrag fehlt, bekommt er deshalb aus dem alten zurück, mit dem Verweis auf
   die Quelle. Kürzen dieselben Quellen ihr Lineup, haben sie es berichtigt, und
   das kürzere gilt.
+* **Nach den Regeln von heute.** Neue Zweitnamen gelten auch für alte Einträge,
+  und was keine Band ist, fällt auch dort aus dem Lineup.
 * **Nichts von ruhenden Quellen.** War an einem Eintrag eine Quelle beteiligt,
   die ruht oder entfernt ist, bleibt er nicht. Welche Angaben von ihr stammen,
   weiß der Bestand nicht mehr, und ruht eine Quelle, sollen ihre Daten gehen,
@@ -1220,8 +1305,8 @@ jemand sucht.
 einschließlich, denn die Quellen nennen runde Zahlen, und sie stehen einmal in
 `site/js/zustand.js`; die Beschriftungen in allen Sprachen lesen sie von dort.
 Gezählt wird, wie eine Quelle es nennt — manche Veranstalter zählen einen Tag,
-manche alle zusammen —, also genügt die Zahl für eine Einordnung, nicht für
-mehr. Im Lauf vom 21. Dezember 2026 nannte eine Quelle sie für 78 % der
+manche alle zusammen, und nennt niemand Besucher, steht da, wie viele Platz
+haben —, also genügt die Zahl für eine Einordnung, nicht für mehr. Im Lauf vom 21. Dezember 2026 nannte eine Quelle sie für 78 % der
 kommenden Festivals mit Termin, aber nur für 17 der 3.938 ohne Termin; von
 denen mit Zahl waren 48 % klein, 34 % mittel und 18 % groß.
 Mehrere Stufen dürfen zugleich gelten („klein oder mittel"). Festivals ohne
@@ -1383,7 +1468,8 @@ Auskunft, aber einmal je Sache statt einmal je Ereignis — und damit ohne
 Zeitfenster, das irgendwann abläuft und Änderungen still verschluckt.
 
 Begrenzt wird trotzdem, nur an der richtigen Stelle: Ein Festival, das aus
-allen Quellen verschwunden ist, fällt nach 60 Tagen heraus. Die Aufzeichnung
+allen Quellen verschwunden ist, fällt nach 60 Tagen heraus, eine Band, die im
+Lineup fehlt, ebenso. Die Aufzeichnung
 wächst deshalb nicht mit den Jahrgängen, sondern bleibt so groß wie der
 Bestand.
 
@@ -1415,17 +1501,27 @@ Vier Entscheidungen, die dahinterstehen:
 
 Was dazugekommen ist, rechnet der Lauf aus, nicht der Browser:
 [werkzeug/neuheiten.py](festivalfinder/werkzeug/neuheiten.py) hält in
-`data/bestand_verlauf.json` fest, seit wann es welches Festival gibt und seit
-wann welche Band in seinem Lineup steht. Beim Bauen wird daraus `D.neu` —
-Tagesnummern ab dem Beginn der Aufzeichnung, nicht Datumsangaben: Aus
-„2027-03-14" wird eine dreistellige Zahl.
+`data/bestand_verlauf.json` fest, seit wann es welches Festival gibt, auf
+welchen Quellseiten es steht und seit wann welche Band in seinem Lineup. Beim
+Bauen wird daraus `D.neu` — Tagesnummern ab dem Beginn der Aufzeichnung, nicht
+Datumsangaben: Aus „2027-03-14" wird eine dreistellige Zahl.
 
-Zwei Regeln halten die Aufzeichnung ruhig: Der erste Lauf meldet nichts — ohne
-Vergleichsstand wären alle 13.338 Festivals neu; der Tag, an dem sie begann,
-steht als `beginn` in der Datei, und was dieses Datum trägt, gilt dauerhaft als
-„schon immer da". Und ein Festival, das einen Lauf lang fehlt, ist nicht
-verschwunden: Solange festivalticker den Serverlauf abwies, fehlten rund 800;
-ohne Geduld wären sie bei der Rückkehr allesamt „neu" gewesen.
+Drei Regeln halten die Aufzeichnung ruhig:
+
+* **Der erste Lauf meldet nichts.** Ohne Vergleichsstand wären alle 13.338
+  Festivals neu. Der Tag, an dem sie begann, steht als `beginn` in der Datei,
+  und was dieses Datum trägt, gilt dauerhaft als „schon immer da".
+* **Was einen Lauf lang fehlt, ist nicht verschwunden.** Solange festivalticker
+  den Serverlauf abwies, fehlten rund 800 Festivals; ohne Geduld wären sie bei
+  der Rückkehr allesamt „neu" gewesen. Für eine Band im Lineup gilt dasselbe.
+* **Ein anderer Name macht nichts neu.** Die Kennung eines Festivals besteht aus
+  Name, Jahr und Ort, und davon ändert sich immer etwas: Fällt eine Quelle weg,
+  gibt eine andere den Namen, aus „Lüttich" wird „Liège", aus „Termin offen" ein
+  Tag. Findet der Lauf eine der alten Quellseiten wieder, im selben Jahr oder in
+  offenem, ist es dasselbe Festival. Bands erkennt er am Schlüssel, nicht an der
+  Schreibweise. Mitte Februar 2027 läuft der Stand von festivalticker aus. Ohne
+  diese Regel wären an dem Tag 472 Festivals und 824 Bands „neu" gewesen, mit ihr
+  im Probelauf keines und keine.
 
 **Die Merkliste.** Der Stern vor dem Namen einer Karte setzt ein einzelnes
 Festival auf eine Liste über den Schritten; ohne gemerktes Festival ist sie
@@ -1830,11 +1926,12 @@ einmal falsch in den Daten:
 | `tests/netz/test_unveraendert.py` | was gleich blieb, bleibt liegen: Stand der Quelle, bedingte Anfrage (304), Frist von vier bis sechs Wochen, Aufräumen |
 | `tests/quellen/test_korpus.py` | die Leser an 20 echten, eingefrorenen Seiten, fünf davon gekürzt |
 | `tests/quellen/test_eigenheiten.py` | was einzelne Quellen anders machen als alle anderen |
-| `tests/bund/test_stufen.py` | die acht Stufen, jede mit ihrer Sicherung |
+| `tests/bund/test_stufen.py` | die neun Stufen, jede mit ihrer Sicherung |
+| `tests/bund/test_termine.py` | über den Zeitraum abstimmen, zwei Ausgaben eines Jahres, Feste über Silvester |
 | `tests/bund/test_bandnamen.py` | Kürzel abschalten, ohne dass es abfärbt |
 | `tests/bund/test_verluste.py` | beim Zusammenführen geht keine Quelladresse verloren |
 | `tests/bund/test_webseiten.py` | eine Adresse mit altem Jahr nur, wenn keine Quelle und keine andere Ausgabe eine bessere kennt |
-| `tests/bund/test_vergangen.py` | vergangene Ausgaben 500 Tage behalten: nichts doppelt, nichts von ruhenden Quellen |
+| `tests/bund/test_vergangen.py` | vergangene Ausgaben 500 Tage behalten: nichts doppelt, nichts verloren, nichts von ruhenden Quellen; was eine Ankündigung von ihnen bekommt und was nie |
 | `tests/ausgabe/test_daten_js.py` | die Prüfung jeder Zahlenreihe vor dem Ausliefern; ein Fehler kostet nur das eine Festival |
 | `tests/ausgabe/test_pwa.py` | der Service Worker: die Hülle nur als Ganzes, Prüfsumme über jedes Byte, kein geteilter Link im Speicher |
 | `tests/ausgabe/test_verorten.py` | vier Ränge auf dem Weg zur Koordinate, das Land als Bedingung, zwei von drei Angaben |
@@ -1850,7 +1947,7 @@ einmal falsch in den Daten:
 | `tests/test_gedaechtnis.py` | das Gedächtnis des Serverlaufs: der neuere Stand gewinnt, nichts landet außerhalb von `data/`, was von den drei entfernten Quellen stammen kann, geht, ein gescheitertes Packen lässt das letzte liegen, und ohne Gedächtnis endet der Lauf |
 | `tests/test_workflow.py` | der Ablauf auf GitHub: Das Gedächtnis wird geprüft, bevor gesammelt oder gebaut wird; fehlt es, legt der Lauf auch keines ab und meldet sich |
 | `tests/test_meldung.py` | ein Issue je Problemlage: öffnen, kommentieren, schließen |
-| `tests/test_neuheiten.py` | seit wann wir was kennen — und wann das schweigt |
+| `tests/test_neuheiten.py` | seit wann wir was kennen — und wann das schweigt: anderer Name, andere Schreibweise, eine Quelle weniger |
 | `tests/test_chronik.py` | genau eine Zeile je Monat, auch nach einer Pause |
 | `tests/test_werkzeug_netz.py` | Ausfall des Kartendienstes ist kein „Ort unbekannt"; Postleitzahlen der Welt verdichten |
 | `tests/test_dateien.py` | JSON schreiben und lesen, auch bei Abbruch mittendrin |
@@ -2274,9 +2371,14 @@ Ausfall wird morgen erneut gefragt.
   für claude.ai kennt nur DE/AT/CH und Orte ab 15.000 Einwohnern; die großen
   Verzeichnisse lägen dort nur unnötig im Gewicht.
 - **3.938 Festivals haben keinen Termin.** Sie kommen aus festivism und aus
-  den festivalabroad-Seiten, deren nächste Ausgabe noch nicht feststeht.
+  den festivalabroad-Seiten, deren nächste Ausgabe noch nicht feststeht. Seit
+  Weihnachten 2026 stehen dazu rund 1.000 Ankündigungen da, die bis dahin in
+  vergangenen Ausgaben verschwanden, viele davon von festivalsunited für 2027.
   Voreingestellt sind sie ausgeblendet; der Schalter „Festivals ohne Termin
   mitzeigen" holt sie herein.
+- **Kennt nur wannafest ein mehrtägiges Fest, fehlen seine ersten Tage.** Die
+  Quelle nennt meist nur den letzten. Sobald eine zweite einen Termin nennt, gilt
+  deren Angabe.
 - **Lineups gibt es für 4.328 Festivals**, überwiegend aus festivalsunited und
   festivalhopper. festivalabroad hat 10.000 Künstlerseiten, die
   Auftritte nennen könnten — in einer Stichprobe von acht hatte genau eine

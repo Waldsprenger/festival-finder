@@ -18,9 +18,17 @@ class TestTrichter:
     def test_grundform(self):
         f = fund("festivalticker", "https://x/y", "Testival",
                  von=date(2026, 6, 1), stadt="Kiel", land="DE")
-        assert f.bis == date(2026, 6, 1)        # ein Tag heißt von = bis
+        assert f.bis is None        # „kein Ende genannt" ist kein eintägiges Fest
         assert f.jahr == "2026"
         assert f.lineup == ()
+
+    def test_kapazitaet_ist_keine_besucherzahl(self):
+        f = fund("festivalsunited", "u", "Ulmer Zelt", kapazitaet="1.000")
+        assert (f.kapazitaet, f.besucher) == ("1000", "")
+
+    def test_ein_alter_stand_kennt_das_feld_noch_nicht(self):
+        """Der gespeicherte Stand einer Quelle wird Wochen später gelesen."""
+        assert Fund(quelle="festivalsunited", url="u", name="X").kapazitaet == ""
 
     def test_termin_schlaegt_jahresangabe(self):
         """„Sommer im Park Gera 2027" mit Termin im August 2026: Der Termin ist

@@ -70,10 +70,13 @@ def derselbe_ort(a: Festival, b: Festival) -> bool | None:
 
     Manche Quelle schreibt die Spielstätte ins Ortsfeld („Airport Weeze").
     Deshalb zählt auch, wenn der Ort der einen Seite die Spielstätte der
-    anderen ist.
+    anderen ist. Und dieselbe Postleitzahl: „Alfeld OT Wispenstein" kennt
+    keine Karte, „Alfeld (Leine)" hat dieselbe 31061.
     """
     if not a.stadt or not b.stadt:
         return None
+    if a.plz and a.plz == b.plz and (a.land or b.land) == (b.land or a.land):
+        return True
     ort_a, ort_b = city_key(a.stadt), city_key(b.stadt)
     if (ort_deckt_sich(ort_a, ort_b) or ort_deckt_sich(ort_a, city_key(b.ort))
             or ort_deckt_sich(city_key(a.ort), ort_b)):
