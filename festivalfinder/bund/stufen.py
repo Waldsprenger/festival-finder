@@ -303,6 +303,9 @@ def stufe4_ueberlappung(bestand: Bestand) -> None:
     festivalhopper die Burg Lichtenberg als Ort, die anderen Quellen die
     Gemeinde Thallichtenberg — ohne diesen zweiten Schlüssel treffen sich die
     Einträge nie.
+
+    Wer genau gleich heißt, muss nur noch laut Karte am selben Ort liegen: „I-Days"
+    in „Mailand" und in „Milan", „Paradise City" in Perk und in Steenokkerzeel.
     """
     gruppen: dict[tuple[str, str], list[tuple]] = {}
     for key, rec in bestand.items():
@@ -314,6 +317,13 @@ def stufe4_ueberlappung(bestand: Bestand) -> None:
 
     _paarweise(bestand, gruppen,
                lambda ka, a, kb, b: ueberlappt(a, b) and name_deckt_sich(ka[0], kb[0]))
+
+    gleichnamig: dict[tuple[str, str], list[tuple]] = {}
+    for key, rec in bestand.items():
+        for jahrgang in _jahrgaenge(rec) if rec.von else ():
+            gleichnamig.setdefault((jahrgang, key[0]), []).append((key, rec))
+    _paarweise(bestand, gleichnamig,
+               lambda ka, a, kb, b: ueberlappt(a, b) and derselbe_ort(a, b))
 
 
 def stufe5_schreibweise(bestand: Bestand) -> None:
