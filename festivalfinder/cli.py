@@ -28,7 +28,7 @@ from pathlib import Path
 from urllib.parse import urlparse
 
 from . import ausgabe, pruefung, sammeln
-from .bund import lauf
+from .bund import lauf, webseiten
 from .kern.festival import Festival
 from .netz import Abrufer
 from .pfade import BASE, CACHE, DATA, lies_json, schreib_json, schreib_text
@@ -112,6 +112,8 @@ def befehl_sammeln(args) -> int:
     if (behalten := lauf.vergangene_behalten(
             festivals, [Festival.aus_json(d) for d in bisher], heute, grenze, aktiv)):
         print(f"  {behalten} vergangene Ausgaben aus dem letzten Bestand behalten")
+    if (ersetzt := webseiten.waehlen(festivals, funde)):
+        print(f"  {ersetzt} offizielle Adressen mit altem Jahr durch bessere ersetzt")
 
     for widerspruch in pruefung.stimmigkeit(festivals):
         print(f"  ! Widerspruch in den Daten: {widerspruch}", file=sys.stderr)
@@ -293,6 +295,7 @@ def _festivals_lesen():
             continue
         f.quellen = {q: u for q, u in f.quellen.items() if q in aktiv}
         festivals.append(f)
+    webseiten.waehlen(festivals)
     return festivals
 
 

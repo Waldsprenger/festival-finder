@@ -65,6 +65,7 @@ nichts voneinander.
 | `festivalfinder/bund/regeln.py` | wann zwei Einträge dasselbe Fest meinen |
 | `festivalfinder/bund/stufen.py` | die acht Stufen |
 | `festivalfinder/bund/lauf.py` | Reihenfolge festlegen, Stufen ausführen |
+| `festivalfinder/bund/webseiten.py` | eine bessere offizielle Adresse, wenn die erste ein altes Jahr nennt |
 | **`ausgabe/`** | **was der Lauf hinterlässt** |
 | `festivalfinder/ausgabe/dateien.py` | `data/festivals.json` und drei CSV-Tabellen |
 | `festivalfinder/ausgabe/verorten.py` | vier Ränge auf dem Weg zur Koordinate |
@@ -775,6 +776,15 @@ Nacht als neu erscheint.
 Beim Verbinden füllt jede Quelle die Lücken der anderen, Genres werden
 gesammelt statt ersetzt, eine Absage aus einer Quelle genügt, und der Zeitraum
 spannt vom frühesten Beginn bis zum spätesten Ende.
+
+**Die offizielle Adresse** kommt von der Quelle, die im Rang vorn steht. Nennt sie
+ein früheres Jahr als das des Festivals („wurzelfestival2022.reservix.de"), gilt
+die einer anderen Quelle oder die einer anderen Ausgabe desselben Fests, sofern
+eine bessere darunter ist. Aus jeder Adresse fallen Kennungen, an denen
+Werbenetze einen Klick wiedererkennen (`fbclid`, `gclid`, `utm_…`), und von einer
+Umleitung bleibt nur das Ziel: Der Link der *Griztronics* führte über ein
+Partnernetz zu Ticketmaster, obwohl die Seite ohne Werbung läuft. Welche
+Kennungen und welche Umleitungen, steht in `festivalfinder/kern/fund.py`.
 
 **Was kein Land ist, fliegt raus** — „Bayern" und „Region Hannover" stehen
 manchmal im Länderfeld. Die Prüfung fragt nicht mehr nach dem Erdteil, sondern
@@ -1664,6 +1674,7 @@ einmal falsch in den Daten:
 | `tests/bund/test_stufen.py` | die acht Stufen, jede mit ihrer Sicherung |
 | `tests/bund/test_bandnamen.py` | Kürzel abschalten, ohne dass es abfärbt |
 | `tests/bund/test_verluste.py` | beim Zusammenführen geht keine Quelladresse verloren |
+| `tests/bund/test_webseiten.py` | eine Adresse mit altem Jahr nur, wenn keine Quelle und keine andere Ausgabe eine bessere kennt |
 | `tests/bund/test_vergangen.py` | vergangene Ausgaben 500 Tage behalten: nichts doppelt, nichts von ruhenden Quellen |
 | `tests/ausgabe/test_daten_js.py` | die Prüfung jeder Zahlenreihe vor dem Ausliefern; ein Fehler kostet nur das eine Festival |
 | `tests/ausgabe/test_pwa.py` | der Service Worker: die Hülle nur als Ganzes, Prüfsumme über jedes Byte, kein geteilter Link im Speicher |
@@ -1736,7 +1747,7 @@ keiner zuverlässig.
 | Ort | Postleitzahl gehört ins eigene Feld, ein „ß" darin ist eine Null | „104 45 Athen" und „49ß74 Osnabrück" fanden keine Karte |
 | Spielstätte | keine Knopfbeschriftung | „Tickets Ticket" stand auf acht Karten |
 | Koordinate | eine echte Zahl auf der Erde, nicht bei null Grad null | Buenos Aires für Lugano; 0/0 heißt „Feld leer" |
-| Webseite | beginnt mit http und nennt einen Rechner | festivalplaner nannte als offizielle Seite nur „https://" |
+| Webseite | beginnt mit http und nennt einen Rechner; ohne Klickkennungen, statt einer Umleitung ihr Ziel | festivalplaner nannte als offizielle Seite nur „https://"; acht Links trugen die `fbclid` eines Fremden |
 
 **Was die Prüfung ans Licht brachte:** `Besucher:[^0-9]*([\d.]+)` sprang über
 ganze Absätze hinweg und holte die nächste Ziffer irgendwo auf der Seite. Auf
@@ -2094,6 +2105,9 @@ Ausfall wird morgen erneut gefragt.
   Und bei 36 kommenden Festivals liegt der Punkt der Quellseite mehr als 40
   Kilometer neben dem gewählten, ohne dass eine dritte Angabe entscheidet; dort
   bleibt es beim gewählten.
+- Bei 25 kommenden Festivals nennt die offizielle Adresse ein vergangenes Jahr,
+  und eine bessere ist nicht bekannt. Sie bleibt stehen, weil die Karte sonst gar
+  keine hätte.
 - Ein kompletter Archivlauf (`--since 2006`) erzeugt über 23.000 Abrufe und
   eine Datei, die für die Veröffentlichung zu groß wird. Vergangene Jahrgänge
   filtert die Webseite ohnehin heraus.
