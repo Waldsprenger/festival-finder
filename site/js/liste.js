@@ -400,12 +400,16 @@
   }
 
   /** Ein Name im Lineup: Die Band kommt in die Suche oder wieder heraus.
-      Dieselbe Karte steht danach an derselben Stelle, ihr Lineup offen — so
+      Derselbe Name steht danach an derselben Stelle, das Lineup offen — so
       lassen sich mehrere Bands nacheinander anklicken, während sich die Liste
-      darum herum neu ordnet. */
+      darum herum neu ordnet. Am Telefon rollt ein langes Lineup in sich
+      (style.css); neu gebaut, stünde es wieder am Anfang, und die eben
+      angetippte Band wäre bei 500 Acts nicht mehr zu sehen. */
   function bandGeklickt(s, b) {
-    const vorher = $(s.eintragId);
+    const name = (karte) => karte?.querySelector(`button[data-band="${b}"]`);
+    const vorher = name($(s.eintragId));
     const oben = vorher ? vorher.getBoundingClientRect().top : null;
+    const gerollt = vorher ? vorher.closest('.all').scrollTop : 0;
     FF.bandUmschalten(b);
 
     const neu = treffer.find((e) => e.i === s.i);
@@ -416,11 +420,13 @@
       return;
     }
     karteNeu.querySelector('details.lineup').open = true;
-    // Ohne Gleiten: Die Karte soll stehen bleiben, nicht hinfahren.
+    const nachher = name(karteNeu);
+    nachher.closest('.all').scrollTop = gerollt;
+    // Ohne Gleiten: Der Name soll stehen bleiben, nicht hinfahren.
     if (oben !== null) {
-      window.scrollBy({ top: karteNeu.getBoundingClientRect().top - oben, behavior: 'instant' });
+      window.scrollBy({ top: nachher.getBoundingClientRect().top - oben, behavior: 'instant' });
     }
-    karteNeu.querySelector(`button[data-band="${b}"]`)?.focus({ preventScroll: true });
+    nachher.focus({ preventScroll: true });
   }
 
   Object.assign(FF, { zeichnen, eintragZeigen, sortierungZeichnen, termin, neuMarke });

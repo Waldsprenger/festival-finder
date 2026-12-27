@@ -156,6 +156,21 @@ class TestZahlen:
         assert "wert <= nachEuro(p.bis, p.waehrung) + 0.01" in JS["js/zustand.js"]
 
 
+class TestStehenbleiben:
+    """Nach einem Klick baut liste.js Karten neu. Wo jemand gerade war, darf
+    dabei nicht verloren gehen."""
+
+    def test_ein_langes_lineup_bleibt_an_seiner_stelle(self):
+        """Am Telefon rollt das Lineup in sich. Nach dem Antippen einer Band
+        stand es wieder am Anfang, die Band war bei 556 Acts weit weg."""
+        liste = JS["js/liste.js"]
+        assert re.search(r"details\.lineup \.all \{[^}]*overflow-y: auto", STIL), "rollt nicht mehr"
+        gemerkt = liste.index("const gerollt = vorher ? vorher.closest('.all').scrollTop : 0;")
+        neu_gebaut = liste.index("FF.bandUmschalten(b);")
+        zurueck = liste.index("nachher.closest('.all').scrollTop = gerollt;")
+        assert gemerkt < neu_gebaut < zurueck < liste.index("nachher.focus({ preventScroll: true });")
+
+
 def test_der_haken_fuer_unbekannte_lineups_bleibt_gemerkt():
     """Beim Merken, beim Auspacken und beim Öffnen einer Suche. Ältere Suchen
     kennen ihn nicht: Für sie gilt „aus", wie damals."""
