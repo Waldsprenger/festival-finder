@@ -34,6 +34,17 @@ def text(schluessel):
     return re.search(rf"'{re.escape(schluessel)}': \{{\s*de: '([^']*)'", JS["i18n.js"]).group(1)
 
 
+class TestSprachwechsel:
+    def test_meldungen_folgen_der_sprache(self):
+        """Wer die Sprache wechselte, las „Earlier than 01.08.2025", und unter
+        der Rückmeldung blieb der deutsche Satz stehen."""
+        assert "FF.datum(" not in rumpf("start.js", "zeitRichten"), "das Datum steht fertig in der Meldung"
+        assert "FF.datum(tag)" in rumpf("start.js", "datumsHinweis")
+        wechsel = re.search(r"FF\.auswahlBauen\(\(\) => \{(.*?)\n    \}\);", JS["start.js"], re.S).group(1)
+        assert "FF.oberflaeche.meldungZeichnen();" in wechsel
+        assert "textContent" not in rumpf("oberflaeche.js", "rueckmeldung")
+
+
 class TestZurueck:
     def test_der_browser_fuellt_keine_filter_zurueck(self):
         """Kommt jemand mit „Zurück" wieder und lädt der Browser die Seite dabei

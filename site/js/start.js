@@ -127,14 +127,14 @@
      08.08.2027" wurde ein leeres Feld, und der Beginn stand auf dem Anfang des
      Bestands. Gerichtet wird deshalb erst, wenn jemand das Feld verlässt. */
 
-  //: Was dabei gerichtet wurde: [Schlüssel, Werte]
+  //: Was dabei gerichtet wurde: [Schlüssel, Tag]
   let zeitMeldung = [];
 
   /** Erklärt, was gerichtet wurde, und warnt vor Zeiträumen in der
       Vergangenheit. Ohne Beginn zählt alles, was der Bestand noch führt. */
   function datumsHinweis() {
     const z = state.zeit;
-    const saetze = zeitMeldung.map(([schluessel, werte]) => t(schluessel, werte));
+    const saetze = zeitMeldung.map(([schluessel, tag]) => t(schluessel, { datum: FF.datum(tag) }));
     if (!z.von || z.von < heute || (z.bis && z.bis < heute)) saetze.push(t('date.past'));
     melden($('date-hint'), zeitMeldung.length ? 'hint err' : saetze.length ? 'hint warn' : 'hint',
            saetze.join(' '));
@@ -173,11 +173,11 @@
     }
     if (tag && z.minDate && tag < z.minDate) {
       tag = z.minDate;
-      zeitMeldung.push(['date.tooEarly', { datum: FF.datum(tag) }]);
+      zeitMeldung.push(['date.tooEarly', tag]);
     }
     if (tag && (name === 'von' ? z.bis && z.bis < tag : z.von > tag)) {
       z.von = z.bis = tag;
-      zeitMeldung.push(['date.moved', { datum: FF.datum(tag) }]);
+      zeitMeldung.push(['date.moved', tag]);
     }
     z[name] = tag;
     // Hat alles gestimmt, bleibt die Seite, wie sie ist: Neu gezeichnet, wäre
@@ -579,6 +579,7 @@
       karteUmschalten(state.karte);
       datenstandZeigen();
       datumsHinweis();
+      FF.oberflaeche.meldungZeichnen();
       FF.zeichnen();
       FF.wunsch.zeichnen();
       FF.merkliste.zeichnen();
