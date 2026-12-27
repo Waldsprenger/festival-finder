@@ -254,6 +254,17 @@ def merkmale(antwort) -> dict[str, str]:
         ("etag", kopf.get("ETag")), ("geaendert", kopf.get("Last-Modified"))) if wert}
 
 
+class Sitzung(requests.Session):
+    """Eine Sitzung, die eine Weiterleitung liegen lässt, wenn sie nicht folgen soll.
+
+    `requests` liest auch mit `allow_redirects=False` schon einmal ihren ganzen
+    Inhalt, um das nächste Ziel zu nennen — ohne Grenze für Größe und Dauer.
+    """
+
+    def resolve_redirects(self, *args, yield_requests=False, **kwargs):
+        return iter(()) if yield_requests else super().resolve_redirects(*args, **kwargs)
+
+
 class Abrufer:
     """Holt Seiten und merkt sich, was dabei schiefging."""
 
@@ -323,7 +334,7 @@ class Abrufer:
     def session(self) -> requests.Session:
         """Je Arbeitsfaden eine Verbindung, damit sie offen bleiben kann."""
         if (s := getattr(self._lokal, "s", None)) is None:
-            s = self._lokal.s = requests.Session()
+            s = self._lokal.s = Sitzung()
             s.headers.update(HEADERS)
         return s
 
@@ -813,7 +824,9 @@ class Abrufer:
                     continue
                 if r.status_code in (404, 410):
                     return r.status_code, "", "", {}
-                if spruenge:
+                # Wer nur sein Cookie setzt und auf dieselbe Adresse zurückschickt,
+                # ist nicht umgezogen
+                if spruenge and ziel != url:
                     with self._takt:
                         self.umgezogen[url] = ziel
                 if r.status_code == 304:

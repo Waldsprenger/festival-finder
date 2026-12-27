@@ -52,8 +52,16 @@ class Antworten(BaseHTTPRequestHandler):
             self._kopf(200, Content_Length=str(len(roh)))
             self.wfile.write(roh[:1000])
             self.close_connection = True
-        elif self.path == "/tropf":
-            self._kopf(200, Content_Length="100000")
+        elif self.path == "/keks" and "da=1" not in self.headers.get("Cookie", ""):
+            self._kopf(302, Location="/keks", Set_Cookie="da=1", Content_Length="0")
+        elif self.path == "/keks":
+            self._kopf(200, Content_Length=str(len(roh)))
+            self.wfile.write(roh)
+        elif self.path in ("/tropf", "/umzug-tropf"):
+            if self.path == "/tropf":
+                self._kopf(200, Content_Length="100000")
+            else:
+                self._kopf(302, Location="/gepackt", Content_Length="100000")
             for _ in range(200):
                 try:
                     self.wfile.write(b"x")
@@ -103,6 +111,21 @@ def test_reisst_die_leitung_ab_zaehlt_die_seite_nicht(holen):
     abrufer, fetch = holen
     assert fetch("/halb") is None
     assert len(abrufer.fehlgeschlagen) == 1 and not list(abrufer.cache.iterdir())
+
+
+def test_wer_auf_sich_selbst_umleitet_ist_nicht_umgezogen(holen):
+    """Eine Seite, die erst ihr Cookie setzt. Gälte sie als umgezogen auf eine
+    Adresse der Übersicht, nämlich ihre eigene, fiele ihr Festival heraus."""
+    abrufer, fetch = holen
+    assert fetch("/keks") == TEXT
+    assert abrufer.umgezogen == {}
+
+
+def test_eine_troepfelnde_weiterleitung_haelt_nicht_auf(holen):
+    """Ihr Inhalt wird nicht gelesen; er kam sonst ohne jede Grenze."""
+    beginn = time.perf_counter()
+    assert holen[1]("/umzug-tropf") == TEXT
+    assert time.perf_counter() - beginn < 1
 
 
 def test_wer_troepfelt_wird_abgebrochen(holen, monkeypatch):

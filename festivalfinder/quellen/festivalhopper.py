@@ -44,8 +44,9 @@ ABSAGE = re.compile(r"\babgesagt\b", re.I)
 
 LEER = re.compile(r"(?i)^(unbekannt|keine angabe|-)$")
 
-#: „Für das Rock am Ring 2027 sind 26 Bands bestätigt:", „… ist eine Band bestätigt:"
-BESTAETIGT = re.compile(r"\b(\d+|eine) Bands? bestätigt\b")
+#: „Für das Rock am Ring 2027 sind 26 Bands bestätigt:", „… ist eine Band bestätigt:".
+#: Ohne Doppelpunkt ist es eine Meldung über ein anderes Festival.
+BESTAETIGT = re.compile(r"\b(?:sind|ist) (\d+|eine) Bands? bestätigt ?:")
 
 
 def acts(s: BeautifulSoup) -> list[str]:

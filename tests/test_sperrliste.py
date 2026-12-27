@@ -12,7 +12,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from festivalfinder import cli, sammeln, sperrliste
+from festivalfinder import cli, pruefung, sammeln, sperrliste
 from festivalfinder.ausgabe import dateien
 from festivalfinder.kern.festival import Festival
 from festivalfinder.kern.fund import fund
@@ -192,6 +192,7 @@ class TestImLauf:
         for modul in (cli, dateien):
             monkeypatch.setattr(modul, "DATA", tmp_path)
         monkeypatch.setattr(cli, "DATENSTAND", tmp_path / "datenstand.json")
+        monkeypatch.setattr(pruefung, "STAND", tmp_path / "quellen_stand.json")
         for modul in (sperrliste, chronik, neuheiten, preisverlauf):
             monkeypatch.setattr(modul, "DATEI", tmp_path / modul.DATEI.name)
         (tmp_path / "gesperrt.json").write_text(GUT, encoding="utf-8")

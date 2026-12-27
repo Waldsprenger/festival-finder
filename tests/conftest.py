@@ -12,12 +12,25 @@ from pathlib import Path
 import pytest
 
 from festivalfinder.netz import Abrufer
+from festivalfinder.pfade import DATA
 
 SEITEN = Path(__file__).parent / "seiten"
 
 
 #: Ein Ordner, den es nicht gibt
 KEIN_SPEICHER = Path(__file__).parent / "kein-speicher"
+
+
+@pytest.fixture(scope="session", autouse=True)
+def gedaechtnis_bleibt_unberuehrt():
+    """Kein Test schreibt in `data/`. Am eigenen Rechner liegt dort der echte
+    Bestand, und auf GitHub laufen die Tests vor dem Sammeln: Ein Maßstab aus
+    zwei erfundenen Festivals gälte dort nach einem Neuanfang als letzter Lauf."""
+    def stand():
+        return {p.relative_to(DATA): p.stat().st_mtime_ns for p in DATA.rglob("*") if p.is_file()}
+    vorher = stand()
+    yield
+    assert stand() == vorher, "Ein Test hat in data/ geschrieben"
 
 
 class StillerAbrufer(Abrufer):
