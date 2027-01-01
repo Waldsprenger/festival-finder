@@ -134,7 +134,9 @@ jobs:
         run: pip install -r requirements.txt
 
       # Erst prüfen, dann sammeln: Ein Fehler in der Logik soll auffallen,
-      # bevor er sich in die veröffentlichten Daten schreibt.
+      # bevor er sich in die veröffentlichten Daten schreibt. Die Filter der
+      # Seite führt dabei node aus (tests/seite/test_filter.py); auf
+      # ubuntu-latest ist es vorinstalliert.
       - name: Tests
         run: python -m pytest tests -q
 

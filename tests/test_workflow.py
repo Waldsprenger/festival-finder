@@ -53,6 +53,14 @@ def ergibt(ausdruck: str, werte: dict[str, str]) -> bool | str:
 ABLEGEN = ("Gedächtnis packen", "Zwischenspeicher ablegen", "Gedächtnis ins Release")
 
 
+def test_zuerst_laufen_die_tests():
+    """Auch nach einem Push: Am eigenen Rechner fehlt meist node, dann führt erst
+    dieser Schritt die Filter der Seite aus (tests/seite/test_filter.py)."""
+    alle = schritte()
+    assert list(alle)[:2] == ["Abhängigkeiten", "Tests"]
+    assert " ".join(alle["Tests"].split()) == "name: Tests run: python -m pytest tests -q"
+
+
 def test_erst_pruefen_dann_laufen():
     reihe = list(schritte())
     stellen = [reihe.index(n) for n in (

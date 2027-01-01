@@ -2198,7 +2198,7 @@ Montagslauf auch als Issue ([sperrliste.py](festivalfinder/sperrliste.py)).
 pip install -r requirements.txt && python -m pytest tests -q
 ```
 
-2.198 Tests in rund einer halben Minute, ohne Netz und ohne Datenbestand. Sie halten
+2.280 Tests in rund einer halben Minute, ohne Netz und ohne Datenbestand. Sie halten
 fest, warum die Regeln so aussehen, wie sie aussehen — fast jeder Fall stand
 einmal falsch in den Daten:
 
@@ -2228,6 +2228,7 @@ einmal falsch in den Daten:
 | `tests/ausgabe/test_verorten.py` | vier Ränge auf dem Weg zur Koordinate, das Land als Bedingung, zwei von drei Angaben |
 | `tests/seite/test_sprachdatei.py` | Anführungszeichen, dreizehn Sprachen, Platzhalter, Schlüssel |
 | `tests/seite/test_aufbau.py` | Kette, Felder, Sortierung, Karte, Module, Faltung |
+| `tests/seite/test_filter.py` | die Filter, ausgeführt statt nur gelesen: Zeitraum, Entfernung, Preis, Größe, Bands und Genre genau an der Grenze, mit und ohne Angabe; jeder Vergleich einmal vertauscht; die Zahlen je Schritt, der heutige Tag, Bandnamen |
 | `tests/seite/test_eingaben.py` | Ortssuche, Datum, Zahlenfelder: was beim Tippen geschieht, was die Seite dazu sagt und wann sie OpenStreetMap fragt; Ansagen, Gleiten, neuer Tag |
 | `tests/seite/test_merken.py` | Merkliste und gemerkte Suchen: ein zweiter Tab liest nur, Kilometer ab dem neuen Wohnort, Such-Link ohne Browserspeicher, Wohnort im Link, die im Datenschutztext genannten Knöpfe; dazu die Sprachwahl, der Hinweis ohne JavaScript und Hilfetexte, die im Bild bleiben |
 | `tests/seite/test_anzeige.py` | was man sieht: Kontraste, Fußzeile in jeder Sprache, Länder ausgeschrieben, Einzahl und Mehrzahl, Zahlen in Hilfetexten, alle Treffer auf der Landkarte |
@@ -2239,7 +2240,7 @@ einmal falsch in den Daten:
 | `tests/test_werkzeug.py` | Preisgeschichte und der Stand je Quelle |
 | `tests/test_heimlauf.py` | der wöchentliche Heimlauf: dass er zurzeit steht, Takt bis zum Samstag, Ruhe nach einer Absage, nur der Stand wird veröffentlicht, die Aufgabe |
 | `tests/test_gedaechtnis.py` | das Gedächtnis des Serverlaufs: der neuere Stand gewinnt, auch ein berichtigtes Ortsverzeichnis im Projekt, nichts landet außerhalb von `data/`, was von den drei entfernten Quellen stammen kann, geht, ein gescheitertes Packen lässt das letzte liegen, und ohne Gedächtnis endet der Lauf |
-| `tests/test_workflow.py` | der Ablauf auf GitHub: Das Gedächtnis wird geprüft, bevor gesammelt oder gebaut wird; fehlt es, legt der Lauf auch keines ab und meldet sich; was nebenbei scheitert, hält die Seite nicht auf; gemeldet wird erst nach dem Veröffentlichen |
+| `tests/test_workflow.py` | der Ablauf auf GitHub: Zuerst laufen die Tests; das Gedächtnis wird geprüft, bevor gesammelt oder gebaut wird; fehlt es, legt der Lauf auch keines ab und meldet sich; was nebenbei scheitert, hält die Seite nicht auf; gemeldet wird erst nach dem Veröffentlichen |
 | `tests/test_meldung.py` | ein Issue je Problemlage: öffnen, kommentieren, schließen; was die kurzen Läufe melden; fremde Kommentare zählen nicht |
 | `tests/test_neuheiten.py` | seit wann wir was kennen — und wann das schweigt: anderer Name, andere Schreibweise, eine Quelle weniger |
 | `tests/test_chronik.py` | genau eine Zeile je Monat, auch nach einer Pause |
@@ -2250,6 +2251,17 @@ einmal falsch in den Daten:
 
 Der Workflow führt sie vor jedem Datenlauf aus: Ein Fehler in der Logik soll
 auffallen, bevor er sich in die veröffentlichten Daten schreibt.
+
+**Die Filter laufen wirklich.** Python kann kein JavaScript ausführen; die
+übrigen Tests zur Seite lesen deshalb nur den Text der Skripte. Für
+`tests/seite/test_filter.py` führt node sie aus, ein Programm, das JavaScript
+ohne Browser versteht. Es lädt dieselben Dateien wie die Seite und filtert
+erfundene Festivals genau an der Grenze — gleicher Tag, genau der Preis, genau
+die Kilometer, keine Angabe. Danach vertauscht der Test jeden Vergleich einmal
+selbst, etwa `<` gegen `<=`. Ändert sich dadurch nichts, fehlt ein Grenzfall,
+und der Test wird rot. Auf GitHub ist node vorinstalliert. Fehlt es am eigenen
+Rechner, überspringt pytest diese Tests; fehlte es auf GitHub, hielte das den
+Lauf an.
 
 **An echten Seiten statt an Schnipseln.** Handgeschriebene Testschnipsel halten
 fest, was gemeint war — nicht, was die Quellen schicken. Genau dort sassen die
