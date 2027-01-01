@@ -2754,11 +2754,11 @@ Ausfall wird im nächsten Lauf erneut gefragt.
 
 ## Quellen und Lizenzen der Fremddaten
 
-Die Koordinaten der Festivals stammen zu gut 60 Prozent aus dem Orts- und
+Die Koordinaten der Festivals stammen gut zur Hälfte aus dem Orts- und
 Postleitzahlenverzeichnis von [GeoNames](https://www.geonames.org) (CC BY 4.0,
-verdichtet und gerundet), zu gut einem Drittel von
-[OpenStreetMap](https://www.openstreetmap.org/copyright) (ODbL) und vereinzelt
-aus den Verzeichnissen selbst. Die Wohnortsuche nutzt GeoNames und fragt
+verdichtet und gerundet), zu einem Viertel von
+[OpenStreetMap](https://www.openstreetmap.org/copyright) (ODbL) und zu einem
+Fünftel aus den Verzeichnissen selbst. Die Wohnortsuche nutzt GeoNames und fragt
 OpenStreetMap nur, wenn dort nichts passt. Landesgrenzen von
 [Natural Earth](https://www.naturalearthdata.com) (gemeinfrei), Schrift Anton
 (SIL Open Font License 1.1). Festival- und Lineup-Daten stammen von den oben
