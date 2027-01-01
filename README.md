@@ -365,7 +365,7 @@ sechzehn davon am 24. Dezember ein zweites Mal:
 | indiehoy.com | lesbar, aber eine Konzertagenda für Argentinien: Unter 164 Terminen stehen rund zehn Festivals, die meisten großen davon kennt der Bestand schon |
 | festival-abroad.com, thatfestivalsite.com.au | gibt es nicht; gemeint waren festivalabroad.com und thatfestivalsite.com |
 | festapp.io, festivalnetworks.com | die Betreiber haben im Dezember 2026 widersprochen; nicht wieder aufnehmen |
-| jambase.com | Seiten laut Bedingungen nicht automatisch lesbar; die Schnittstelle nur, wenn ihre Daten nicht öffentlich herunterzuladen sind — bei einer Seite ohne Server ist jede Angabe in `data.js` herunterladbar. Geklärt wird das mit dem Betreiber |
+| jambase.com | Seiten laut Bedingungen nicht automatisch lesbar; die Schnittstelle nur, wenn ihre Daten in keiner Datei stehen, die jeder herunterladen kann (vom Betreiber bestätigt). Bei einer Seite ohne Server steht aber jede Angabe in `data.js`; deshalb bleibt die Quelle draußen |
 
 Die Sperren werden nicht umgangen: Ein Cloudflare-Schutz ist eine Entscheidung
 des Betreibers. Dasselbe galt für **festivalticker** — mit einer Besonderheit,
