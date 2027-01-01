@@ -237,6 +237,9 @@ def test_die_speicherdauer_kennt_die_mails():
     dauer = abschnitt("Speicherdauer")
     assert "Rückmeldeformular" in dauer and "Absenderadresse" in dauer
     assert "keine personenbezogenen Daten" not in dauer
+    # Bei wem das Postfach liegt, stand bis Januar 2027 nicht dabei
+    assert ("@gmail.com" in DATENSCHUTZ) == ("Google Ireland" in abschnitt("Rückmeldeformular")), \
+        "das Postfach liegt woanders als im Abschnitt „Rückmeldeformular“ genannt"
 
 
 #: Was die Seite im Gerätespeicher ablegt: Schlüssel → Abschnitt im
@@ -281,6 +284,9 @@ def test_der_lokale_speicher_steht_im_text():
         assert abschnitt(titel), f"{schluessel}: „{titel}“ ist leer"
         assert wort in dauer, \
             f"die Speicherdauer verschweigt, dass {wort} den Tab überlebt"
+    # „Bleiben, bis Sie sie löschen" gilt in Safari nicht
+    for titel in ("Gemerkte Suchen", "Merkliste und Kalenderdatei", "Speicherdauer"):
+        assert "Safari" in abschnitt(titel), f"„{titel}“ verschweigt, was Safari löscht"
 
 
 def test_die_suche_nach_speicherschluesseln_findet_alle():
@@ -293,9 +299,7 @@ def test_die_suche_nach_speicherschluesseln_findet_alle():
 ABGELEGT = {
     "Gemerkte Suchen": {
         "name": "Name", "filter": "den Filter", "gesehen": "ein Datum",
-        # Wie viele Tage die Daten an diesem Datum alt waren. Beim Namen nennt
-        # der Text die Zahl nicht, nur ihren Zweck.
-        "rueckstand": "was seither neu ist",
+        "rueckstand": "wie viele Tage alt die Festivaldaten der Seite an diesem Tag waren",
         "zeit": "Zeitraum", "entfernung": "Entfernungsgrenzen", "preis": "Preisgrenzen",
         "groesse": "Größen", "bands": "Bands", "genre": "Genres", "home": "Ihren Wohnort",
         "lat": "seine Koordinaten", "lon": "seine Koordinaten", "land": "das Land",
