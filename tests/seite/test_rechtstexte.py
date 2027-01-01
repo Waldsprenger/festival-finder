@@ -20,6 +20,7 @@ from festivalfinder.pfade import BASE, DATA, SITE
 from festivalfinder.werkzeug import gazetteer
 
 DATENSCHUTZ = (SITE / "datenschutz.html").read_text(encoding="utf-8")
+IMPRESSUM = (SITE / "impressum.html").read_text(encoding="utf-8")
 
 
 def abschnitt(titel: str) -> str:
@@ -98,11 +99,16 @@ NENNUNGEN = [("index.html", '<p class="src"><span data-i18n="footer.data">'),
              ("impressum.html", "<h2>Datenquellen und Urheberrecht</h2>")]
 
 
+def quellenabsatz(datei: str, anfang: str) -> str:
+    """Der Absatz, in dem die Seite ihre Quellen nennt."""
+    seite = (SITE / datei).read_text(encoding="utf-8")
+    return seite.split(anfang, 1)[1].split("</p>", 1)[0]
+
+
 def genannt(datei: str, anfang: str, ruhend: bool) -> dict[str, bool]:
     """Welche der ruhenden oder der laufenden Quellen im Absatz stehen."""
     from festivalfinder.quellen import BAUPLAN
-    seite = (SITE / datei).read_text(encoding="utf-8")
-    absatz = seite.split(anfang, 1)[1].split("</p>", 1)[0]
+    absatz = quellenabsatz(datei, anfang)
     # "festivalalarm" heisst im Netz "festival-alarm.com"
     return {b.name: b.name in absatz.replace("-", "")
             for b in BAUPLAN if bool(b.ruht) is ruhend}
@@ -120,6 +126,13 @@ def test_jede_laufende_quelle_steht_da(datei, anfang):
     assert len(laufende) >= 8, f"nur {len(laufende)} laufende Quellen erkannt"
     assert not (fehlen := [n for n, da in laufende.items() if not da]), \
         f"in {datei} fehlen: {fehlen}"
+
+    # Die Kartenpunkte schrieb das Impressum bis Januar 2027 allein
+    # OpenStreetMap zu, obwohl die Hälfte aus GeoNames kommt
+    punkte = re.search(r"Koordinaten\b.*?Verzeichnissen\.", quellenabsatz(datei, anfang), re.S)
+    assert punkte, f"{datei} sagt nicht, woher die Kartenpunkte stammen"
+    for worte in ("GeoNames</a> (CC BY 4.0", "© OpenStreetMap-Mitwirkende", "ODbL"):
+        assert worte in punkte[0], f"bei den Kartenpunkten in {datei} fehlt „{worte}“"
 
 
 @pytest.mark.parametrize("datei, anfang", NENNUNGEN)
@@ -413,7 +426,8 @@ def test_was_an_nominatim_geht_steht_im_text():
 def test_der_text_spricht_fuer_eine_person():
     """Verantwortlich ist eine Person. Der Text sprach mal von „uns", mal von
     „mir"; wer wollte, konnte sich fragen, wer noch mitliest."""
-    assert not re.findall(r"\b(?:wir|uns|unser\w*)\b", DATENSCHUTZ, re.I)
+    for text in (DATENSCHUTZ, IMPRESSUM):
+        assert not re.findall(r"\b(?:wir|uns|unser\w*)\b", text, re.I)
 
 
 def test_wo_nichts_mitgehen_soll_bleibt_die_herkunft_aus():

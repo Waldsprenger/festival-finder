@@ -16,7 +16,7 @@ from festivalfinder import cli, pruefung, sammeln, sperrliste
 from festivalfinder.ausgabe import dateien
 from festivalfinder.kern.festival import Festival
 from festivalfinder.kern.fund import fund
-from festivalfinder.pfade import schreib_json
+from festivalfinder.pfade import SITE, schreib_json
 from festivalfinder.werkzeug import chronik, neuheiten, preisverlauf
 
 
@@ -188,7 +188,15 @@ class TestImLauf:
             "Rock am See": "", "Folk am See": "https://folk.de/"}
 
     def test_ein_montagslauf_bringt_es_nicht_zurueck(self, tmp_path, monkeypatch):
-        """Die Quellen führen es ja weiter, und der Bestand kennt noch die letzte Ausgabe."""
+        """Die Quellen führen es ja weiter, und der Bestand kennt noch die letzte Ausgabe.
+
+        Erst damit stimmt, was das Impressum zusagt. Bis Januar 2027 stand dort,
+        beim Verlinken seien keine Rechtsverstöße erkennbar gewesen; nachgesehen
+        hatte niemand."""
+        impressum = " ".join((SITE / "impressum.html").read_text(encoding="utf-8").split())
+        assert "nicht einzeln geprüft. Nach einem Hinweis entferne ich sie." in impressum
+        assert "keine Rechtsverstöße erkennbar" not in impressum
+
         for modul in (cli, dateien):
             monkeypatch.setattr(modul, "DATA", tmp_path)
         monkeypatch.setattr(cli, "DATENSTAND", tmp_path / "datenstand.json")
